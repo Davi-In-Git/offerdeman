@@ -73,12 +73,12 @@ public class UserService {
         userRepository.delete(user);
     }
 
-    private User findUserById(UUID id) {
+    public User findUserById(UUID id) {
         return userRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Usuário", "id", id));
     }
 
-    private UserResponseDTO toResponseDTO(User user) {
+    public UserResponseDTO toResponseDTO(User user) {
         return UserResponseDTO.builder()
             .id(user.getId())
             .name(user.getName())

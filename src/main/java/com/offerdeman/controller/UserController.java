@@ -2,14 +2,16 @@ package com.offerdeman.controller;
 
 import com.offerdeman.dto.UserRequestDTO;
 import com.offerdeman.dto.UserResponseDTO;
+import com.offerdeman.exception.BusinessException;
+import com.offerdeman.model.User;
 import com.offerdeman.service.UserService;
 import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -19,28 +21,31 @@ public class UserController {
 
     private final UserService userService;
 
-    @GetMapping
-    public ResponseEntity<List<UserResponseDTO>> findAll() {
-        return ResponseEntity.ok(userService.findAll());
-    }
-
     @GetMapping("/{id}")
-    public ResponseEntity<UserResponseDTO> findById(@PathVariable UUID id) {
+    public ResponseEntity<UserResponseDTO> findById(@PathVariable UUID id,
+                                                     @AuthenticationPrincipal User authenticatedUser) {
+        if (!authenticatedUser.getId().equals(id)) {
+            throw new BusinessException("Você só pode acessar seus próprios dados");
+        }
         return ResponseEntity.ok(userService.findById(id));
     }
 
-    @PostMapping
-    public ResponseEntity<UserResponseDTO> create(@RequestBody @Valid UserRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(userService.create(dto));
-    }
-
     @PutMapping("/{id}")
-    public ResponseEntity<UserResponseDTO> update(@PathVariable UUID id, @RequestBody @Valid UserRequestDTO dto) {
+    public ResponseEntity<UserResponseDTO> update(@PathVariable UUID id,
+                                                   @RequestBody @Valid UserRequestDTO dto,
+                                                   @AuthenticationPrincipal User authenticatedUser) {
+        if (!authenticatedUser.getId().equals(id)) {
+            throw new BusinessException("Você só pode editar seus próprios dados");
+        }
         return ResponseEntity.ok(userService.update(id, dto));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+    public ResponseEntity<Void> delete(@PathVariable UUID id,
+                                        @AuthenticationPrincipal User authenticatedUser) {
+        if (!authenticatedUser.getId().equals(id)) {
+            throw new BusinessException("Você só pode deletar seus próprios dados");
+        }
         userService.delete(id);
         return ResponseEntity.noContent().build();
     }
