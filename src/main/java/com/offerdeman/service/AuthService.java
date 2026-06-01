@@ -26,11 +26,13 @@ public class AuthService {
             throw new BusinessException("Email já cadastrado");
         }
 
+        User.Role role = parseRole(dto.getRole());
+
         User user = User.builder()
             .name(dto.getName())
             .email(dto.getEmail())
             .password(passwordEncoder.encode(dto.getPassword()))
-            .role(User.Role.ROLE_USER)
+            .role(role)
             .active(true)
             .build();
 
@@ -55,6 +57,14 @@ public class AuthService {
         String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
 
         return toAuthResponse(token, user);
+    }
+
+    private User.Role parseRole(String role) {
+        try {
+            return User.Role.valueOf("ROLE_" + role.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Perfil inválido. Use PRESTADOR ou CONSUMIDOR");
+        }
     }
 
     private AuthResponseDTO toAuthResponse(String token, User user) {

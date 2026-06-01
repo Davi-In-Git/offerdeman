@@ -44,7 +44,7 @@ public class UserService {
             .name(dto.getName())
             .email(dto.getEmail())
             .password(passwordEncoder.encode(dto.getPassword()))
-            .role(User.Role.ROLE_USER)
+            .role(User.Role.ROLE_CONSUMIDOR)
             .active(true)
             .build();
 

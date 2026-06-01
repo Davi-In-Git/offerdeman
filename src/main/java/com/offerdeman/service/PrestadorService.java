@@ -23,6 +23,9 @@ public class PrestadorService {
 
     @Transactional
     public PrestadorResponseDTO criar(PrestadorRequestDTO dto, User usuario) {
+        if (usuario.getRole() != User.Role.ROLE_PRESTADOR) {
+            throw new BusinessException("Apenas usuários com perfil PRESTADOR podem criar um perfil de prestador");
+        }
         if (prestadorRepository.existsByUsuario(usuario)) {
             throw new BusinessException("Usuário já possui um perfil de prestador");
         }
