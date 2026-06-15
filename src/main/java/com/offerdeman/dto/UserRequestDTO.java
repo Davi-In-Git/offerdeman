@@ -5,6 +5,7 @@ import lombok.*;
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
+import javax.validation.constraints.Pattern;
 
 @Getter
 @Setter
@@ -24,4 +25,8 @@ public class UserRequestDTO {
     @NotBlank(message = "Senha é obrigatória")
     @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
     private String password;
+
+    @NotBlank(message = "Role é obrigatória")
+    @Pattern(regexp = "^(?i:prestador|consumidor)$", message = "Role deve ser 'prestador' ou 'consumidor'")
+    private String role;
 }

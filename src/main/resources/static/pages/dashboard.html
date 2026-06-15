@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Offerdeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>Offerdeman</h1>
+        <nav>
+            <a href="/pages/dashboard.html">Início</a>
+            <a href="/pages/meu-perfil.html">Meu Perfil</a>
+            <a href="#" onclick="logout()">Sair</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>Bem-vindo!</h2>
+            <div class="user-info" id="userInfo"></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="card" id="perfilCard">
+                <h2>Meu Perfil</h2>
+                <p>Veja e edite suas informações pessoais.</p>
+                <a href="/pages/meu-perfil.html" class="btn btn-primary">Ver Perfil</a>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+
+        const userInfo = document.getElementById('userInfo');
+        userInfo.innerHTML = `
+            <p><strong>Nome:</strong> ${user.name}</p>
+            <p><strong>Email:</strong> ${user.email}</p>
+            <p><strong>Tipo:</strong> ${user.role}</p>
+        `;
+
+        if (user.role === 'USUARIO PRESTANDO SERVICO') {
+            document.getElementById('perfilCard').innerHTML = `
+                <h2>Meu Perfil de Prestador</h2>
+                <p>Configure seu perfil como prestador de serviços.</p>
+                <a href="/pages/meu-perfil.html" class="btn btn-success">Configurar Perfil</a>
+            `;
+        }
+    </script>
+</body>
+</html>

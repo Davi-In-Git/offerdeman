@@ -30,6 +30,7 @@ public class SecurityConfig {
             .antMatchers("/h2-console/**").permitAll()
             .antMatchers("/api/auth/**").permitAll()
             .antMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/{id}").permitAll()
+            .antMatchers("/", "/index.html", "/css/**", "/js/**", "/pages/**").permitAll()
             .anyRequest().authenticated()
             .and()
             .headers().frameOptions().sameOrigin()

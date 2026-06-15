@@ -29,7 +29,7 @@ public class Prestador extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Categoria categoria;
 
-    @Column(nullable = false, length = 50)
+    @Column(length = 50)
     @Enumerated(EnumType.STRING)
     private RegiaoAtendimento regiaoAtendimento;
 

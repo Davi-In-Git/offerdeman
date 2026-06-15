@@ -40,11 +40,19 @@ public class UserService {
             throw new BusinessException("Email já cadastrado");
         }
 
+        User.Role role = "prestador".equalsIgnoreCase(dto.getRole())
+            ? User.Role.PRESTADOR
+            : User.Role.CONSUMIDOR;
+
         User user = User.builder()
             .name(dto.getName())
             .email(dto.getEmail())
             .password(passwordEncoder.encode(dto.getPassword()))
+<<<<<<< HEAD
             .role(User.Role.ROLE_CONSUMIDOR)
+=======
+            .role(role)
+>>>>>>> 6e26839 (programa atualizado 14/06)
             .active(true)
             .build();
 
@@ -83,7 +91,7 @@ public class UserService {
             .id(user.getId())
             .name(user.getName())
             .email(user.getEmail())
-            .role(user.getRole().name())
+            .role(user.getRole().getDisplayName())
             .active(user.isActive())
             .build();
     }

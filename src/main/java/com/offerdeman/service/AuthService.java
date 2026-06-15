@@ -4,7 +4,9 @@ import com.offerdeman.dto.AuthResponseDTO;
 import com.offerdeman.dto.LoginRequestDTO;
 import com.offerdeman.dto.RegisterRequestDTO;
 import com.offerdeman.exception.BusinessException;
+import com.offerdeman.model.Prestador;
 import com.offerdeman.model.User;
+import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.UserRepository;
 import com.offerdeman.security.JwtService;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final PrestadorRepository prestadorRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
 
@@ -26,7 +29,17 @@ public class AuthService {
             throw new BusinessException("Email já cadastrado");
         }
 
+<<<<<<< HEAD
         User.Role role = parseRole(dto.getRole());
+=======
+        User.Role role = "prestador".equalsIgnoreCase(dto.getRole())
+            ? User.Role.PRESTADOR
+            : User.Role.CONSUMIDOR;
+
+        if (role == User.Role.PRESTADOR && (dto.getCategoria() == null || dto.getCategoria().isBlank())) {
+            throw new BusinessException("Categoria é obrigatória para prestadores de serviço");
+        }
+>>>>>>> 6e26839 (programa atualizado 14/06)
 
         User user = User.builder()
             .name(dto.getName())
@@ -37,6 +50,23 @@ public class AuthService {
             .build();
 
         user = userRepository.save(user);
+
+        if (role == User.Role.PRESTADOR) {
+            Prestador.Categoria categoria;
+            try {
+                categoria = Prestador.Categoria.valueOf(dto.getCategoria().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException("Categoria inválida: " + dto.getCategoria());
+            }
+
+            Prestador prestador = Prestador.builder()
+                .usuario(user)
+                .categoria(categoria)
+                .ativo(true)
+                .build();
+            prestadorRepository.save(prestador);
+        }
+
         String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
 
         return toAuthResponse(token, user);
@@ -73,7 +103,7 @@ public class AuthService {
             .id(user.getId())
             .name(user.getName())
             .email(user.getEmail())
-            .role(user.getRole().name())
+            .role(user.getRole().getDisplayName())
             .build();
     }
 }

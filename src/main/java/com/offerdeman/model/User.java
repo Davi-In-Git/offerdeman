@@ -37,6 +37,20 @@ public class User extends BaseEntity {
     private boolean active;
 
     public enum Role {
+<<<<<<< HEAD
         ROLE_PRESTADOR, ROLE_CONSUMIDOR
+=======
+        ROLE_ADMIN,
+        CONSUMIDOR,
+        PRESTADOR;
+
+        public String getDisplayName() {
+            switch (this) {
+                case PRESTADOR: return "USUARIO PRESTANDO SERVICO";
+                case CONSUMIDOR: return "Cliente";
+                default: return this.name();
+            }
+        }
+>>>>>>> 6e26839 (programa atualizado 14/06)
     }
 }

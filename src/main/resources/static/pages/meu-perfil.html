@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Perfil - Offerdeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <h1>Offerdeman</h1>
+        <nav>
+            <a href="/pages/dashboard.html">Início</a>
+            <a href="/pages/prestadores.html">Prestadores</a>
+            <a href="/pages/meu-perfil.html">Meu Perfil</a>
+            <a href="#" onclick="logout()">Sair</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card" id="dadosUsuario">
+            <h2>Meus Dados</h2>
+            <div id="userData"></div>
+        </div>
+
+        <div class="card hidden" id="perfilPrestador">
+            <h2>Perfil Profissional</h2>
+            <div class="error-msg" id="errorMsg"></div>
+            <div class="success-msg" id="successMsg"></div>
+            <form id="prestadorForm">
+                <div class="form-group">
+                    <label>Categoria</label>
+                    <select id="categoria" required>
+                        <option value="">Selecione...</option>
+                        <option value="DIARISTA">Diarista</option>
+                        <option value="ELETRICISTA">Eletricista</option>
+                        <option value="ENCANADOR">Encanador</option>
+                        <option value="PINTOR">Pintor</option>
+                        <option value="OUTROS">Outros</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Região de Atendimento</label>
+                    <select id="regiaoAtendimento" required>
+                        <option value="">Selecione...</option>
+                        <option value="ASA_SUL">Asa Sul</option>
+                        <option value="LAGO_SUL">Lago Sul</option>
+                        <option value="ASA_NORTE">Asa Norte</option>
+                        <option value="LAGO_NORTE">Lago Norte</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Descrição</label>
+                    <textarea id="descricao" rows="4" placeholder="Descreva seus serviços..." maxlength="2000"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>URL da Foto de Perfil</label>
+                    <input type="url" id="fotoPerfil" placeholder="https://...">
+                </div>
+                <button type="submit" class="btn btn-success" id="btnSalvarPrestador">Salvar Perfil</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+
+        document.getElementById('userData').innerHTML = `
+            <p><strong>Nome:</strong> ${user.name}</p>
+            <p><strong>Email:</strong> ${user.email}</p>
+            <p><strong>Tipo:</strong> ${user.role}</p>
+        `;
+
+        async function carregarPrestador() {
+            try {
+                const prestador = await apiRequest('/prestadores/me');
+                document.getElementById('categoria').value = prestador.categoria;
+                document.getElementById('regiaoAtendimento').value = prestador.regiaoAtendimento;
+                document.getElementById('descricao').value = prestador.descricao || '';
+                document.getElementById('fotoPerfil').value = prestador.fotoPerfil || '';
+                document.getElementById('btnSalvarPrestador').textContent = 'Atualizar Perfil';
+                document.getElementById('perfilPrestador').classList.remove('hidden');
+            } catch (err) {
+                if (err.message.includes('404')) {
+                    document.getElementById('perfilPrestador').classList.remove('hidden');
+                }
+            }
+        }
+
+        if (user.role === 'USUARIO PRESTANDO SERVICO') {
+            carregarPrestador();
+
+            document.getElementById('prestadorForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const errorEl = document.getElementById('errorMsg');
+                const successEl = document.getElementById('successMsg');
+                errorEl.style.display = 'none';
+                successEl.style.display = 'none';
+
+                const body = {
+                    categoria: document.getElementById('categoria').value,
+                    regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                    descricao: document.getElementById('descricao').value,
+                    fotoPerfil: document.getElementById('fotoPerfil').value
+                };
+
+                try {
+                    const btn = document.getElementById('btnSalvarPrestador');
+                    if (btn.textContent === 'Atualizar Perfil') {
+                        const prestador = await apiRequest('/prestadores/me');
+                        await apiRequest(`/prestadores/${prestador.id}`, {
+                            method: 'PUT',
+                            body: JSON.stringify(body)
+                        });
+                    } else {
+                        await apiRequest('/prestadores', {
+                            method: 'POST',
+                            body: JSON.stringify(body)
+                        });
+                    }
+                    successEl.textContent = 'Perfil salvo com sucesso!';
+                    successEl.style.display = 'block';
+                    btn.textContent = 'Atualizar Perfil';
+                } catch (err) {
+                    errorEl.textContent = err.message;
+                    errorEl.style.display = 'block';
+                }
+            });
+        }
+    </script>
+</body>
+</html>
