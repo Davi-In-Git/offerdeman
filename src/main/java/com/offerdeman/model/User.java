@@ -37,9 +37,6 @@ public class User extends BaseEntity {
     private boolean active;
 
     public enum Role {
-<<<<<<< HEAD
-        ROLE_PRESTADOR, ROLE_CONSUMIDOR
-=======
         ROLE_ADMIN,
         CONSUMIDOR,
         PRESTADOR;
@@ -51,6 +48,5 @@ public class User extends BaseEntity {
                 default: return this.name();
             }
         }
->>>>>>> 6e26839 (programa atualizado 14/06)
     }
 }

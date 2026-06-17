@@ -29,9 +29,6 @@ public class AuthService {
             throw new BusinessException("Email já cadastrado");
         }
 
-<<<<<<< HEAD
-        User.Role role = parseRole(dto.getRole());
-=======
         User.Role role = "prestador".equalsIgnoreCase(dto.getRole())
             ? User.Role.PRESTADOR
             : User.Role.CONSUMIDOR;
@@ -39,7 +36,6 @@ public class AuthService {
         if (role == User.Role.PRESTADOR && (dto.getCategoria() == null || dto.getCategoria().isBlank())) {
             throw new BusinessException("Categoria é obrigatória para prestadores de serviço");
         }
->>>>>>> 6e26839 (programa atualizado 14/06)
 
         User user = User.builder()
             .name(dto.getName())
@@ -87,14 +83,6 @@ public class AuthService {
         String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
 
         return toAuthResponse(token, user);
-    }
-
-    private User.Role parseRole(String role) {
-        try {
-            return User.Role.valueOf("ROLE_" + role.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException("Perfil inválido. Use PRESTADOR ou CONSUMIDOR");
-        }
     }
 
     private AuthResponseDTO toAuthResponse(String token, User user) {
