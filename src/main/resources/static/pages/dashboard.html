@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Offerdeman</title>
+    <title>Painel - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
     <header>
-        <h1>Offerdeman</h1>
+        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/dashboard.html">Início</a>
+            <a href="/pages/prestadores.html">Encontrar Profissional</a>
             <a href="/pages/meu-perfil.html">Meu Perfil</a>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
@@ -18,17 +18,23 @@
 
     <div class="container">
         <div class="card">
-            <h2>Bem-vindo!</h2>
+            <h2>Meus Dados</h2>
             <div class="user-info" id="userInfo"></div>
         </div>
 
-        <div class="grid-2">
-            <div class="card" id="perfilCard">
-                <h2>Meu Perfil</h2>
-                <p>Veja e edite suas informações pessoais.</p>
+        <div class="prestadores-grid">
+            <div class="prestador-card" id="perfilCard">
+                <div class="avatar">👤</div>
+                <h2 style="font-size:1.1rem;margin-bottom:8px">Meu Perfil</h2>
+                <p style="color:#666;margin-bottom:12px">Veja e edite suas informações.</p>
                 <a href="/pages/meu-perfil.html" class="btn btn-primary">Ver Perfil</a>
             </div>
-
+            <div class="prestador-card">
+                <div class="avatar">🔍</div>
+                <h2 style="font-size:1.1rem;margin-bottom:8px">Profissionais</h2>
+                <p style="color:#666;margin-bottom:12px">Encontre prestadores de serviço disponíveis no DF.</p>
+                <a href="/pages/prestadores.html" class="btn btn-primary">Buscar</a>
+            </div>
         </div>
     </div>
 
@@ -37,20 +43,34 @@
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
 
-        const userInfo = document.getElementById('userInfo');
-        userInfo.innerHTML = `
-            <p><strong>Nome:</strong> ${user.name}</p>
-            <p><strong>Email:</strong> ${user.email}</p>
-            <p><strong>Tipo:</strong> ${user.role}</p>
-        `;
+        function formatarRegiao(r) {
+            if (!r) return '—';
+            return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
 
-        if (user.role === 'USUARIO PRESTANDO SERVICO') {
-            document.getElementById('perfilCard').innerHTML = `
-                <h2>Meu Perfil de Prestador</h2>
-                <p>Configure seu perfil como prestador de serviços.</p>
-                <a href="/pages/meu-perfil.html" class="btn btn-success">Configurar Perfil</a>
+        async function carregarInfo() {
+            const info = document.getElementById('userInfo');
+            let localizacao = '—';
+            let cargoHtml = '';
+
+            if (user.role === 'Prestador de Serviço') {
+                try {
+                    const prestador = await apiRequest('/prestadores/me');
+                    localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
+                    const cargo = prestador.categoria ? prestador.categoria.charAt(0) + prestador.categoria.slice(1).toLowerCase() : 'Prestador';
+                    cargoHtml = `<p><strong>Cargo:</strong> ${cargo}</p>`;
+                } catch (e) {}
+            }
+
+            info.innerHTML = `
+                <p><strong>Nome:</strong> ${user.name}</p>
+                <p><strong>Email:</strong> ${user.email}</p>
+                <p><strong>Localização:</strong> ${localizacao}</p>
+                ${cargoHtml}
             `;
         }
+
+        carregarInfo();
     </script>
 </body>
 </html>

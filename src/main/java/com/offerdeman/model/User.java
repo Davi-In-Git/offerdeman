@@ -43,7 +43,7 @@ public class User extends BaseEntity {
 
         public String getDisplayName() {
             switch (this) {
-                case PRESTADOR: return "USUARIO PRESTANDO SERVICO";
+                case PRESTADOR: return "Prestador de Serviço";
                 case CONSUMIDOR: return "Cliente";
                 default: return this.name();
             }

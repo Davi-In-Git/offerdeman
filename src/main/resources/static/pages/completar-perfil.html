@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Completar Perfil - Offerdeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <nav>
+            <a href="/pages/prestadores.html">Encontrar Profissional</a>
+            <a href="#" onclick="logout()">Sair</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="auth-card">
+            <div class="card">
+                <div style="text-align:center;margin-bottom:24px">
+                    <div style="font-size:3rem;margin-bottom:8px">🚀</div>
+                    <h2 style="margin-bottom:4px">Quase lá!</h2>
+                    <p style="color:#666">Preencha as informações abaixo para completar seu perfil profissional</p>
+                </div>
+                <div class="error-msg" id="errorMsg"></div>
+                <div class="success-msg" id="successMsg"></div>
+                <form id="completarForm">
+                    <div class="form-group">
+                        <label>CEP <span style="color:#e74c3c">*</span></label>
+                        <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Endereço (rua, número, bairro)</label>
+                        <input type="text" id="logradouro" placeholder="Ex: CLS 101, Bloco A, Apt 201 - Asa Sul">
+                    </div>
+                    <div class="form-group">
+                        <label>Região do DF <span style="color:#e74c3c">*</span></label>
+                        <select id="regiaoAtendimento" required>
+                            <option value="">Selecione sua região...</option>
+                            <option value="ASA_SUL">Asa Sul</option>
+                            <option value="ASA_NORTE">Asa Norte</option>
+                            <option value="LAGO_SUL">Lago Sul</option>
+                            <option value="LAGO_NORTE">Lago Norte</option>
+                            <option value="TAGUATINGA">Taguatinga</option>
+                            <option value="CEILANDIA">Ceilândia</option>
+                            <option value="GUARA">Guará</option>
+                            <option value="AGUAS_CLARAS">Águas Claras</option>
+                            <option value="SAMAMBAIA">Samambaia</option>
+                            <option value="GAMA">Gama</option>
+                            <option value="SOBRADINHO">Sobradinho</option>
+                            <option value="PLANALTINA">Planaltina</option>
+                            <option value="BRAZLANDIA">Brazilândia</option>
+                            <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
+                            <option value="RIACHO_FUNDO">Riacho Fundo</option>
+                            <option value="SANTA_MARIA">Santa Maria</option>
+                            <option value="SAO_SEBASTIAO">São Sebastião</option>
+                            <option value="PARANOA">Paranoá</option>
+                            <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
+                            <option value="CANDANGOLANDIA">Candangolândia</option>
+                            <option value="CRUZEIRO">Cruzeiro</option>
+                            <option value="SUDOESTE">Sudoeste</option>
+                            <option value="OCTOGONAL">Octogonal</option>
+                            <option value="VARJAO">Varjão</option>
+                            <option value="PARK_WAY">Park Way</option>
+                            <option value="JARDIM_BOTANICO">Jardim Botânico</option>
+                            <option value="LAGO_OESTE">Lago Oeste</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Sobre seus serviços</label>
+                        <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre o que você faz, sua experiência, horários de atendimento..." maxlength="2000"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success" style="width:100%;padding:14px;font-size:1.1rem">Salvar e Ir para o Painel</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+
+        document.getElementById('cep').addEventListener('input', function(e) {
+            let val = e.target.value.replace(/\D/g, '');
+            if (val.length > 5) val = val.slice(0,5) + '-' + val.slice(5,8);
+            e.target.value = val;
+        });
+
+        document.getElementById('completarForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errorEl = document.getElementById('errorMsg');
+            const successEl = document.getElementById('successMsg');
+            errorEl.style.display = 'none';
+            successEl.style.display = 'none';
+
+            try {
+                const prestador = await apiRequest('/prestadores/me');
+
+                await apiRequest(`/prestadores/${prestador.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        categoria: prestador.categoria,
+                        regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                        cep: document.getElementById('cep').value,
+                        logradouro: document.getElementById('logradouro').value,
+                        descricao: document.getElementById('descricao').value
+                    })
+                });
+
+                window.location.href = '/pages/dashboard.html';
+            } catch (err) {
+                errorEl.textContent = err.message;
+                errorEl.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

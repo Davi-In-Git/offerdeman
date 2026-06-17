@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profissionais DF - Offerdeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <nav>
+            <a href="/pages/register.html">Encontrar Profissional</a>
+            <a href="/pages/register.html">Sou Profissional</a>
+            <a href="/">Entrar</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card" style="display:flex;gap:16px;align-items:end;flex-wrap:wrap">
+            <div class="form-group" style="margin:0;min-width:200px;flex:1">
+                <label>Categoria</label>
+                <select id="filtroCategoria" onchange="carregar()">
+                    <option value="">Todas as categorias</option>
+                    <option value="DIARISTA">Diarista</option>
+                    <option value="ELETRICISTA">Eletricista</option>
+                    <option value="ENCANADOR">Encanador</option>
+                    <option value="PINTOR">Pintor</option>
+                    <option value="OUTROS">Outros</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;min-width:200px;flex:1">
+                <label>Região do DF</label>
+                <select id="filtroRegiao" onchange="carregar()">
+                    <option value="">Todas as regiões</option>
+                    <option value="ASA_SUL">Asa Sul</option>
+                    <option value="ASA_NORTE">Asa Norte</option>
+                    <option value="LAGO_SUL">Lago Sul</option>
+                    <option value="LAGO_NORTE">Lago Norte</option>
+                    <option value="TAGUATINGA">Taguatinga</option>
+                    <option value="CEILANDIA">Ceilândia</option>
+                    <option value="GUARA">Guará</option>
+                    <option value="AGUAS_CLARAS">Águas Claras</option>
+                    <option value="SAMAMBAIA">Samambaia</option>
+                    <option value="GAMA">Gama</option>
+                    <option value="SOBRADINHO">Sobradinho</option>
+                    <option value="PLANALTINA">Planaltina</option>
+                    <option value="BRAZLANDIA">Brazilândia</option>
+                    <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
+                    <option value="RIACHO_FUNDO">Riacho Fundo</option>
+                    <option value="SANTA_MARIA">Santa Maria</option>
+                    <option value="SAO_SEBASTIAO">São Sebastião</option>
+                    <option value="PARANOA">Paranoá</option>
+                    <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
+                    <option value="CANDANGOLANDIA">Candangolândia</option>
+                    <option value="CRUZEIRO">Cruzeiro</option>
+                    <option value="SUDOESTE">Sudoeste</option>
+                    <option value="OCTOGONAL">Octogonal</option>
+                    <option value="VARJAO">Varjão</option>
+                    <option value="PARK_WAY">Park Way</option>
+                    <option value="JARDIM_BOTANICO">Jardim Botânico</option>
+                    <option value="LAGO_OESTE">Lago Oeste</option>
+                </select>
+            </div>
+        </div>
+
+        <h2 class="section-title">Profissionais disponíveis no DF</h2>
+        <div class="prestadores-grid" id="prestadoresGrid">
+            <p style="color:#888">Carregando...</p>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        function getParams() {
+            const params = new URLSearchParams(window.location.search);
+            const categoria = params.get('categoria');
+            const regiao = params.get('regiao');
+            if (categoria) document.getElementById('filtroCategoria').value = categoria;
+            if (regiao) document.getElementById('filtroRegiao').value = regiao;
+        }
+
+        function formatarRegiao(r) {
+            if (!r) return 'DF';
+            return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        async function carregar() {
+            const categoria = document.getElementById('filtroCategoria').value;
+            const regiao = document.getElementById('filtroRegiao').value;
+            const params = new URLSearchParams();
+            if (categoria) params.set('categoria', categoria);
+            if (regiao) params.set('regiaoAtendimento', regiao);
+            const query = params.toString() ? `?${params.toString()}` : '';
+            const grid = document.getElementById('prestadoresGrid');
+
+            try {
+                const prestadores = await apiRequest(`/prestadores${query}`);
+                if (prestadores.length === 0) {
+                    grid.innerHTML = '<p style="color:#888">Nenhum profissional encontrado no DF.</p>';
+                    return;
+                }
+                grid.innerHTML = prestadores.map(p => `
+                    <div class="prestador-card">
+                        <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
+                        <h3>${p.usuarioNome}</h3>
+                        <div class="email">${p.usuarioEmail}</div>
+                        <div class="tags">
+                            <span class="tag categoria">${p.categoria}</span>
+                            <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
+                        </div>
+                        <div class="stars">★★★★★</div>
+                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                    </div>
+                `).join('');
+            } catch (err) {
+                grid.innerHTML = `<p style="color:#c0392b">${err.message}</p>`;
+            }
+        }
+
+        if (!localStorage.getItem('token')) {
+            window.location.href = '/pages/register.html';
+        } else {
+            getParams();
+            carregar();
+        }
+    </script>
+</body>
+</html>

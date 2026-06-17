@@ -3,15 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meu Perfil - Offerdeman</title>
+    <title>Meu Perfil - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
     <header>
-        <h1>Offerdeman</h1>
+        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/dashboard.html">Início</a>
-            <a href="/pages/prestadores.html">Prestadores</a>
+            <a href="/pages/prestadores.html">Encontrar Profissional</a>
             <a href="/pages/meu-perfil.html">Meu Perfil</a>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
@@ -20,44 +19,60 @@
     <div class="container">
         <div class="card" id="dadosUsuario">
             <h2>Meus Dados</h2>
-            <div id="userData"></div>
+            <div id="userData" class="user-info"></div>
         </div>
 
         <div class="card hidden" id="perfilPrestador">
-            <h2>Perfil Profissional</h2>
+            <h2>Dados Profissionais</h2>
             <div class="error-msg" id="errorMsg"></div>
             <div class="success-msg" id="successMsg"></div>
             <form id="prestadorForm">
                 <div class="form-group">
-                    <label>Categoria</label>
-                    <select id="categoria" required>
-                        <option value="">Selecione...</option>
-                        <option value="DIARISTA">Diarista</option>
-                        <option value="ELETRICISTA">Eletricista</option>
-                        <option value="ENCANADOR">Encanador</option>
-                        <option value="PINTOR">Pintor</option>
-                        <option value="OUTROS">Outros</option>
-                    </select>
+                    <label>CEP <span style="color:#e74c3c">*</span></label>
+                    <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9" required>
                 </div>
                 <div class="form-group">
-                    <label>Região de Atendimento</label>
+                    <label>Endereço (rua, número, bairro)</label>
+                    <input type="text" id="logradouro" placeholder="Ex: CLS 101, Bloco A, Apt 201 - Asa Sul">
+                </div>
+                <div class="form-group">
+                    <label>Região do DF <span style="color:#e74c3c">*</span></label>
                     <select id="regiaoAtendimento" required>
-                        <option value="">Selecione...</option>
+                        <option value="">Selecione sua região...</option>
                         <option value="ASA_SUL">Asa Sul</option>
-                        <option value="LAGO_SUL">Lago Sul</option>
                         <option value="ASA_NORTE">Asa Norte</option>
+                        <option value="LAGO_SUL">Lago Sul</option>
                         <option value="LAGO_NORTE">Lago Norte</option>
+                        <option value="TAGUATINGA">Taguatinga</option>
+                        <option value="CEILANDIA">Ceilândia</option>
+                        <option value="GUARA">Guará</option>
+                        <option value="AGUAS_CLARAS">Águas Claras</option>
+                        <option value="SAMAMBAIA">Samambaia</option>
+                        <option value="GAMA">Gama</option>
+                        <option value="SOBRADINHO">Sobradinho</option>
+                        <option value="PLANALTINA">Planaltina</option>
+                        <option value="BRAZLANDIA">Brazilândia</option>
+                        <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
+                        <option value="RIACHO_FUNDO">Riacho Fundo</option>
+                        <option value="SANTA_MARIA">Santa Maria</option>
+                        <option value="SAO_SEBASTIAO">São Sebastião</option>
+                        <option value="PARANOA">Paranoá</option>
+                        <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
+                        <option value="CANDANGOLANDIA">Candangolândia</option>
+                        <option value="CRUZEIRO">Cruzeiro</option>
+                        <option value="SUDOESTE">Sudoeste</option>
+                        <option value="OCTOGONAL">Octogonal</option>
+                        <option value="VARJAO">Varjão</option>
+                        <option value="PARK_WAY">Park Way</option>
+                        <option value="JARDIM_BOTANICO">Jardim Botânico</option>
+                        <option value="LAGO_OESTE">Lago Oeste</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Descrição</label>
-                    <textarea id="descricao" rows="4" placeholder="Descreva seus serviços..." maxlength="2000"></textarea>
+                    <label>Sobre seus serviços</label>
+                    <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
                 </div>
-                <div class="form-group">
-                    <label>URL da Foto de Perfil</label>
-                    <input type="url" id="fotoPerfil" placeholder="https://...">
-                </div>
-                <button type="submit" class="btn btn-success" id="btnSalvarPrestador">Salvar Perfil</button>
+                <button type="submit" class="btn btn-success" id="btnSalvarPrestador">Salvar</button>
             </form>
         </div>
     </div>
@@ -67,20 +82,46 @@
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
 
-        document.getElementById('userData').innerHTML = `
-            <p><strong>Nome:</strong> ${user.name}</p>
-            <p><strong>Email:</strong> ${user.email}</p>
-            <p><strong>Tipo:</strong> ${user.role}</p>
-        `;
+        function formatarRegiao(r) {
+            if (!r) return '—';
+            return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        document.getElementById('cep').addEventListener('input', function(e) {
+            let val = e.target.value.replace(/\D/g, '');
+            if (val.length > 5) val = val.slice(0,5) + '-' + val.slice(5,8);
+            e.target.value = val;
+        });
+
+        async function carregarDados() {
+            const data = document.getElementById('userData');
+            let localizacao = '—';
+            let cargo = 'Cliente';
+
+            if (user.role === 'Prestador de Serviço') {
+                try {
+                    const prestador = await apiRequest('/prestadores/me');
+                    localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
+                    cargo = prestador.categoria ? prestador.categoria.charAt(0) + prestador.categoria.slice(1).toLowerCase() : 'Prestador';
+                } catch (e) {}
+            }
+
+            data.innerHTML = `
+                <p><strong>Nome:</strong> ${user.name}</p>
+                <p><strong>Email:</strong> ${user.email}</p>
+                <p><strong>Localização:</strong> ${localizacao}</p>
+                <p><strong>Cargo:</strong> ${cargo}</p>
+            `;
+        }
 
         async function carregarPrestador() {
             try {
                 const prestador = await apiRequest('/prestadores/me');
-                document.getElementById('categoria').value = prestador.categoria;
-                document.getElementById('regiaoAtendimento').value = prestador.regiaoAtendimento;
+                document.getElementById('cep').value = prestador.cep || '';
+                document.getElementById('logradouro').value = prestador.logradouro || '';
+                document.getElementById('regiaoAtendimento').value = prestador.regiaoAtendimento || '';
                 document.getElementById('descricao').value = prestador.descricao || '';
-                document.getElementById('fotoPerfil').value = prestador.fotoPerfil || '';
-                document.getElementById('btnSalvarPrestador').textContent = 'Atualizar Perfil';
+                document.getElementById('btnSalvarPrestador').textContent = 'Atualizar';
                 document.getElementById('perfilPrestador').classList.remove('hidden');
             } catch (err) {
                 if (err.message.includes('404')) {
@@ -89,7 +130,9 @@
             }
         }
 
-        if (user.role === 'USUARIO PRESTANDO SERVICO') {
+        carregarDados();
+
+        if (user.role === 'Prestador de Serviço') {
             carregarPrestador();
 
             document.getElementById('prestadorForm').addEventListener('submit', async (e) => {
@@ -100,29 +143,23 @@
                 successEl.style.display = 'none';
 
                 const body = {
-                    categoria: document.getElementById('categoria').value,
+                    categoria: '',
                     regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
-                    descricao: document.getElementById('descricao').value,
-                    fotoPerfil: document.getElementById('fotoPerfil').value
+                    cep: document.getElementById('cep').value,
+                    logradouro: document.getElementById('logradouro').value,
+                    descricao: document.getElementById('descricao').value
                 };
 
                 try {
                     const btn = document.getElementById('btnSalvarPrestador');
-                    if (btn.textContent === 'Atualizar Perfil') {
-                        const prestador = await apiRequest('/prestadores/me');
-                        await apiRequest(`/prestadores/${prestador.id}`, {
-                            method: 'PUT',
-                            body: JSON.stringify(body)
-                        });
-                    } else {
-                        await apiRequest('/prestadores', {
-                            method: 'POST',
-                            body: JSON.stringify(body)
-                        });
-                    }
-                    successEl.textContent = 'Perfil salvo com sucesso!';
+                    const prestador = await apiRequest('/prestadores/me');
+                    await apiRequest(`/prestadores/${prestador.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(body)
+                    });
+                    successEl.textContent = 'Perfil atualizado com sucesso!';
                     successEl.style.display = 'block';
-                    btn.textContent = 'Atualizar Perfil';
+                    carregarDados();
                 } catch (err) {
                     errorEl.textContent = err.message;
                     errorEl.style.display = 'block';

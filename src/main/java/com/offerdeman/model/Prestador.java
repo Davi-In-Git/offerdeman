@@ -33,6 +33,12 @@ public class Prestador extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private RegiaoAtendimento regiaoAtendimento;
 
+    @Column(length = 9)
+    private String cep;
+
+    @Column(length = 200)
+    private String logradouro;
+
     @Column(columnDefinition = "TEXT")
     private String descricao;
 
@@ -48,6 +54,12 @@ public class Prestador extends BaseEntity {
     }
 
     public enum RegiaoAtendimento {
-        ASA_SUL, LAGO_SUL, ASA_NORTE, LAGO_NORTE
+        ASA_SUL, ASA_NORTE, LAGO_SUL, LAGO_NORTE,
+        TAGUATINGA, CEILANDIA, GUARA, AGUAS_CLARAS,
+        SAMAMBAIA, GAMA, SOBRADINHO, PLANALTINA,
+        BRAZLANDIA, RECANTO_DAS_EMAS, RIACHO_FUNDO, SANTA_MARIA,
+        SAO_SEBASTIAO, PARANOA, NUCLEO_BANDEIRANTE, CANDANGOLANDIA,
+        CRUZEIRO, SUDOESTE, OCTOGONAL, VARJAO,
+        PARK_WAY, JARDIM_BOTANICO, LAGO_OESTE
     }
 }

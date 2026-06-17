@@ -30,13 +30,15 @@ public class PrestadorService {
             throw new BusinessException("Usuário já possui um perfil de prestador");
         }
 
-        Prestador.Categoria categoria = parseCategoria(dto.getCategoria());
-        Prestador.RegiaoAtendimento regiao = parseRegiao(dto.getRegiaoAtendimento());
+        Prestador.Categoria categoria = dto.getCategoria() != null ? parseCategoria(dto.getCategoria()) : null;
+        Prestador.RegiaoAtendimento regiao = dto.getRegiaoAtendimento() != null ? parseRegiao(dto.getRegiaoAtendimento()) : null;
 
         Prestador prestador = Prestador.builder()
             .usuario(usuario)
             .categoria(categoria)
             .regiaoAtendimento(regiao)
+            .cep(dto.getCep())
+            .logradouro(dto.getLogradouro())
             .descricao(dto.getDescricao())
             .fotoPerfil(dto.getFotoPerfil())
             .ativo(true)
@@ -54,9 +56,11 @@ public class PrestadorService {
             throw new BusinessException("Você só pode editar seu próprio perfil de prestador");
         }
 
-        prestador.setCategoria(parseCategoria(dto.getCategoria()));
-        prestador.setRegiaoAtendimento(parseRegiao(dto.getRegiaoAtendimento()));
-        prestador.setDescricao(dto.getDescricao());
+        if (dto.getCategoria() != null) prestador.setCategoria(parseCategoria(dto.getCategoria()));
+        if (dto.getRegiaoAtendimento() != null) prestador.setRegiaoAtendimento(parseRegiao(dto.getRegiaoAtendimento()));
+        if (dto.getCep() != null) prestador.setCep(dto.getCep());
+        if (dto.getLogradouro() != null) prestador.setLogradouro(dto.getLogradouro());
+        if (dto.getDescricao() != null) prestador.setDescricao(dto.getDescricao());
         prestador.setFotoPerfil(dto.getFotoPerfil());
 
         return toResponseDTO(prestadorRepository.save(prestador));
@@ -121,8 +125,10 @@ public class PrestadorService {
             .usuarioId(prestador.getUsuario().getId())
             .usuarioNome(prestador.getUsuario().getName())
             .usuarioEmail(prestador.getUsuario().getEmail())
-            .categoria(prestador.getCategoria().name())
-            .regiaoAtendimento(prestador.getRegiaoAtendimento().name())
+            .categoria(prestador.getCategoria() != null ? prestador.getCategoria().name() : null)
+            .regiaoAtendimento(prestador.getRegiaoAtendimento() != null ? prestador.getRegiaoAtendimento().name() : null)
+            .cep(prestador.getCep())
+            .logradouro(prestador.getLogradouro())
             .descricao(prestador.getDescricao())
             .fotoPerfil(prestador.getFotoPerfil())
             .ativo(prestador.isAtivo())

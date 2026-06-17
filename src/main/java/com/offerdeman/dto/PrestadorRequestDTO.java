@@ -12,11 +12,13 @@ import javax.validation.constraints.Size;
 @Builder
 public class PrestadorRequestDTO {
 
-    @NotBlank(message = "Categoria é obrigatória")
     private String categoria;
 
-    @NotBlank(message = "Região de atendimento é obrigatória")
     private String regiaoAtendimento;
+
+    private String cep;
+
+    private String logradouro;
 
     @Size(max = 2000, message = "Descrição deve ter no máximo 2000 caracteres")
     private String descricao;

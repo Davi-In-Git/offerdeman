@@ -3,17 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cadastro - Offerdeman</title>
+    <title>Cadastro - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
-    <style>
-        #categoriaGroup { display: none; }
-    </style>
+    <style>#categoriaGroup { display: none; }</style>
 </head>
 <body>
+    <header>
+        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <nav>
+            <a href="/pages/register.html">Encontrar Profissional</a>
+            <a href="/pages/register.html">Sou Profissional</a>
+            <a href="/">Entrar</a>
+        </nav>
+    </header>
+
+    <div style="background:linear-gradient(135deg,#2c3e50,#3498db);color:white;text-align:center;padding:40px 20px">
+        <h1 style="font-size:1.6rem;margin-bottom:8px">Crie sua conta gratuita</h1>
+        <p style="opacity:0.9">Encontre o profissional ideal ou ofereça seus serviços no Distrito Federal</p>
+    </div>
+
     <div class="container">
-        <div class="auth-card">
+        <div class="auth-card" style="margin-top:0">
             <div class="card">
-                <h2>Criar Conta</h2>
                 <div class="error-msg" id="errorMsg"></div>
                 <div class="success-msg" id="successMsg"></div>
                 <form id="registerForm">
@@ -30,11 +41,11 @@
                         <input type="password" id="password" placeholder="Mínimo 6 caracteres" required minlength="6">
                     </div>
                     <div class="form-group">
-                        <label>Tipo de conta</label>
+                        <label>O que procura?</label>
                         <select id="role" required>
                             <option value="">Selecione...</option>
-                            <option value="consumidor">Cliente</option>
-                            <option value="prestador">Prestador de Serviço</option>
+                            <option value="consumidor">Procuro por um serviço</option>
+                            <option value="prestador">Procuro oferecer um serviço</option>
                         </select>
                     </div>
                     <div class="form-group" id="categoriaGroup">
@@ -48,9 +59,9 @@
                             <option value="OUTROS">Outros</option>
                         </select>
                     </div>
-                    <button type="submit" class="btn btn-success" style="width:100%">Cadastrar</button>
+                    <button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:1.1rem">Criar Conta</button>
                 </form>
-                <div class="auth-link">
+                <div class="auth-link" style="margin-top:20px">
                     Já tem conta? <a href="/">Faça login</a>
                 </div>
             </div>
@@ -97,7 +108,11 @@
                 });
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
-                window.location.href = '/pages/dashboard.html';
+                if (data.role === 'Prestador de Serviço') {
+                    window.location.href = '/pages/completar-perfil.html';
+                } else {
+                    window.location.href = '/pages/dashboard.html';
+                }
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';

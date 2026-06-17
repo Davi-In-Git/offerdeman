@@ -17,6 +17,8 @@ public class PrestadorResponseDTO {
     private String usuarioEmail;
     private String categoria;
     private String regiaoAtendimento;
+    private String cep;
+    private String logradouro;
     private String descricao;
     private String fotoPerfil;
     private boolean ativo;
