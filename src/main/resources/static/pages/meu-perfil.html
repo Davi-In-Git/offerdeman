@@ -5,12 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Meu Perfil - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .toggle-label { display:flex;align-items:center;cursor:pointer;padding:8px 0 }
+        .toggle-label input[type="checkbox"] { width:20px;height:20px;cursor:pointer }
+        .status-badge { display:inline-block;padding:4px 12px;border-radius:12px;font-size:0.8rem;font-weight:600 }
+        .status-badge.active { background:#d5f5e3;color:#1a7a42 }
+        .status-badge.inactive { background:#fde8e8;color:#b33a3a }
+    </style>
 </head>
 <body>
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/prestadores.html">Encontrar Profissional</a>
             <a href="/pages/meu-perfil.html">Meu Perfil</a>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
@@ -28,8 +34,12 @@
             <div class="success-msg" id="successMsg"></div>
             <form id="prestadorForm">
                 <div class="form-group">
+                    <label>Telefone / WhatsApp <span style="color:#e74c3c">*</span></label>
+                    <input type="text" id="telefone" placeholder="Ex: (61) 99999-0000" maxlength="20">
+                </div>
+                <div class="form-group">
                     <label>CEP <span style="color:#e74c3c">*</span></label>
-                    <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9" required>
+                    <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9">
                 </div>
                 <div class="form-group">
                     <label>Endereço (rua, número, bairro)</label>
@@ -37,7 +47,7 @@
                 </div>
                 <div class="form-group">
                     <label>Região do DF <span style="color:#e74c3c">*</span></label>
-                    <select id="regiaoAtendimento" required>
+                    <select id="regiaoAtendimento">
                         <option value="">Selecione sua região...</option>
                         <option value="ASA_SUL">Asa Sul</option>
                         <option value="ASA_NORTE">Asa Norte</option>
@@ -72,6 +82,12 @@
                     <label>Sobre seus serviços</label>
                     <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
                 </div>
+                <div class="form-group">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="toggleAtivo">
+                        <span style="margin-left:8px">Anúncio ativo — <span id="statusText">apareço nas buscas</span></span>
+                    </label>
+                </div>
                 <button type="submit" class="btn btn-success" id="btnSalvarPrestador">Salvar</button>
             </form>
         </div>
@@ -87,22 +103,32 @@
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         }
 
+        function formatarCategoria(c) {
+            if (!c) return '';
+            return c.charAt(0) + c.slice(1).toLowerCase();
+        }
+
         document.getElementById('cep').addEventListener('input', function(e) {
             let val = e.target.value.replace(/\D/g, '');
             if (val.length > 5) val = val.slice(0,5) + '-' + val.slice(5,8);
             e.target.value = val;
         });
 
+        document.getElementById('toggleAtivo').addEventListener('change', function() {
+            document.getElementById('statusText').textContent = this.checked ? 'apareço nas buscas' : 'não apareço nas buscas';
+        });
+
         async function carregarDados() {
             const data = document.getElementById('userData');
             let localizacao = '—';
-            let cargo = 'Cliente';
+            let cargoHtml = '';
 
             if (user.role === 'Prestador de Serviço') {
                 try {
                     const prestador = await apiRequest('/prestadores/me');
                     localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
-                    cargo = prestador.categoria ? prestador.categoria.charAt(0) + prestador.categoria.slice(1).toLowerCase() : 'Prestador';
+                    const cargo = formatarCategoria(prestador.categoria);
+                    cargoHtml = `<p><strong>Cargo:</strong> ${cargo}</p>`;
                 } catch (e) {}
             }
 
@@ -110,17 +136,20 @@
                 <p><strong>Nome:</strong> ${user.name}</p>
                 <p><strong>Email:</strong> ${user.email}</p>
                 <p><strong>Localização:</strong> ${localizacao}</p>
-                <p><strong>Cargo:</strong> ${cargo}</p>
+                ${cargoHtml}
             `;
         }
 
         async function carregarPrestador() {
             try {
                 const prestador = await apiRequest('/prestadores/me');
+                document.getElementById('telefone').value = prestador.telefone || '';
                 document.getElementById('cep').value = prestador.cep || '';
                 document.getElementById('logradouro').value = prestador.logradouro || '';
                 document.getElementById('regiaoAtendimento').value = prestador.regiaoAtendimento || '';
                 document.getElementById('descricao').value = prestador.descricao || '';
+                document.getElementById('toggleAtivo').checked = prestador.ativo;
+                document.getElementById('statusText').textContent = prestador.ativo ? 'apareço nas buscas' : 'não apareço nas buscas';
                 document.getElementById('btnSalvarPrestador').textContent = 'Atualizar';
                 document.getElementById('perfilPrestador').classList.remove('hidden');
             } catch (err) {
@@ -147,7 +176,9 @@
                     regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
                     cep: document.getElementById('cep').value,
                     logradouro: document.getElementById('logradouro').value,
-                    descricao: document.getElementById('descricao').value
+                    descricao: document.getElementById('descricao').value,
+                    telefone: document.getElementById('telefone').value,
+                    ativo: document.getElementById('toggleAtivo').checked
                 };
 
                 try {

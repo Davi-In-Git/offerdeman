@@ -10,9 +10,9 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/register.html">Encontrar Profissional</a>
-            <a href="/pages/register.html">Sou Profissional</a>
-            <a href="/">Entrar</a>
+            <a href="/pages/register.html">Quero Contratar</a>
+            <a href="/pages/register.html?role=prestador">Sou Profissional</a>
+            <a href="/pages/login.html">Entrar</a>
         </nav>
     </header>
 
@@ -74,16 +74,18 @@
     <script>
         function getParams() {
             const params = new URLSearchParams(window.location.search);
-            const categoria = params.get('categoria');
-            const regiao = params.get('regiao');
-            if (categoria) document.getElementById('filtroCategoria').value = categoria;
-            if (regiao) document.getElementById('filtroRegiao').value = regiao;
+            const paramsCategoria = params.get('categoria');
+            const paramsRegiao = params.get('regiao');
+            if (paramsCategoria) document.getElementById('filtroCategoria').value = paramsCategoria;
+            if (paramsRegiao) document.getElementById('filtroRegiao').value = paramsRegiao;
         }
 
         function formatarRegiao(r) {
             if (!r) return 'DF';
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         }
+
+        const isLoggedIn = !!localStorage.getItem('token');
 
         async function carregar() {
             const categoria = document.getElementById('filtroCategoria').value;
@@ -111,6 +113,8 @@
                         </div>
                         <div class="stars">★★★★★</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                        ${p.telefone && isLoggedIn ? `<div style="margin-top:8px"><a href="https://wa.me/${p.telefone.replace(/\D/g,'')}" target="_blank" style="color:#25d366;font-weight:600;text-decoration:none">📱 ${p.telefone}</a></div>` : ''}
+                        ${!isLoggedIn ? '<div style="margin-top:8px;font-size:0.8rem;color:#999">Faça login para ver o contato</div>' : ''}
                     </div>
                 `).join('');
             } catch (err) {
@@ -118,12 +122,8 @@
             }
         }
 
-        if (!localStorage.getItem('token')) {
-            window.location.href = '/pages/register.html';
-        } else {
-            getParams();
-            carregar();
-        }
+        getParams();
+        carregar();
     </script>
 </body>
 </html>

@@ -10,7 +10,6 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/prestadores.html">Encontrar Profissional</a>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
     </header>
@@ -26,6 +25,10 @@
                 <div class="error-msg" id="errorMsg"></div>
                 <div class="success-msg" id="successMsg"></div>
                 <form id="completarForm">
+                    <div class="form-group">
+                        <label>Telefone / WhatsApp <span style="color:#e74c3c">*</span></label>
+                        <input type="text" id="telefone" placeholder="Ex: (61) 99999-0000" maxlength="20" required>
+                    </div>
                     <div class="form-group">
                         <label>CEP <span style="color:#e74c3c">*</span></label>
                         <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9" required>
@@ -98,15 +101,16 @@
             try {
                 const prestador = await apiRequest('/prestadores/me');
 
-                await apiRequest(`/prestadores/${prestador.id}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({
-                        categoria: prestador.categoria,
-                        regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
-                        cep: document.getElementById('cep').value,
-                        logradouro: document.getElementById('logradouro').value,
-                        descricao: document.getElementById('descricao').value
-                    })
+                    await apiRequest(`/prestadores/${prestador.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                            categoria: prestador.categoria,
+                            regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                            cep: document.getElementById('cep').value,
+                            logradouro: document.getElementById('logradouro').value,
+                            descricao: document.getElementById('descricao').value,
+                            telefone: document.getElementById('telefone').value
+                        })
                 });
 
                 window.location.href = '/pages/dashboard.html';

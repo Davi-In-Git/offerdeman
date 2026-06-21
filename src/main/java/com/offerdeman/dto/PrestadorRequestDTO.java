@@ -25,4 +25,9 @@ public class PrestadorRequestDTO {
 
     @Size(max = 500, message = "URL da foto deve ter no máximo 500 caracteres")
     private String fotoPerfil;
+
+    @Size(max = 20, message = "Telefone deve ter no máximo 20 caracteres")
+    private String telefone;
+
+    private Boolean ativo;
 }

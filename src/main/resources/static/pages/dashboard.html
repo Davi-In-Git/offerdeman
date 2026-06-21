@@ -5,12 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .status-badge { display:inline-block;padding:4px 12px;border-radius:12px;font-size:0.8rem;font-weight:600 }
+        .status-badge.active { background:#d5f5e3;color:#1a7a42 }
+        .status-badge.inactive { background:#fde8e8;color:#b33a3a }
+        .completeness-bar { height:8px;border-radius:4px;background:#eee;margin:8px 0;overflow:hidden }
+        .completeness-fill { height:100%;border-radius:4px;background:linear-gradient(90deg,#27ae60,#2ecc71);transition:width .3s }
+        .profile-preview-card { border:1px solid #e0e0e0;border-radius:12px;padding:24px;text-align:center;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.06) }
+        .dashboard-grid { display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px }
+        .dashboard-grid .card { margin:0 }
+        @media(max-width:768px){ .dashboard-grid { grid-template-columns:1fr } }
+    </style>
 </head>
 <body>
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/prestadores.html">Encontrar Profissional</a>
             <a href="/pages/meu-perfil.html">Meu Perfil</a>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
@@ -22,18 +32,81 @@
             <div class="user-info" id="userInfo"></div>
         </div>
 
-        <div class="prestadores-grid">
-            <div class="prestador-card" id="perfilCard">
-                <div class="avatar">👤</div>
-                <h2 style="font-size:1.1rem;margin-bottom:8px">Meu Perfil</h2>
-                <p style="color:#666;margin-bottom:12px">Veja e edite suas informações.</p>
-                <a href="/pages/meu-perfil.html" class="btn btn-primary">Ver Perfil</a>
+        <div id="prestadorPanel" style="display:none">
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h3>Meu Anúncio</h3>
+                    <div id="statusInfo"></div>
+                    <div style="margin-top:12px">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="toggleAtivo" onchange="toggleAtivo()">
+                            <span style="margin-left:8px">Anúncio ativo (apareço nas buscas)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Complete seu Perfil</h3>
+                    <p style="color:#666;font-size:0.9rem" id="completenessText">Carregando...</p>
+                    <div class="completeness-bar"><div class="completeness-fill" id="completenessFill" style="width:0%"></div></div>
+                    <ul style="font-size:0.85rem;color:#666;margin-top:8px;padding-left:16px" id="missingFields"></ul>
+                </div>
+
+                <div class="card" style="grid-column:1/-1">
+                    <h3>Visualização do seu anúncio</h3>
+                    <p style="color:#666;font-size:0.9rem;margin-bottom:12px">Como os clientes veem você na listagem:</p>
+                    <div class="profile-preview-card" id="profilePreview">
+                        <div class="avatar" id="previewAvatar" style="margin:0 auto 12px">?</div>
+                        <h3 id="previewNome" style="font-size:1.1rem;margin-bottom:8px">—</h3>
+                        <div style="margin-bottom:8px">
+                            <span class="tag categoria" id="previewCategoria" style="display:inline-block;background:#eaf7ee;color:#1a7a42;padding:4px 10px;border-radius:6px;font-size:0.8rem;font-weight:600">—</span>
+                            <span class="tag regiao" id="previewRegiao" style="display:inline-block;background:#eef2ff;color:#2c3e80;padding:4px 10px;border-radius:6px;font-size:0.8rem;font-weight:600">DF</span>
+                        </div>
+                        <div style="color:#f39c12;margin-bottom:8px">★★★★★</div>
+                        <p class="descricao" id="previewDescricao" style="color:#666;font-size:0.9rem">—</p>
+                        <div id="previewContato" style="margin-top:8px;font-size:0.9rem;color:#2c3e50;font-weight:600"></div>
+                    </div>
+                    <p style="color:#999;font-size:0.8rem;margin-top:8px;text-align:center">É assim que seu perfil aparece para os clientes.</p>
+                </div>
             </div>
-            <div class="prestador-card">
-                <div class="avatar">🔍</div>
-                <h2 style="font-size:1.1rem;margin-bottom:8px">Profissionais</h2>
-                <p style="color:#666;margin-bottom:12px">Encontre prestadores de serviço disponíveis no DF.</p>
-                <a href="/pages/prestadores.html" class="btn btn-primary">Buscar</a>
+
+            <div class="prestadores-grid" style="margin-top:0">
+                <div class="prestador-card">
+                    <div class="avatar">📝</div>
+                    <h2 style="font-size:1.1rem;margin-bottom:8px">Editar Perfil</h2>
+                    <p style="color:#666;margin-bottom:12px">Atualize seus dados profissionais.</p>
+                    <a href="/pages/meu-perfil.html" class="btn btn-primary">Editar</a>
+                </div>
+                <div class="prestador-card">
+                    <div class="avatar">🔍</div>
+                    <h2 style="font-size:1.1rem;margin-bottom:8px">Ver Anúncios</h2>
+                    <p style="color:#666;margin-bottom:12px">Veja como outros profissionais aparecem.</p>
+                    <a href="/pages/prestadores.html" class="btn btn-primary">Buscar</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="clientePanel">
+            <div class="card" style="margin-top:24px">
+                <h3>Buscar Profissionais</h3>
+                <p style="color:#666;font-size:0.9rem;margin-bottom:12px">Encontre o profissional ideal para o que você precisa.</p>
+                <form id="clienteSearchForm" style="display:flex;gap:8px">
+                    <input type="text" id="clienteSearchInput" placeholder="O que você precisa? Ex: Eletricista, Diarista..." style="flex:1;padding:10px 14px;border:2px solid #ddd;border-radius:8px;font-size:1rem">
+                    <button type="submit" class="btn btn-primary" style="white-space:nowrap">Buscar</button>
+                </form>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                    <a href="/pages/prestadores.html?categoria=DIARISTA" class="categoria-btn" style="font-size:0.8rem">🧹 Diarista</a>
+                    <a href="/pages/prestadores.html?categoria=ELETRICISTA" class="categoria-btn" style="font-size:0.8rem">⚡ Eletricista</a>
+                    <a href="/pages/prestadores.html?categoria=ENCANADOR" class="categoria-btn" style="font-size:0.8rem">🔧 Encanador</a>
+                    <a href="/pages/prestadores.html?categoria=PINTOR" class="categoria-btn" style="font-size:0.8rem">🎨 Pintor</a>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:20px">
+                <h3>Profissionais em destaque</h3>
+                <div class="prestadores-grid" id="clienteDestaques" style="margin-top:12px">
+                    <p style="color:#888">Carregando...</p>
+                </div>
             </div>
         </div>
     </div>
@@ -44,8 +117,13 @@
         if (!user) { window.location.href = '/'; }
 
         function formatarRegiao(r) {
-            if (!r) return '—';
+            if (!r) return 'DF';
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        function formatarCategoria(c) {
+            if (!c) return '';
+            return c.charAt(0) + c.slice(1).toLowerCase();
         }
 
         async function carregarInfo() {
@@ -57,7 +135,7 @@
                 try {
                     const prestador = await apiRequest('/prestadores/me');
                     localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
-                    const cargo = prestador.categoria ? prestador.categoria.charAt(0) + prestador.categoria.slice(1).toLowerCase() : 'Prestador';
+                    const cargo = formatarCategoria(prestador.categoria);
                     cargoHtml = `<p><strong>Cargo:</strong> ${cargo}</p>`;
                 } catch (e) {}
             }
@@ -70,7 +148,112 @@
             `;
         }
 
+        async function carregarPainelPrestador() {
+            try {
+                const p = await apiRequest('/prestadores/me');
+                document.getElementById('prestadorPanel').style.display = 'block';
+
+                const ativo = p.ativo;
+                document.getElementById('toggleAtivo').checked = ativo;
+                document.getElementById('statusInfo').innerHTML = `
+                    <p><strong>Status:</strong> <span class="status-badge ${ativo ? 'active' : 'inactive'}">${ativo ? 'Ativo — você aparece nas buscas' : 'Inativo — você não aparece nas buscas'}</span></p>
+                `;
+
+                const fields = [
+                    { name: 'Telefone', value: p.telefone },
+                    { name: 'CEP', value: p.cep },
+                    { name: 'Região', value: p.regiaoAtendimento },
+                    { name: 'Descrição', value: p.descricao }
+                ];
+                const filled = fields.filter(f => f.value);
+                const pct = Math.round((filled.length / fields.length) * 100);
+                document.getElementById('completenessText').textContent = `${pct}% completo`;
+                document.getElementById('completenessFill').style.width = pct + '%';
+
+                const missing = fields.filter(f => !f.value);
+                const ul = document.getElementById('missingFields');
+                if (missing.length === 0) {
+                    ul.innerHTML = '<li style="color:#27ae60">Perfil completo! 🎉</li>';
+                } else {
+                    ul.innerHTML = missing.map(f => `<li>Adicione seu <strong>${f.name.toLowerCase()}</strong></li>`).join('');
+                }
+
+                document.getElementById('previewAvatar').textContent = user.name.charAt(0).toUpperCase();
+                document.getElementById('previewNome').textContent = user.name;
+                document.getElementById('previewCategoria').textContent = formatarCategoria(p.categoria) || '—';
+                document.getElementById('previewRegiao').textContent = formatarRegiao(p.regiaoAtendimento);
+                document.getElementById('previewDescricao').textContent = p.descricao || 'Profissional disponível para serviços no DF.';
+
+                const contato = document.getElementById('previewContato');
+                if (p.telefone) {
+                    contato.innerHTML = `📱 ${p.telefone}`;
+                } else {
+                    contato.innerHTML = '';
+                }
+            } catch (e) {
+                document.getElementById('prestadorPanel').style.display = 'none';
+            }
+        }
+
+        async function toggleAtivo() {
+            const checkbox = document.getElementById('toggleAtivo');
+            const novoStatus = checkbox.checked;
+
+            try {
+                const p = await apiRequest('/prestadores/me');
+                await apiRequest(`/prestadores/${p.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ ativo: novoStatus })
+                });
+                carregarPainelPrestador();
+            } catch (err) {
+                checkbox.checked = !novoStatus;
+                alert('Erro ao alterar status: ' + err.message);
+            }
+        }
+
+        async function carregarDestaquesCliente() {
+            const grid = document.getElementById('clienteDestaques');
+            try {
+                const prestadores = await apiRequest('/prestadores');
+                if (prestadores.length === 0) {
+                    grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda.</p>';
+                    return;
+                }
+                grid.innerHTML = prestadores.slice(0, 3).map(p => `
+                    <div class="prestador-card">
+                        <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
+                        <h3>${p.usuarioNome}</h3>
+                        <div class="tags">
+                            <span class="tag categoria">${p.categoria}</span>
+                            <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
+                        </div>
+                        <div class="stars">★★★★★</div>
+                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                        ${p.telefone ? `<div style="margin-top:8px"><a href="https://wa.me/${p.telefone.replace(/\D/g,'')}" target="_blank" style="color:#25d366;font-weight:600;text-decoration:none">📱 ${p.telefone}</a></div>` : ''}
+                    </div>
+                `).join('');
+            } catch (err) {
+                grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda.</p>';
+            }
+        }
+
         carregarInfo();
+        if (user.role === 'Prestador de Serviço') {
+            document.getElementById('clientePanel').style.display = 'none';
+            carregarPainelPrestador();
+        } else {
+            document.getElementById('prestadorPanel').style.display = 'none';
+            carregarDestaquesCliente();
+
+            document.getElementById('clienteSearchForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const val = document.getElementById('clienteSearchInput').value.trim().toLowerCase();
+                const categorias = { 'diarista': 'DIARISTA', 'eletricista': 'ELETRICISTA', 'encanador': 'ENCANADOR', 'pintor': 'PINTOR', 'pedreiro': 'OUTROS', 'marceneiro': 'OUTROS', 'jardineiro': 'OUTROS' };
+                const cat = categorias[val] || '';
+                window.location.href = cat ? `/pages/prestadores.html?categoria=${cat}` : '/pages/prestadores.html';
+            });
+        }
     </script>
 </body>
 </html>

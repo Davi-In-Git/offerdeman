@@ -9,6 +9,10 @@ async function apiRequest(endpoint, options = {}) {
 
     if (!res.ok) {
         const error = await res.json().catch(() => ({ message: 'Erro no servidor' }));
+        if (error.errors) {
+            const msgs = Object.values(error.errors).join('; ');
+            throw new Error(msgs || `Erro ${res.status}`);
+        }
         throw new Error(error.message || `Erro ${res.status}`);
     }
 

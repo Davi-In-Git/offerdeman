@@ -21,5 +21,6 @@ public class PrestadorResponseDTO {
     private String logradouro;
     private String descricao;
     private String fotoPerfil;
+    private String telefone;
     private boolean ativo;
 }
