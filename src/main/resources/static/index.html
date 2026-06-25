@@ -10,13 +10,14 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/register.html">Quero Contratar</a>
-            <a href="/pages/register.html?role=prestador">Sou Profissional</a>
-            <a href="/pages/login.html">Entrar</a>
+            <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
+            <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
+            <a href="/pages/login.html" id="navConta">Entrar</a>
         </nav>
     </header>
 
     <section class="hero">
+        <div id="welcomeBanner" style="display:none;background:#27ae60;color:white;padding:16px 24px;border-radius:12px;margin-bottom:20px;font-size:1.2rem;font-weight:600"></div>
         <h1>Encontre o profissional ideal no Distrito Federal</h1>
         <p>Diaristas, eletricistas, encanadores e muito mais perto de você no DF</p>
         <form class="search-box" action="/pages/prestadores.html" method="GET" id="searchForm">
@@ -42,16 +43,36 @@
     <script src="/js/api.js"></script>
     <script>
         const isLoggedIn = !!localStorage.getItem('token');
+        let user = null;
+        try { user = JSON.parse(localStorage.getItem('user')); } catch(e) {}
+
+        const navConta = document.getElementById('navConta');
+        if (isLoggedIn) {
+            navConta.textContent = 'Minha Conta';
+            navConta.href = '/pages/meu-perfil.html';
+            document.getElementById('navContratar').style.display = 'none';
+            document.getElementById('navProfissional').style.display = 'none';
+        }
+
+        if (window.location.search.includes('welcome=true') && user) {
+            const banner = document.getElementById('welcomeBanner');
+            banner.textContent = 'Bem vindo, ' + user.name + '!';
+            banner.style.display = 'block';
+            const newUrl = window.location.pathname;
+            window.history.replaceState({}, document.title, newUrl);
+        }
 
         async function carregarDestaques() {
             const grid = document.getElementById('prestadoresGrid');
             try {
                 const prestadores = await apiRequest('/prestadores');
-                if (prestadores.length === 0) {
+                const user = JSON.parse(localStorage.getItem('user') || '{}');
+                const filtrados = prestadores.filter(p => p.usuarioEmail !== user.email);
+                if (filtrados.length === 0) {
                     grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda no DF.</p>';
                     return;
                 }
-                grid.innerHTML = prestadores.slice(0, 6).map(p => `
+                grid.innerHTML = filtrados.slice(0, 6).map(p => `
                     <div class="prestador-card">
                         <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>

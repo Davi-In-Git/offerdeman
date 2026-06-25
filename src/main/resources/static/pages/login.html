@@ -10,9 +10,9 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/register.html">Quero Contratar</a>
-            <a href="/pages/register.html?role=prestador">Sou Profissional</a>
-            <a href="/pages/login.html">Entrar</a>
+            <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
+            <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
+            <a href="/pages/login.html" id="navConta">Entrar</a>
         </nav>
     </header>
 
@@ -45,6 +45,14 @@
 
     <script src="/js/api.js"></script>
     <script>
+        const navConta = document.getElementById('navConta');
+        if (localStorage.getItem('token')) {
+            navConta.textContent = 'Minha Conta';
+            navConta.href = '/pages/meu-perfil.html';
+            document.getElementById('navContratar').style.display = 'none';
+            document.getElementById('navProfissional').style.display = 'none';
+        }
+
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const errorEl = document.getElementById('errorMsg');
@@ -60,7 +68,7 @@
                 });
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
-                window.location.href = '/pages/dashboard.html';
+                window.location.href = '/?welcome=true';
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';

@@ -21,17 +21,11 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/meu-perfil.html">Meu Perfil</a>
-            <a href="#" onclick="logout()">Sair</a>
+            <a href="/pages/meu-perfil.html">Minha Conta</a>
         </nav>
     </header>
 
     <div class="container">
-        <div class="card">
-            <h2>Meus Dados</h2>
-            <div class="user-info" id="userInfo"></div>
-        </div>
-
         <div id="prestadorPanel" style="display:none">
             <div class="dashboard-grid">
                 <div class="card">
@@ -111,6 +105,10 @@
         </div>
     </div>
 
+    <div style="text-align:center;padding:20px;border-top:1px solid #eee;margin-top:40px">
+        <a href="#" onclick="logout()" style="color:#e74c3c;text-decoration:none;font-weight:600">Sair da conta</a>
+    </div>
+
     <script src="/js/api.js"></script>
     <script>
         const user = JSON.parse(localStorage.getItem('user'));
@@ -124,28 +122,6 @@
         function formatarCategoria(c) {
             if (!c) return '';
             return c.charAt(0) + c.slice(1).toLowerCase();
-        }
-
-        async function carregarInfo() {
-            const info = document.getElementById('userInfo');
-            let localizacao = '—';
-            let cargoHtml = '';
-
-            if (user.role === 'Prestador de Serviço') {
-                try {
-                    const prestador = await apiRequest('/prestadores/me');
-                    localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
-                    const cargo = formatarCategoria(prestador.categoria);
-                    cargoHtml = `<p><strong>Cargo:</strong> ${cargo}</p>`;
-                } catch (e) {}
-            }
-
-            info.innerHTML = `
-                <p><strong>Nome:</strong> ${user.name}</p>
-                <p><strong>Email:</strong> ${user.email}</p>
-                <p><strong>Localização:</strong> ${localizacao}</p>
-                ${cargoHtml}
-            `;
         }
 
         async function carregarPainelPrestador() {
@@ -216,11 +192,13 @@
             const grid = document.getElementById('clienteDestaques');
             try {
                 const prestadores = await apiRequest('/prestadores');
-                if (prestadores.length === 0) {
+                const user = JSON.parse(localStorage.getItem('user') || '{}');
+                const filtrados = prestadores.filter(p => p.usuarioEmail !== user.email);
+                if (filtrados.length === 0) {
                     grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda.</p>';
                     return;
                 }
-                grid.innerHTML = prestadores.slice(0, 3).map(p => `
+                grid.innerHTML = filtrados.slice(0, 3).map(p => `
                     <div class="prestador-card">
                         <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
@@ -238,7 +216,6 @@
             }
         }
 
-        carregarInfo();
         if (user.role === 'Prestador de Serviço') {
             document.getElementById('clientePanel').style.display = 'none';
             carregarPainelPrestador();

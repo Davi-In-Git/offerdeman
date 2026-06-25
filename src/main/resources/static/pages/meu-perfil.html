@@ -17,8 +17,7 @@
     <header>
         <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
         <nav>
-            <a href="/pages/meu-perfil.html">Meu Perfil</a>
-            <a href="#" onclick="logout()">Sair</a>
+            <a href="/pages/meu-perfil.html">Minha Conta</a>
         </nav>
     </header>
 
@@ -93,6 +92,10 @@
         </div>
     </div>
 
+    <div style="text-align:center;padding:20px;border-top:1px solid #eee;margin-top:40px">
+        <a href="#" onclick="logout()" style="color:#e74c3c;text-decoration:none;font-weight:600">Sair da conta</a>
+    </div>
+
     <script src="/js/api.js"></script>
     <script>
         const user = JSON.parse(localStorage.getItem('user'));
@@ -140,16 +143,18 @@
             `;
         }
 
+        let prestadorAtual = null;
+
         async function carregarPrestador() {
             try {
-                const prestador = await apiRequest('/prestadores/me');
-                document.getElementById('telefone').value = prestador.telefone || '';
-                document.getElementById('cep').value = prestador.cep || '';
-                document.getElementById('logradouro').value = prestador.logradouro || '';
-                document.getElementById('regiaoAtendimento').value = prestador.regiaoAtendimento || '';
-                document.getElementById('descricao').value = prestador.descricao || '';
-                document.getElementById('toggleAtivo').checked = prestador.ativo;
-                document.getElementById('statusText').textContent = prestador.ativo ? 'apareço nas buscas' : 'não apareço nas buscas';
+                prestadorAtual = await apiRequest('/prestadores/me');
+                document.getElementById('telefone').value = prestadorAtual.telefone || '';
+                document.getElementById('cep').value = prestadorAtual.cep || '';
+                document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
+                document.getElementById('regiaoAtendimento').value = prestadorAtual.regiaoAtendimento || '';
+                document.getElementById('descricao').value = prestadorAtual.descricao || '';
+                document.getElementById('toggleAtivo').checked = prestadorAtual.ativo;
+                document.getElementById('statusText').textContent = prestadorAtual.ativo ? 'apareço nas buscas' : 'não apareço nas buscas';
                 document.getElementById('btnSalvarPrestador').textContent = 'Atualizar';
                 document.getElementById('perfilPrestador').classList.remove('hidden');
             } catch (err) {
@@ -172,7 +177,7 @@
                 successEl.style.display = 'none';
 
                 const body = {
-                    categoria: '',
+                    categoria: prestadorAtual ? prestadorAtual.categoria : '',
                     regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
                     cep: document.getElementById('cep').value,
                     logradouro: document.getElementById('logradouro').value,
