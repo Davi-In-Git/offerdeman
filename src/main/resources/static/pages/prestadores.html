@@ -93,8 +93,6 @@
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         }
 
-        const isLoggedIn = !!localStorage.getItem('token');
-
         async function carregar() {
             const categoria = document.getElementById('filtroCategoria').value;
             const regiao = document.getElementById('filtroRegiao').value;
@@ -113,18 +111,15 @@
                     return;
                 }
                 grid.innerHTML = prestadoresFiltrados.map(p => `
-                    <div class="prestador-card">
+                    <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
                         <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
-                        <div class="email">${p.usuarioEmail}</div>
                         <div class="tags">
                             <span class="tag categoria">${p.categoria}</span>
                             <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
                         </div>
                         <div class="stars">★★★★★</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
-                        ${p.telefone && isLoggedIn ? `<div style="margin-top:8px"><a href="https://wa.me/${p.telefone.replace(/\D/g,'')}" target="_blank" style="color:#25d366;font-weight:600;text-decoration:none">📱 ${p.telefone}</a></div>` : ''}
-                        ${!isLoggedIn ? '<div style="margin-top:8px;font-size:0.8rem;color:#999">Faça login para ver o contato</div>' : ''}
                     </div>
                 `).join('');
             } catch (err) {

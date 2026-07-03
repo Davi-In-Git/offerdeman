@@ -1,0 +1,77 @@
+package com.offerdeman.service;
+
+import com.offerdeman.dto.MessageRequestDTO;
+import com.offerdeman.dto.MessageResponseDTO;
+import com.offerdeman.exception.BusinessException;
+import com.offerdeman.exception.ResourceNotFoundException;
+import com.offerdeman.model.Conversation;
+import com.offerdeman.model.Message;
+import com.offerdeman.model.User;
+import com.offerdeman.repository.ConversationRepository;
+import com.offerdeman.repository.MessageRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class MessageService {
+
+    private final MessageRepository messageRepository;
+    private final ConversationRepository conversationRepository;
+
+    @Transactional
+    public MessageResponseDTO enviar(UUID conversationId, MessageRequestDTO dto, User sender) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Conversa", "id", conversationId));
+
+        boolean isParticipante = conversation.getCliente().getId().equals(sender.getId())
+            || conversation.getPrestador().getUsuario().getId().equals(sender.getId());
+
+        if (!isParticipante) {
+            throw new BusinessException("Você não faz parte desta conversa");
+        }
+
+        Message message = Message.builder()
+            .conversation(conversation)
+            .sender(sender)
+            .content(dto.getContent())
+            .timestamp(LocalDateTime.now())
+            .build();
+
+        return toResponseDTO(messageRepository.save(message));
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageResponseDTO> listar(UUID conversationId, User user) {
+        Conversation conversation = conversationRepository.findById(conversationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Conversa", "id", conversationId));
+
+        boolean isParticipante = conversation.getCliente().getId().equals(user.getId())
+            || conversation.getPrestador().getUsuario().getId().equals(user.getId());
+
+        if (!isParticipante) {
+            throw new BusinessException("Você não faz parte desta conversa");
+        }
+
+        return messageRepository.findByConversationOrderByTimestampAsc(conversation).stream()
+            .map(this::toResponseDTO)
+            .collect(Collectors.toList());
+    }
+
+    private MessageResponseDTO toResponseDTO(Message m) {
+        return MessageResponseDTO.builder()
+            .id(m.getId())
+            .conversationId(m.getConversation().getId())
+            .senderId(m.getSender().getId())
+            .senderNome(m.getSender().getName())
+            .content(m.getContent())
+            .timestamp(m.getTimestamp())
+            .build();
+    }
+}

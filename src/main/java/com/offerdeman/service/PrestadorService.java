@@ -41,7 +41,6 @@ public class PrestadorService {
             .logradouro(dto.getLogradouro())
             .descricao(dto.getDescricao())
             .fotoPerfil(dto.getFotoPerfil())
-            .telefone(dto.getTelefone())
             .ativo(true)
             .build();
 
@@ -63,7 +62,6 @@ public class PrestadorService {
         if (dto.getLogradouro() != null) prestador.setLogradouro(dto.getLogradouro());
         if (dto.getDescricao() != null) prestador.setDescricao(dto.getDescricao());
         prestador.setFotoPerfil(dto.getFotoPerfil());
-        if (dto.getTelefone() != null) prestador.setTelefone(dto.getTelefone());
         if (dto.getAtivo() != null) prestador.setAtivo(dto.getAtivo());
 
         return toResponseDTO(prestadorRepository.save(prestador));
@@ -134,7 +132,6 @@ public class PrestadorService {
             .logradouro(prestador.getLogradouro())
             .descricao(prestador.getDescricao())
             .fotoPerfil(prestador.getFotoPerfil())
-            .telefone(prestador.getTelefone())
             .ativo(prestador.isAtivo())
             .build();
     }

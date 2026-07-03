@@ -58,9 +58,15 @@
                         </div>
                         <div style="color:#f39c12;margin-bottom:8px">★★★★★</div>
                         <p class="descricao" id="previewDescricao" style="color:#666;font-size:0.9rem">—</p>
-                        <div id="previewContato" style="margin-top:8px;font-size:0.9rem;color:#2c3e50;font-weight:600"></div>
                     </div>
                     <p style="color:#999;font-size:0.8rem;margin-top:8px;text-align:center">É assim que seu perfil aparece para os clientes.</p>
+                </div>
+
+                <div class="card" style="grid-column:1/-1">
+                    <h3>Minhas Conversas</h3>
+                    <div id="conversasPrestador">
+                        <p style="color:#888;font-size:0.9rem">Carregando...</p>
+                    </div>
                 </div>
             </div>
 
@@ -102,6 +108,13 @@
                     <p style="color:#888">Carregando...</p>
                 </div>
             </div>
+
+            <div class="card" style="margin-top:20px">
+                <h3>Minhas Conversas</h3>
+                <div id="conversasCliente">
+                    <p style="color:#888;font-size:0.9rem">Carregando...</p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -136,7 +149,6 @@
                 `;
 
                 const fields = [
-                    { name: 'Telefone', value: p.telefone },
                     { name: 'CEP', value: p.cep },
                     { name: 'Região', value: p.regiaoAtendimento },
                     { name: 'Descrição', value: p.descricao }
@@ -159,15 +171,31 @@
                 document.getElementById('previewCategoria').textContent = formatarCategoria(p.categoria) || '—';
                 document.getElementById('previewRegiao').textContent = formatarRegiao(p.regiaoAtendimento);
                 document.getElementById('previewDescricao').textContent = p.descricao || 'Profissional disponível para serviços no DF.';
-
-                const contato = document.getElementById('previewContato');
-                if (p.telefone) {
-                    contato.innerHTML = `📱 ${p.telefone}`;
-                } else {
-                    contato.innerHTML = '';
-                }
+                carregarConversasPrestador();
             } catch (e) {
                 document.getElementById('prestadorPanel').style.display = 'none';
+            }
+        }
+
+        async function carregarConversasPrestador() {
+            const container = document.getElementById('conversasPrestador');
+            try {
+                const conversas = await apiRequest('/conversas/prestador');
+                if (conversas.length === 0) {
+                    container.innerHTML = '<p style="color:#888;font-size:0.9rem">Nenhuma conversa ainda. Quando um cliente enviar uma mensagem, ela aparecerá aqui.</p>';
+                    return;
+                }
+                container.innerHTML = conversas.map(c => `
+                    <div style="padding:12px 0;border-bottom:1px solid #f0f2f5;cursor:pointer" onclick="window.location.href='/pages/chat.html?conversa=${c.id}'">
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <strong>${c.clienteNome}</strong>
+                            <span style="font-size:0.8rem;color:#888">${c.ultimaAtualizacao ? new Date(c.ultimaAtualizacao).toLocaleString('pt-BR') : ''}</span>
+                        </div>
+                        <div style="font-size:0.85rem;color:#666;margin-top:4px">${c.ultimaMensagem || 'Nenhuma mensagem ainda'}</div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                container.innerHTML = '<p style="color:#c0392b;font-size:0.9rem">Erro ao carregar conversas.</p>';
             }
         }
 
@@ -199,7 +227,7 @@
                     return;
                 }
                 grid.innerHTML = filtrados.slice(0, 3).map(p => `
-                    <div class="prestador-card">
+                    <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
                         <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
                         <div class="tags">
@@ -208,11 +236,35 @@
                         </div>
                         <div class="stars">★★★★★</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
-                        ${p.telefone ? `<div style="margin-top:8px"><a href="https://wa.me/${p.telefone.replace(/\D/g,'')}" target="_blank" style="color:#25d366;font-weight:600;text-decoration:none">📱 ${p.telefone}</a></div>` : ''}
                     </div>
                 `).join('');
             } catch (err) {
                 grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda.</p>';
+            }
+            carregarConversasCliente();
+        }
+
+        async function carregarConversasCliente() {
+
+        async function carregarConversasCliente() {
+            const container = document.getElementById('conversasCliente');
+            try {
+                const conversas = await apiRequest('/conversas/cliente');
+                if (conversas.length === 0) {
+                    container.innerHTML = '<p style="color:#888;font-size:0.9rem">Você ainda não tem conversas. Acesse o perfil de um profissional e clique em "Conversar".</p>';
+                    return;
+                }
+                container.innerHTML = conversas.map(c => `
+                    <div style="padding:12px 0;border-bottom:1px solid #f0f2f5;cursor:pointer" onclick="window.location.href='/pages/chat.html?conversa=${c.id}'">
+                        <div style="display:flex;justify-content:space-between;align-items:center">
+                            <strong>${c.prestadorNome}</strong>
+                            <span style="font-size:0.8rem;color:#888">${c.ultimaAtualizacao ? new Date(c.ultimaAtualizacao).toLocaleString('pt-BR') : ''}</span>
+                        </div>
+                        <div style="font-size:0.85rem;color:#666;margin-top:4px">${c.ultimaMensagem || 'Nenhuma mensagem ainda'}</div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                container.innerHTML = '<p style="color:#c0392b;font-size:0.9rem">Erro ao carregar conversas.</p>';
             }
         }
 

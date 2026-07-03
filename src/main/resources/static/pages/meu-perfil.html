@@ -33,10 +33,6 @@
             <div class="success-msg" id="successMsg"></div>
             <form id="prestadorForm">
                 <div class="form-group">
-                    <label>Telefone / WhatsApp <span style="color:#e74c3c">*</span></label>
-                    <input type="text" id="telefone" placeholder="Ex: (61) 99999-0000" maxlength="20">
-                </div>
-                <div class="form-group">
                     <label>CEP <span style="color:#e74c3c">*</span></label>
                     <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9">
                 </div>
@@ -148,7 +144,6 @@
         async function carregarPrestador() {
             try {
                 prestadorAtual = await apiRequest('/prestadores/me');
-                document.getElementById('telefone').value = prestadorAtual.telefone || '';
                 document.getElementById('cep').value = prestadorAtual.cep || '';
                 document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
                 document.getElementById('regiaoAtendimento').value = prestadorAtual.regiaoAtendimento || '';
@@ -182,7 +177,6 @@
                     cep: document.getElementById('cep').value,
                     logradouro: document.getElementById('logradouro').value,
                     descricao: document.getElementById('descricao').value,
-                    telefone: document.getElementById('telefone').value,
                     ativo: document.getElementById('toggleAtivo').checked
                 };
 

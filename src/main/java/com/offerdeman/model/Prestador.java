@@ -45,9 +45,6 @@ public class Prestador extends BaseEntity {
     @Column(length = 500)
     private String fotoPerfil;
 
-    @Column(length = 20)
-    private String telefone;
-
     @Column(nullable = false)
     @Builder.Default
     private boolean ativo = true;
