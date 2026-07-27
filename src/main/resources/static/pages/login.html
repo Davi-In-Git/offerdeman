@@ -8,7 +8,8 @@
 </head>
 <body>
     <header>
-        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
@@ -16,9 +17,9 @@
         </nav>
     </header>
 
-    <div style="background:linear-gradient(135deg,#2c3e50,#3498db);color:white;text-align:center;padding:40px 20px">
-        <h1 style="font-size:1.6rem;margin-bottom:8px">Entrar</h1>
-        <p style="opacity:0.9">Acesse sua conta no Offerdeman DF</p>
+    <div style="background:linear-gradient(135deg,var(--black) 0%,#1e3a5f 50%,var(--primary) 100%);color:var(--white);text-align:center;padding:48px 20px">
+        <h1 style="font-size:1.8rem;margin-bottom:8px;font-weight:800;letter-spacing:-0.5px">Entrar</h1>
+        <p style="opacity:0.8;font-size:1rem">Acesse sua conta no Offerdeman</p>
     </div>
 
     <div class="container">
@@ -37,7 +38,7 @@
                     <button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:1.1rem">Entrar</button>
                 </form>
                 <div class="auth-link" style="margin-top:20px">
-                    Não tem conta? <a href="/pages/register.html">Cadastre-se</a>
+                    Não tem conta? <a href="#" onclick="event.preventDefault();showRoleModal()">Cadastre-se</a>
                 </div>
             </div>
         </div>
@@ -45,6 +46,7 @@
 
     <script src="/js/api.js"></script>
     <script>
+        renderDotsMenu();
         const navConta = document.getElementById('navConta');
         if (localStorage.getItem('token')) {
             navConta.textContent = 'Minha Conta';

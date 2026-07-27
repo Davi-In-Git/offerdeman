@@ -12,4 +12,6 @@ import java.util.UUID;
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     List<Message> findByConversationOrderByTimestampAsc(Conversation conversation);
+
+    void deleteByConversation(Conversation conversation);
 }

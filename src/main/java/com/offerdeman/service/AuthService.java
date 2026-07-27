@@ -33,10 +33,6 @@ public class AuthService {
             ? User.Role.PRESTADOR
             : User.Role.CONSUMIDOR;
 
-        if (role == User.Role.PRESTADOR && (dto.getCategoria() == null || dto.getCategoria().isBlank())) {
-            throw new BusinessException("Categoria é obrigatória para prestadores de serviço");
-        }
-
         User user = User.builder()
             .name(dto.getName())
             .email(dto.getEmail())
@@ -48,16 +44,8 @@ public class AuthService {
         user = userRepository.save(user);
 
         if (role == User.Role.PRESTADOR) {
-            Prestador.Categoria categoria;
-            try {
-                categoria = Prestador.Categoria.valueOf(dto.getCategoria().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                throw new BusinessException("Categoria inválida: " + dto.getCategoria());
-            }
-
             Prestador prestador = Prestador.builder()
                 .usuario(user)
-                .categoria(categoria)
                 .ativo(true)
                 .build();
             prestadorRepository.save(prestador);
@@ -92,6 +80,8 @@ public class AuthService {
             .name(user.getName())
             .email(user.getEmail())
             .role(user.getRole().getDisplayName())
+            .fotoPerfil(user.getFotoPerfil())
+            .cep(user.getCep())
             .build();
     }
 }

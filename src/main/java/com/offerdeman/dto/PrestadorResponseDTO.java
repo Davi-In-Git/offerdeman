@@ -22,4 +22,6 @@ public class PrestadorResponseDTO {
     private String descricao;
     private String fotoPerfil;
     private boolean ativo;
+    private Double mediaAvaliacoes;
+    private Integer totalAvaliacoes;
 }

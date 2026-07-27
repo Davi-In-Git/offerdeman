@@ -25,7 +25,7 @@ public class Prestador extends BaseEntity {
     @JoinColumn(name = "usuario_id", nullable = false, unique = true)
     private User usuario;
 
-    @Column(nullable = false, length = 50)
+    @Column(length = 50)
     @Enumerated(EnumType.STRING)
     private Categoria categoria;
 

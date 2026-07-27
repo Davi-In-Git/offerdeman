@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notificações - Offerdeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav></nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>Notificações</h2>
+            <div id="notifList">
+                <div style="padding:16px 0;border-bottom:1px solid var(--gray-100)">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <strong style="font-size:0.95rem;color:var(--black)">Nova mensagem recebida</strong>
+                        <span style="font-size:0.8rem;color:var(--gray-400)">há 2 horas</span>
+                    </div>
+                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Carlos Silva enviou uma mensagem na conversa.</p>
+                </div>
+                <div style="padding:16px 0;border-bottom:1px solid var(--gray-100)">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <strong style="font-size:0.95rem;color:var(--black)">Nova avaliação recebida</strong>
+                        <span style="font-size:0.8rem;color:var(--gray-400)">há 1 dia</span>
+                    </div>
+                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Ana Oliveira deixou uma avaliação de 5 estrelas.</p>
+                </div>
+                <div style="padding:16px 0">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                        <strong style="font-size:0.95rem;color:var(--black)">Perfil visualizado</strong>
+                        <span style="font-size:0.8rem;color:var(--gray-400)">há 3 dias</span>
+                    </div>
+                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Seu perfil foi visualizado 12 vezes esta semana.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+    </script>
+</body>
+</html>

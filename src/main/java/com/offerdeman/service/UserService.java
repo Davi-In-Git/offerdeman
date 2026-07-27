@@ -4,7 +4,9 @@ import com.offerdeman.dto.UserRequestDTO;
 import com.offerdeman.dto.UserResponseDTO;
 import com.offerdeman.exception.BusinessException;
 import com.offerdeman.exception.ResourceNotFoundException;
+import com.offerdeman.model.Prestador;
 import com.offerdeman.model.User;
+import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -20,6 +22,7 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PrestadorRepository prestadorRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
@@ -59,14 +62,59 @@ public class UserService {
     public UserResponseDTO update(UUID id, UserRequestDTO dto) {
         User user = findUserById(id);
 
-        if (!user.getEmail().equals(dto.getEmail()) &&
-                userRepository.existsByEmail(dto.getEmail())) {
-            throw new BusinessException("Email já cadastrado");
+        if (dto.getName() != null) user.setName(dto.getName());
+        if (dto.getEmail() != null) {
+            if (!user.getEmail().equals(dto.getEmail()) &&
+                    userRepository.existsByEmail(dto.getEmail())) {
+                throw new BusinessException("Email já cadastrado");
+            }
+            user.setEmail(dto.getEmail());
+        }
+        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        }
+        if (dto.getFotoPerfil() != null) {
+            user.setFotoPerfil(dto.getFotoPerfil());
+        }
+        if (dto.getCep() != null) {
+            user.setCep(dto.getCep());
         }
 
-        user.setName(dto.getName());
-        user.setEmail(dto.getEmail());
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        if (dto.getRole() != null) {
+            User.Role novaRole;
+            try {
+                novaRole = User.Role.valueOf(dto.getRole().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException("Role inválida: " + dto.getRole());
+            }
+
+            if (novaRole == User.Role.PRESTADOR && user.getRole() != User.Role.PRESTADOR) {
+                if (!prestadorRepository.existsByUsuario(user)) {
+                    Prestador.Categoria cat = null;
+                    if (dto.getCategoria() != null) {
+                        try {
+                            cat = Prestador.Categoria.valueOf(dto.getCategoria().toUpperCase());
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+                    prestadorRepository.save(Prestador.builder()
+                        .usuario(user)
+                        .categoria(cat)
+                        .ativo(true)
+                        .build());
+                } else {
+                    prestadorRepository.findByUsuario(user).ifPresent(p -> {
+                        p.setAtivo(true);
+                        prestadorRepository.save(p);
+                    });
+                }
+            } else if (novaRole != User.Role.PRESTADOR && user.getRole() == User.Role.PRESTADOR) {
+                prestadorRepository.findByUsuario(user).ifPresent(p -> {
+                    p.setAtivo(false);
+                    prestadorRepository.save(p);
+                });
+            }
+            user.setRole(novaRole);
+        }
 
         return toResponseDTO(userRepository.save(user));
     }
@@ -89,6 +137,8 @@ public class UserService {
             .email(user.getEmail())
             .role(user.getRole().getDisplayName())
             .active(user.isActive())
+            .fotoPerfil(user.getFotoPerfil())
+            .cep(user.getCep())
             .build();
     }
 }

@@ -35,4 +35,11 @@ public class ConversationController {
     public ResponseEntity<List<ConversationResponseDTO>> listarPorPrestador(@AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.ok(conversationService.listarPorPrestador(authenticatedUser));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletar(@PathVariable UUID id,
+                                         @AuthenticationPrincipal User authenticatedUser) {
+        conversationService.deletar(id, authenticatedUser);
+        return ResponseEntity.noContent().build();
+    }
 }

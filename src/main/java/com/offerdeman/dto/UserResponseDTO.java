@@ -16,4 +16,6 @@ public class UserResponseDTO {
     private String email;
     private String role;
     private boolean active;
+    private String fotoPerfil;
+    private String cep;
 }

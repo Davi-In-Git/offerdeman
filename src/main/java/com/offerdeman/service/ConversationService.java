@@ -53,6 +53,7 @@ public class ConversationService {
     @Transactional(readOnly = true)
     public List<ConversationResponseDTO> listarPorCliente(User cliente) {
         return conversationRepository.findByClienteOrderByUpdatedAtDesc(cliente).stream()
+            .filter(c -> !messageRepository.findByConversationOrderByTimestampAsc(c).isEmpty())
             .map(this::toResponseDTO)
             .collect(Collectors.toList());
     }
@@ -60,8 +61,24 @@ public class ConversationService {
     @Transactional(readOnly = true)
     public List<ConversationResponseDTO> listarPorPrestador(User prestadorUser) {
         return conversationRepository.findByPrestadorUsuarioOrderByUpdatedAtDesc(prestadorUser).stream()
+            .filter(c -> !messageRepository.findByConversationOrderByTimestampAsc(c).isEmpty())
             .map(this::toResponseDTO)
             .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void deletar(UUID id, User user) {
+        Conversation c = conversationRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Conversa", "id", id));
+
+        boolean isParticipante = c.getCliente().getId().equals(user.getId()) ||
+            c.getPrestador().getUsuario().getId().equals(user.getId());
+        if (!isParticipante) {
+            throw new BusinessException("Você não pode deletar esta conversa");
+        }
+
+        messageRepository.deleteByConversation(c);
+        conversationRepository.delete(c);
     }
 
     private ConversationResponseDTO toResponseDTO(Conversation c) {

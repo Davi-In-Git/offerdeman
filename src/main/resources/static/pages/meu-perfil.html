@@ -8,106 +8,224 @@
     <style>
         .toggle-label { display:flex;align-items:center;cursor:pointer;padding:8px 0 }
         .toggle-label input[type="checkbox"] { width:20px;height:20px;cursor:pointer }
-        .status-badge { display:inline-block;padding:4px 12px;border-radius:12px;font-size:0.8rem;font-weight:600 }
-        .status-badge.active { background:#d5f5e3;color:#1a7a42 }
-        .status-badge.inactive { background:#fde8e8;color:#b33a3a }
+        .status-badge { display:inline-block;padding:4px 12px;border-radius:var(--radius-full);font-size:0.8rem;font-weight:600 }
+        .status-badge.active { background:var(--success-light);color:#065f46 }
+        .status-badge.inactive { background:var(--danger-light);color:var(--danger) }
+        .prestador-field { display:none }
+        .prestador-field.visible { display:block }
     </style>
 </head>
 <body>
     <header>
-        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
         </nav>
     </header>
 
     <div class="container">
-        <div class="card" id="dadosUsuario">
-            <h2>Meus Dados</h2>
-            <div id="userData" class="user-info"></div>
-        </div>
-
-        <div class="card hidden" id="perfilPrestador">
-            <h2>Dados Profissionais</h2>
+        <div class="card">
+            <h2>Minha Conta</h2>
             <div class="error-msg" id="errorMsg"></div>
             <div class="success-msg" id="successMsg"></div>
-            <form id="prestadorForm">
+            <form id="profileForm">
+                <div style="text-align:center;margin-bottom:20px">
+                    <div id="photoPreview" style="width:90px;height:90px;border-radius:50%;background:var(--primary-light);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;color:var(--gray-400);overflow:hidden;border:3px dashed var(--gray-200);cursor:pointer" onclick="document.getElementById('photoInput').click()">
+                        <span id="photoPlaceholder">📷</span>
+                    </div>
+                    <input type="file" id="photoInput" accept="image/*" style="display:none">
+                    <label for="photoInput" style="color:var(--primary);cursor:pointer;font-size:0.9rem;font-weight:600">Alterar foto</label>
+                </div>
+
                 <div class="form-group">
-                    <label>CEP <span style="color:#e74c3c">*</span></label>
-                    <input type="text" id="cep" placeholder="Ex: 70000-000" maxlength="9">
+                    <label>Nome</label>
+                    <input type="text" id="userName" required maxlength="150">
                 </div>
                 <div class="form-group">
-                    <label>Endereço (rua, número, bairro)</label>
-                    <input type="text" id="logradouro" placeholder="Ex: CLS 101, Bloco A, Apt 201 - Asa Sul">
+                    <label>Email</label>
+                    <input type="email" id="userEmail" readonly style="background:var(--gray-100);cursor:not-allowed">
                 </div>
                 <div class="form-group">
-                    <label>Região do DF <span style="color:#e74c3c">*</span></label>
-                    <select id="regiaoAtendimento">
-                        <option value="">Selecione sua região...</option>
-                        <option value="ASA_SUL">Asa Sul</option>
-                        <option value="ASA_NORTE">Asa Norte</option>
-                        <option value="LAGO_SUL">Lago Sul</option>
-                        <option value="LAGO_NORTE">Lago Norte</option>
-                        <option value="TAGUATINGA">Taguatinga</option>
-                        <option value="CEILANDIA">Ceilândia</option>
-                        <option value="GUARA">Guará</option>
-                        <option value="AGUAS_CLARAS">Águas Claras</option>
-                        <option value="SAMAMBAIA">Samambaia</option>
-                        <option value="GAMA">Gama</option>
-                        <option value="SOBRADINHO">Sobradinho</option>
-                        <option value="PLANALTINA">Planaltina</option>
-                        <option value="BRAZLANDIA">Brazilândia</option>
-                        <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
-                        <option value="RIACHO_FUNDO">Riacho Fundo</option>
-                        <option value="SANTA_MARIA">Santa Maria</option>
-                        <option value="SAO_SEBASTIAO">São Sebastião</option>
-                        <option value="PARANOA">Paranoá</option>
-                        <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
-                        <option value="CANDANGOLANDIA">Candangolândia</option>
-                        <option value="CRUZEIRO">Cruzeiro</option>
-                        <option value="SUDOESTE">Sudoeste</option>
-                        <option value="OCTOGONAL">Octogonal</option>
-                        <option value="VARJAO">Varjão</option>
-                        <option value="PARK_WAY">Park Way</option>
-                        <option value="JARDIM_BOTANICO">Jardim Botânico</option>
-                        <option value="LAGO_OESTE">Lago Oeste</option>
+                    <label>CEP</label>
+                    <input type="text" id="userCep" placeholder="Ex: 70000-000" maxlength="9">
+                </div>
+                <div class="form-group">
+                    <label>Tipo de conta</label>
+                    <select id="userRole">
+                        <option value="CONSUMIDOR">Cliente</option>
+                        <option value="PRESTADOR">Prestador de Serviço</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label>Sobre seus serviços</label>
-                    <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
+
+                <div id="prestadorFields">
+                    <div class="form-group">
+                        <label>Categoria</label>
+                        <input type="text" id="userCategoria" readonly style="background:var(--gray-100);cursor:not-allowed">
+                    </div>
+                    <div class="form-group">
+                        <label>Região do DF <span style="color:var(--danger)">*</span></label>
+                        <select id="regiaoAtendimento">
+                            <option value="">Selecione sua região...</option>
+                            <option value="ASA_SUL">Asa Sul</option>
+                            <option value="ASA_NORTE">Asa Norte</option>
+                            <option value="LAGO_SUL">Lago Sul</option>
+                            <option value="LAGO_NORTE">Lago Norte</option>
+                            <option value="TAGUATINGA">Taguatinga</option>
+                            <option value="CEILANDIA">Ceilândia</option>
+                            <option value="GUARA">Guará</option>
+                            <option value="AGUAS_CLARAS">Águas Claras</option>
+                            <option value="SAMAMBAIA">Samambaia</option>
+                            <option value="GAMA">Gama</option>
+                            <option value="SOBRADINHO">Sobradinho</option>
+                            <option value="PLANALTINA">Planaltina</option>
+                            <option value="BRAZLANDIA">Brazilândia</option>
+                            <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
+                            <option value="RIACHO_FUNDO">Riacho Fundo</option>
+                            <option value="SANTA_MARIA">Santa Maria</option>
+                            <option value="SAO_SEBASTIAO">São Sebastião</option>
+                            <option value="PARANOA">Paranoá</option>
+                            <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
+                            <option value="CANDANGOLANDIA">Candangolândia</option>
+                            <option value="CRUZEIRO">Cruzeiro</option>
+                            <option value="SUDOESTE">Sudoeste</option>
+                            <option value="OCTOGONAL">Octogonal</option>
+                            <option value="VARJAO">Varjão</option>
+                            <option value="PARK_WAY">Park Way</option>
+                            <option value="JARDIM_BOTANICO">Jardim Botânico</option>
+                            <option value="LAGO_OESTE">Lago Oeste</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Endereço (rua, número, bairro)</label>
+                        <input type="text" id="logradouro" placeholder="Ex: CLS 101, Bloco A, Apt 201 - Asa Sul">
+                    </div>
+                    <div class="form-group">
+                        <label>Sobre seus serviços</label>
+                        <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="toggleAtivo">
+                            <span style="margin-left:8px">Anúncio ativo — <span id="statusText">apareço nas buscas</span></span>
+                        </label>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label class="toggle-label">
-                        <input type="checkbox" id="toggleAtivo">
-                        <span style="margin-left:8px">Anúncio ativo — <span id="statusText">apareço nas buscas</span></span>
-                    </label>
-                </div>
-                <button type="submit" class="btn btn-success" id="btnSalvarPrestador">Salvar</button>
+
+                <button type="submit" class="btn btn-success" style="width:100%;padding:12px">Salvar</button>
             </form>
         </div>
     </div>
 
-    <div style="text-align:center;padding:20px;border-top:1px solid #eee;margin-top:40px">
-        <a href="#" onclick="logout()" style="color:#e74c3c;text-decoration:none;font-weight:600">Sair da conta</a>
+    <div style="text-align:center;padding:20px;border-top:1px solid var(--gray-200);margin-top:40px">
+        <a href="#" onclick="logout()" style="color:var(--danger);text-decoration:none;font-weight:600">Sair da conta</a>
+    </div>
+
+    <div id="confirmModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:center;justify-content:center">
+        <div style="background:var(--white);border-radius:var(--radius-md);padding:28px 32px;max-width:400px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.15);text-align:center">
+            <div style="font-size:2rem;margin-bottom:12px">🔄</div>
+            <h3 style="margin-bottom:8px;color:var(--black)">Mudar tipo de conta?</h3>
+            <p id="modalText" style="color:var(--gray-700);margin-bottom:20px;line-height:1.5"></p>
+            <div style="display:flex;gap:10px;justify-content:center">
+                <button id="modalCancel" class="btn" style="background:var(--gray-200);color:var(--gray-700);padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Cancelar</button>
+                <button id="modalConfirm" class="btn btn-success" style="padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Confirmar</button>
+            </div>
+        </div>
     </div>
 
     <script src="/js/api.js"></script>
     <script>
+        renderDotsMenu();
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
 
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('cadastro') === 'ok') {
+            const toast = document.createElement('div');
+            toast.textContent = 'Seu cadastro de profissional foi concluído com sucesso!';
+            Object.assign(toast.style, {
+                position: 'fixed', top: '20px', right: '20px', zIndex: '2000',
+                background: 'var(--success)', color: 'white', padding: '14px 24px',
+                borderRadius: 'var(--radius-sm)', fontWeight: '600', fontSize: '0.95rem',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.15)', transition: 'opacity 0.5s'
+            });
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
+        }
+        if (params.get('bemvindo') === 'ok') {
+            const toast = document.createElement('div');
+            toast.textContent = 'Bem-vindo de volta, ' + (user.name || '') + '!';
+            Object.assign(toast.style, {
+                position: 'fixed', top: '20px', right: '20px', zIndex: '2000',
+                background: 'var(--primary)', color: 'white', padding: '14px 24px',
+                borderRadius: 'var(--radius-sm)', fontWeight: '600', fontSize: '0.95rem',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.15)', transition: 'opacity 0.5s'
+            });
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
+        }
+
+        const roleMap = { 'Cliente': 'CONSUMIDOR', 'Prestador de Serviço': 'PRESTADOR' };
+        let prestadorAtual = null;
+        let fotoUrl = user.fotoPerfil || '';
+        let jaFoiPrestador = false;
+
+        if (user.role !== 'Prestador de Serviço') {
+            apiRequest('/prestadores/me').then(p => { jaFoiPrestador = true; prestadorAtual = p; }).catch(() => {});
+        }
+
         function formatarRegiao(r) {
-            if (!r) return '—';
+            if (!r) return '';
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         }
 
         function formatarCategoria(c) {
             if (!c) return '';
-            return c.charAt(0) + c.slice(1).toLowerCase();
+            return c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
         }
 
-        document.getElementById('cep').addEventListener('input', function(e) {
+        function togglePrestadorFields(show) {
+            document.getElementById('prestadorFields').style.display = show ? 'block' : 'none';
+        }
+
+        document.getElementById('userName').value = user.name || '';
+        document.getElementById('userEmail').value = user.email || '';
+        document.getElementById('userCep').value = user.cep || '';
+
+        const currentRoleKey = roleMap[user.role] || 'CONSUMIDOR';
+        document.getElementById('userRole').value = currentRoleKey;
+
+        if (user.fotoPerfil) {
+            const preview = document.getElementById('photoPreview');
+            preview.innerHTML = '<img src="' + user.fotoPerfil + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+            preview.style.border = 'none';
+        }
+
+        document.getElementById('photoInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch('/api/upload', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') },
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao enviar foto');
+                fotoUrl = data.url;
+                const preview = document.getElementById('photoPreview');
+                preview.innerHTML = '<img src="' + data.url + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+                preview.style.border = 'none';
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        document.getElementById('userCep').addEventListener('input', function(e) {
             let val = e.target.value.replace(/\D/g, '');
             if (val.length > 5) val = val.slice(0,5) + '-' + val.slice(5,8);
             e.target.value = val;
@@ -117,84 +235,132 @@
             document.getElementById('statusText').textContent = this.checked ? 'apareço nas buscas' : 'não apareço nas buscas';
         });
 
-        async function carregarDados() {
-            const data = document.getElementById('userData');
-            let localizacao = '—';
-            let cargoHtml = '';
-
-            if (user.role === 'Prestador de Serviço') {
-                try {
-                    const prestador = await apiRequest('/prestadores/me');
-                    localizacao = `${prestador.cep || '—'}${prestador.logradouro ? ' - ' + prestador.logradouro : ''}${prestador.regiaoAtendimento ? ' (' + formatarRegiao(prestador.regiaoAtendimento) + ')' : ''}`;
-                    const cargo = formatarCategoria(prestador.categoria);
-                    cargoHtml = `<p><strong>Cargo:</strong> ${cargo}</p>`;
-                } catch (e) {}
-            }
-
-            data.innerHTML = `
-                <p><strong>Nome:</strong> ${user.name}</p>
-                <p><strong>Email:</strong> ${user.email}</p>
-                <p><strong>Localização:</strong> ${localizacao}</p>
-                ${cargoHtml}
-            `;
-        }
-
-        let prestadorAtual = null;
-
         async function carregarPrestador() {
             try {
                 prestadorAtual = await apiRequest('/prestadores/me');
-                document.getElementById('cep').value = prestadorAtual.cep || '';
-                document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
+                const isCompleto = prestadorAtual.regiaoAtendimento && prestadorAtual.cep;
+
+                if (!isCompleto) {
+                    document.getElementById('prestadorFields').innerHTML = `
+                        <div style="text-align:center;padding:24px 0;background:#fef9e7;border-radius:var(--radius-sm);margin:16px 0;border:1px solid #f9e79f">
+                            <p style="color:#7d6608;font-weight:600;margin-bottom:12px">Seu cadastro de prestador ainda não está completo.</p>
+                            <a href="/pages/completar-perfil.html" class="btn btn-success" style="padding:10px 28px;border-radius:var(--radius-sm);text-decoration:none">Completar Cadastro</a>
+                        </div>
+                    `;
+                    return;
+                }
+
                 document.getElementById('regiaoAtendimento').value = prestadorAtual.regiaoAtendimento || '';
+                document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
                 document.getElementById('descricao').value = prestadorAtual.descricao || '';
                 document.getElementById('toggleAtivo').checked = prestadorAtual.ativo;
                 document.getElementById('statusText').textContent = prestadorAtual.ativo ? 'apareço nas buscas' : 'não apareço nas buscas';
-                document.getElementById('btnSalvarPrestador').textContent = 'Atualizar';
-                document.getElementById('perfilPrestador').classList.remove('hidden');
-            } catch (err) {
-                if (err.message.includes('404')) {
-                    document.getElementById('perfilPrestador').classList.remove('hidden');
+                document.getElementById('userCategoria').value = formatarCategoria(prestadorAtual.categoria);
+                togglePrestadorFields(true);
+            } catch (e) {
+                if (e.message.includes('404')) {
+                    togglePrestadorFields(false);
                 }
             }
         }
 
-        carregarDados();
+        function salvarPrestador(body) {
+            if (!prestadorAtual) return Promise.resolve();
+            return apiRequest('/prestadores/' + prestadorAtual.id, {
+                method: 'PUT',
+                body: JSON.stringify(body)
+            });
+        }
+
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errorEl = document.getElementById('errorMsg');
+            const successEl = document.getElementById('successMsg');
+            errorEl.style.display = 'none';
+            successEl.style.display = 'none';
+
+            const novaRole = document.getElementById('userRole').value;
+            const roleChanged = roleMap[user.role] !== novaRole;
+
+            if (roleChanged) {
+                const msg = novaRole === 'PRESTADOR'
+                    ? 'Ao confirmar, você será redirecionado para completar seu cadastro de prestador.'
+                    : 'Seu perfil de prestador será desativado.';
+                document.getElementById('modalText').textContent = msg;
+                document.getElementById('confirmModal').style.display = 'flex';
+
+                const confirmed = await new Promise(resolve => {
+                    document.getElementById('modalConfirm').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; resolve(true); };
+                    document.getElementById('modalCancel').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; resolve(false); };
+                });
+
+                if (!confirmed) return;
+            }
+
+            const body = {
+                name: document.getElementById('userName').value.trim()
+            };
+
+            const cepVal = document.getElementById('userCep').value.trim();
+            if (cepVal) body.cep = cepVal;
+            if (fotoUrl && fotoUrl !== user.fotoPerfil) body.fotoPerfil = fotoUrl;
+
+            if (roleChanged) {
+                body.role = novaRole;
+            }
+
+            try {
+                const updated = await apiRequest('/users/' + user.id, {
+                    method: 'PUT',
+                    body: JSON.stringify(body)
+                });
+
+                if (!roleChanged && prestadorAtual && prestadorAtual.regiaoAtendimento) {
+                    const prestadorBody = {
+                        categoria: prestadorAtual.categoria,
+                        regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                        cep: document.getElementById('userCep').value.trim() || prestadorAtual.cep,
+                        logradouro: document.getElementById('logradouro').value,
+                        descricao: document.getElementById('descricao').value,
+                        ativo: document.getElementById('toggleAtivo').checked,
+                        fotoPerfil: fotoUrl || prestadorAtual.fotoPerfil
+                    };
+                    await salvarPrestador(prestadorBody);
+                }
+
+                const current = JSON.parse(localStorage.getItem('user') || '{}');
+                Object.assign(current, {
+                    name: updated.name,
+                    email: updated.email,
+                    fotoPerfil: updated.fotoPerfil || fotoUrl,
+                    cep: updated.cep,
+                    role: updated.role
+                });
+                localStorage.setItem('user', JSON.stringify(current));
+
+                if (roleChanged && novaRole === 'PRESTADOR') {
+                    const p = await apiRequest('/prestadores/me').catch(() => null);
+                    if (p && p.regiaoAtendimento && p.cep) {
+                        window.location.href = '/pages/meu-perfil.html?bemvindo=ok';
+                    } else {
+                        window.location.href = '/pages/completar-perfil.html';
+                    }
+                } else if (roleChanged) {
+                    window.location.reload();
+                } else {
+                    successEl.textContent = 'Dados atualizados com sucesso!';
+                    successEl.style.display = 'block';
+                }
+            } catch (err) {
+                errorEl.textContent = err.message;
+                errorEl.style.display = 'block';
+            }
+        });
+
+        togglePrestadorFields(false);
 
         if (user.role === 'Prestador de Serviço') {
             carregarPrestador();
-
-            document.getElementById('prestadorForm').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const errorEl = document.getElementById('errorMsg');
-                const successEl = document.getElementById('successMsg');
-                errorEl.style.display = 'none';
-                successEl.style.display = 'none';
-
-                const body = {
-                    categoria: prestadorAtual ? prestadorAtual.categoria : '',
-                    regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
-                    cep: document.getElementById('cep').value,
-                    logradouro: document.getElementById('logradouro').value,
-                    descricao: document.getElementById('descricao').value,
-                    ativo: document.getElementById('toggleAtivo').checked
-                };
-
-                try {
-                    const btn = document.getElementById('btnSalvarPrestador');
-                    const prestador = await apiRequest('/prestadores/me');
-                    await apiRequest(`/prestadores/${prestador.id}`, {
-                        method: 'PUT',
-                        body: JSON.stringify(body)
-                    });
-                    successEl.textContent = 'Perfil atualizado com sucesso!';
-                    successEl.style.display = 'block';
-                    carregarDados();
-                } catch (err) {
-                    errorEl.textContent = err.message;
-                    errorEl.style.display = 'block';
-                }
-            });
         }
     </script>
 </body>

@@ -5,8 +5,10 @@ import com.offerdeman.dto.PrestadorResponseDTO;
 import com.offerdeman.exception.BusinessException;
 import com.offerdeman.exception.ResourceNotFoundException;
 import com.offerdeman.model.Prestador;
+import com.offerdeman.model.Review;
 import com.offerdeman.model.User;
 import com.offerdeman.repository.PrestadorRepository;
+import com.offerdeman.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +22,7 @@ import java.util.stream.Collectors;
 public class PrestadorService {
 
     private final PrestadorRepository prestadorRepository;
+    private final ReviewRepository reviewRepository;
 
     @Transactional
     public PrestadorResponseDTO criar(PrestadorRequestDTO dto, User usuario) {
@@ -121,6 +124,10 @@ public class PrestadorService {
     }
 
     public PrestadorResponseDTO toResponseDTO(Prestador prestador) {
+        List<Review> reviews = reviewRepository.findByPrestadorOrderByCreatedAtDesc(prestador);
+        double media = reviews.stream().mapToInt(Review::getRating).average().orElse(0.0);
+        media = Math.round(media * 10.0) / 10.0;
+
         return PrestadorResponseDTO.builder()
             .id(prestador.getId())
             .usuarioId(prestador.getUsuario().getId())
@@ -133,6 +140,8 @@ public class PrestadorService {
             .descricao(prestador.getDescricao())
             .fotoPerfil(prestador.getFotoPerfil())
             .ativo(prestador.isAtivo())
+            .mediaAvaliacoes(media)
+            .totalAvaliacoes(reviews.size())
             .build();
     }
 }

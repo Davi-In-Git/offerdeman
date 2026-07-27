@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
-    <style>#categoriaGroup { display: none; }</style>
 </head>
 <body>
     <header>
-        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
@@ -17,9 +17,9 @@
         </nav>
     </header>
 
-    <div style="background:linear-gradient(135deg,#2c3e50,#3498db);color:white;text-align:center;padding:40px 20px">
-        <h1 style="font-size:1.6rem;margin-bottom:8px" id="mainTitle">Crie sua conta gratuita</h1>
-        <p style="opacity:0.9" id="subtitle">Encontre ou ofereça serviços no Distrito Federal</p>
+    <div style="background:linear-gradient(135deg,var(--black) 0%,#1e3a5f 50%,var(--primary) 100%);color:var(--white);text-align:center;padding:48px 20px">
+        <h1 style="font-size:1.8rem;margin-bottom:8px;font-weight:800;letter-spacing:-0.5px" id="mainTitle">Crie sua conta gratuita</h1>
+        <p style="opacity:0.8;font-size:1rem" id="subtitle">Encontre ou ofereça serviços no Distrito Federal</p>
     </div>
 
     <div class="container">
@@ -41,17 +41,6 @@
                         <input type="password" id="password" placeholder="Mínimo 6 caracteres" required minlength="6">
                     </div>
                     <input type="hidden" id="role" value="consumidor">
-                    <div class="form-group" id="categoriaGroup">
-                        <label>Categoria de Serviço <span style="color:#e74c3c">*</span></label>
-                        <select id="categoria">
-                            <option value="">Selecione uma categoria...</option>
-                            <option value="DIARISTA">Diarista</option>
-                            <option value="ELETRICISTA">Eletricista</option>
-                            <option value="ENCANADOR">Encanador</option>
-                            <option value="PINTOR">Pintor</option>
-                            <option value="OUTROS">Outros</option>
-                        </select>
-                    </div>
                     <button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:1.1rem">Criar Conta</button>
                 </form>
                 <div class="auth-link" style="margin-top:20px">
@@ -63,8 +52,10 @@
 
     <script src="/js/api.js"></script>
     <script>
+        renderDotsMenu();
         const params = new URLSearchParams(window.location.search);
         const isPrestador = params.get('role') === 'prestador';
+        const redirectUrl = params.get('redirect') || '';
         const roleInput = document.getElementById('role');
         roleInput.value = isPrestador ? 'prestador' : 'consumidor';
 
@@ -77,8 +68,6 @@
         }
 
         if (isPrestador) {
-            document.getElementById('categoriaGroup').style.display = 'block';
-            document.getElementById('categoria').required = true;
             document.getElementById('mainTitle').textContent = 'Cadastre-se como Profissional';
             document.getElementById('subtitle').textContent = 'Mostre seus serviços para clientes no Distrito Federal';
         } else {
@@ -100,10 +89,6 @@
                 role: document.getElementById('role').value
             };
 
-            if (body.role === 'prestador') {
-                body.categoria = document.getElementById('categoria').value;
-            }
-
             try {
                 const data = await apiRequest('/auth/register', {
                     method: 'POST',
@@ -113,6 +98,8 @@
                 localStorage.setItem('user', JSON.stringify(data));
                 if (data.role === 'Prestador de Serviço') {
                     window.location.href = '/pages/completar-perfil.html';
+                } else if (redirectUrl) {
+                    window.location.href = redirectUrl + (redirectUrl.includes('?') ? '&' : '?') + 'cadastro=ok';
                 } else {
                     window.location.href = '/?welcome=true';
                 }

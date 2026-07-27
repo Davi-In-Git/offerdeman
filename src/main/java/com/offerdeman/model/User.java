@@ -36,6 +36,12 @@ public class User extends BaseEntity {
 
     private boolean active;
 
+    @Column(length = 500)
+    private String fotoPerfil;
+
+    @Column(length = 9)
+    private String cep;
+
     public enum Role {
         ROLE_ADMIN,
         CONSUMIDOR,

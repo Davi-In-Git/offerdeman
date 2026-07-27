@@ -8,7 +8,8 @@
 </head>
 <body>
     <header>
-        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
@@ -66,12 +67,13 @@
 
         <h2 class="section-title">Profissionais disponíveis no DF</h2>
         <div class="prestadores-grid" id="prestadoresGrid">
-            <p style="color:#888">Carregando...</p>
+            <p style="color:var(--gray-400)">Carregando...</p>
         </div>
     </div>
 
     <script src="/js/api.js"></script>
     <script>
+        renderDotsMenu();
         const navConta = document.getElementById('navConta');
         if (localStorage.getItem('token')) {
             navConta.textContent = 'Minha Conta';
@@ -93,6 +95,12 @@
             return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
         }
 
+        function renderStars(media) {
+            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
+            const full = Math.round(media);
+            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
+        }
+
         async function carregar() {
             const categoria = document.getElementById('filtroCategoria').value;
             const regiao = document.getElementById('filtroRegiao').value;
@@ -107,23 +115,23 @@
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
                 const prestadoresFiltrados = prestadores.filter(p => p.usuarioEmail !== user.email);
                 if (prestadoresFiltrados.length === 0) {
-                    grid.innerHTML = '<p style="color:#888">Nenhum profissional encontrado no DF.</p>';
+                    grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional encontrado no DF.</p>';
                     return;
                 }
                 grid.innerHTML = prestadoresFiltrados.map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
-                        <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
                         <div class="tags">
                             <span class="tag categoria">${p.categoria}</span>
                             <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
                         </div>
-                        <div class="stars">★★★★★</div>
+                        <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
                     </div>
                 `).join('');
             } catch (err) {
-                grid.innerHTML = `<p style="color:#c0392b">${err.message}</p>`;
+                grid.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
             }
         }
 

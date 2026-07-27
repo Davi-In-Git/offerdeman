@@ -8,7 +8,7 @@
 </head>
 <body>
     <header>
-        <a href="/" class="logo"><span>Offer</span>deman <span style="font-size:0.7rem;background:#f39c12;color:white;padding:2px 8px;border-radius:4px;margin-left:4px">DF</span></a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
@@ -17,34 +17,98 @@
     </header>
 
     <section class="hero">
-        <div id="welcomeBanner" style="display:none;background:#27ae60;color:white;padding:16px 24px;border-radius:12px;margin-bottom:20px;font-size:1.2rem;font-weight:600"></div>
-        <h1>Encontre o profissional ideal no Distrito Federal</h1>
-        <p>Diaristas, eletricistas, encanadores e muito mais perto de você no DF</p>
+        <div id="welcomeBanner" class="welcome-banner" style="display:none"></div>
+        <div class="hero-badge">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+            Distrito Federal
+        </div>
+        <h1>Encontre o profissional certo para o seu serviço</h1>
+        <p>Centenas de profissionais verificados perto de você. Rápido, seguro e com avaliações reais.</p>
         <form class="search-box" action="/pages/prestadores.html" method="GET" id="searchForm">
-            <input type="text" name="q" id="searchInput" placeholder="O que você precisa? Ex: Eletricista, Diarista...">
+            <input type="text" name="q" id="searchInput" placeholder="Busque por serviço ou profissional...">
             <button type="submit">Buscar</button>
         </form>
         <div class="categorias-rapidas">
-            <a href="/pages/prestadores.html?categoria=DIARISTA" class="categoria-btn">🧹 Diarista</a>
-            <a href="/pages/prestadores.html?categoria=ELETRICISTA" class="categoria-btn">⚡ Eletricista</a>
-            <a href="/pages/prestadores.html?categoria=ENCANADOR" class="categoria-btn">🔧 Encanador</a>
-            <a href="/pages/prestadores.html?categoria=PINTOR" class="categoria-btn">🎨 Pintor</a>
-            <a href="/pages/prestadores.html?categoria=OUTROS" class="categoria-btn">📦 Outros</a>
+            <a href="/pages/prestadores.html?categoria=DIARISTA" class="categoria-btn">Diarista</a>
+            <a href="/pages/prestadores.html?categoria=ELETRICISTA" class="categoria-btn">Eletricista</a>
+            <a href="/pages/prestadores.html?categoria=ENCANADOR" class="categoria-btn">Encanador</a>
+            <a href="/pages/prestadores.html?categoria=PINTOR" class="categoria-btn">Pintor</a>
+            <a href="/pages/prestadores.html?categoria=OUTROS" class="categoria-btn">Outros</a>
+        </div>
+    </section>
+
+    <section class="trust-section">
+        <div class="trust-grid">
+            <div class="trust-item">
+                <div class="trust-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+                </div>
+                <h3>Foco no DF</h3>
+                <p>Profissionais da sua região, prontos para atender você no Distrito Federal.</p>
+            </div>
+            <div class="trust-item">
+                <div class="trust-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                </div>
+                <h3>Avaliações Reais</h3>
+                <p>Veja o que outros clientes dizem antes de contratar. Transparência total.</p>
+            </div>
+            <div class="trust-item">
+                <div class="trust-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <h3>Fácil e Rápido</h3>
+                <p>Encontre, converse e contrate em poucos minutos. Sem burocracia.</p>
+            </div>
         </div>
     </section>
 
     <div class="container">
-        <h2 class="section-title">Profissionais em destaque no DF</h2>
+        <h2 class="section-title">Profissionais em destaque</h2>
         <div class="prestadores-grid" id="prestadoresGrid">
-            <p style="color:#888">Carregando...</p>
+            <p style="color:var(--gray-400);padding:40px 0;text-align:center;grid-column:1/-1">Carregando...</p>
         </div>
     </div>
 
+    <footer class="site-footer">
+        <div class="footer-grid">
+            <div class="footer-brand">
+                <a href="/" class="logo"><span>Offer</span>deman</a>
+                <p>Conectando clientes a profissionais de serviço no Distrito Federal. Encontre o profissional certo, rápido e com confiança.</p>
+            </div>
+            <div class="footer-col">
+                <h4>Plataforma</h4>
+                <a href="/pages/prestadores.html">Buscar Profissionais</a>
+                <a href="/pages/register.html?role=prestador">Sou um Profissional</a>
+                <a href="/pages/login.html">Entrar</a>
+            </div>
+            <div class="footer-col">
+                <h4>Suporte</h4>
+                <a href="/pages/ajuda.html">Central de Ajuda</a>
+                <a href="/pages/ajuda.html">Reportar Problema</a>
+            </div>
+            <div class="footer-col">
+                <h4>Legal</h4>
+                <a href="/pages/termos.html">Termos de Uso</a>
+                <a href="/pages/termos.html">Privacidade</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <span>&copy; 2026 Offerdeman DF. Todos os direitos reservados.</span>
+            <span>Feito com dedication no Distrito Federal</span>
+        </div>
+    </footer>
+
     <script src="/js/api.js"></script>
     <script>
+        renderDotsMenu();
         const isLoggedIn = !!localStorage.getItem('token');
         let user = null;
         try { user = JSON.parse(localStorage.getItem('user')); } catch(e) {}
+
+        if (isLoggedIn) {
+            apiRequest('/auth/me').then(() => {}).catch(() => {});
+        }
 
         const navConta = document.getElementById('navConta');
         if (isLoggedIn) {
@@ -62,6 +126,12 @@
             window.history.replaceState({}, document.title, newUrl);
         }
 
+        function renderStars(media) {
+            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
+            const full = Math.round(media);
+            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
+        }
+
         async function carregarDestaques() {
             const grid = document.getElementById('prestadoresGrid');
             try {
@@ -69,23 +139,23 @@
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
                 const filtrados = prestadores.filter(p => p.usuarioEmail !== user.email);
                 if (filtrados.length === 0) {
-                    grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda no DF.</p>';
+                    grid.innerHTML = '<p style="color:var(--gray-400);padding:40px 0;text-align:center;grid-column:1/-1">Nenhum profissional cadastrado ainda no DF.</p>';
                     return;
                 }
                 grid.innerHTML = filtrados.slice(0, 6).map(p => `
-                    <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
-                        <div class="avatar">${p.usuarioNome.charAt(0).toUpperCase()}</div>
+                    <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'">
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
                         <div class="tags">
                             <span class="tag categoria">${p.categoria}</span>
                             <span class="tag regiao">${(p.regiaoAtendimento || 'DF').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
                         </div>
-                        <div class="stars">★★★★★</div>
+                        <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
                     </div>
                 `).join('');
             } catch (err) {
-                grid.innerHTML = '<p style="color:#888">Nenhum profissional cadastrado ainda no DF.</p>';
+                grid.innerHTML = '<p style="color:var(--gray-400);padding:40px 0;text-align:center;grid-column:1/-1">Nenhum profissional cadastrado ainda no DF.</p>';
             }
         }
         carregarDestaques();
