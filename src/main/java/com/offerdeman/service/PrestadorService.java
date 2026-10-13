@@ -13,7 +13,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,6 +27,8 @@ public class PrestadorService {
 
     private final PrestadorRepository prestadorRepository;
     private final ReviewRepository reviewRepository;
+    private final RespostaService respostaService;
+    private final DisponibilidadeService disponibilidadeService;
 
     @Transactional
     public PrestadorResponseDTO criar(PrestadorRequestDTO dto, User usuario) {
@@ -34,18 +40,17 @@ public class PrestadorService {
         }
 
         Prestador.Categoria categoria = dto.getCategoria() != null ? parseCategoria(dto.getCategoria()) : null;
-        Prestador.RegiaoAtendimento regiao = dto.getRegiaoAtendimento() != null ? parseRegiao(dto.getRegiaoAtendimento()) : null;
 
         Prestador prestador = Prestador.builder()
             .usuario(usuario)
             .categoria(categoria)
-            .regiaoAtendimento(regiao)
             .cep(dto.getCep())
             .logradouro(dto.getLogradouro())
             .descricao(dto.getDescricao())
             .fotoPerfil(dto.getFotoPerfil())
             .ativo(true)
             .build();
+        aplicarAreas(prestador, dto);
 
         return toResponseDTO(prestadorRepository.save(prestador));
     }
@@ -60,7 +65,7 @@ public class PrestadorService {
         }
 
         if (dto.getCategoria() != null) prestador.setCategoria(parseCategoria(dto.getCategoria()));
-        if (dto.getRegiaoAtendimento() != null) prestador.setRegiaoAtendimento(parseRegiao(dto.getRegiaoAtendimento()));
+        aplicarAreas(prestador, dto);
         if (dto.getCep() != null) prestador.setCep(dto.getCep());
         if (dto.getLogradouro() != null) prestador.setLogradouro(dto.getLogradouro());
         if (dto.getDescricao() != null) prestador.setDescricao(dto.getDescricao());
@@ -84,27 +89,85 @@ public class PrestadorService {
         return toResponseDTO(prestador);
     }
 
+    // "solicitante" é quem está olhando a lista (pode ser null: visitante sem conta). Se for um cliente
+    // com local informado, só voltam os prestadores que atendem esse local.
     @Transactional(readOnly = true)
-    public List<PrestadorResponseDTO> listarAtivos(String categoria, String regiaoAtendimento) {
-        List<Prestador> prestadores;
-
-        if (categoria != null && regiaoAtendimento != null) {
-            Prestador.Categoria cat = parseCategoria(categoria);
-            Prestador.RegiaoAtendimento reg = parseRegiao(regiaoAtendimento);
-            prestadores = prestadorRepository.findByAtivoTrueAndCategoriaAndRegiaoAtendimento(cat, reg);
-        } else if (categoria != null) {
-            Prestador.Categoria cat = parseCategoria(categoria);
-            prestadores = prestadorRepository.findByAtivoTrueAndCategoria(cat);
-        } else if (regiaoAtendimento != null) {
-            Prestador.RegiaoAtendimento reg = parseRegiao(regiaoAtendimento);
-            prestadores = prestadorRepository.findByAtivoTrueAndRegiaoAtendimento(reg);
-        } else {
-            prestadores = prestadorRepository.findByAtivoTrue();
-        }
-
-        return prestadores.stream()
+    public List<PrestadorResponseDTO> listarAtivos(String categoria, User solicitante) {
+        return buscarAtivos(categoria, solicitante).stream()
             .map(this::toResponseDTO)
             .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> listarDisponiveisHoje(String categoria, User solicitante) {
+        LocalDate hoje = LocalDate.now();
+        return buscarAtivos(categoria, solicitante).stream()
+            .filter(p -> !disponibilidadeService.listarSlotsLivres(p.getId(), hoje).isEmpty())
+            .map(Prestador::getId)
+            .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public PrestadorResponseDTO verificar(UUID id, boolean verificado, User authenticatedUser) {
+        if (authenticatedUser.getRole() != User.Role.ROLE_ADMIN) {
+            throw new BusinessException("Apenas administradores podem verificar prestadores");
+        }
+        Prestador prestador = prestadorRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", id));
+        prestador.setVerificado(verificado);
+        return toResponseDTO(prestadorRepository.save(prestador));
+    }
+
+    private List<Prestador> buscarAtivos(String categoria, User solicitante) {
+        List<Prestador> ativos = categoria != null
+            ? prestadorRepository.findByAtivoTrueAndCategoria(parseCategoria(categoria))
+            : prestadorRepository.findByAtivoTrue();
+
+        // Só clientes com local informado são filtrados; visitantes e prestadores veem todos.
+        boolean filtrarPorLocal = solicitante != null
+            && solicitante.getRole() == User.Role.CONSUMIDOR
+            && solicitante.getRegiao() != null;
+        if (!filtrarPorLocal) return ativos;
+
+        return ativos.stream()
+            .filter(p -> p.atende(solicitante.getRegiao()))
+            .collect(Collectors.toList());
+    }
+
+    // Substitui as áreas de atendimento quando o pedido traz alguma delas (o front sempre manda as três).
+    private void aplicarAreas(Prestador prestador, PrestadorRequestDTO dto) {
+        if (dto.getAtendeTodoDf() == null && dto.getRegioesInteiras() == null && dto.getLocais() == null) return;
+
+        Set<String> regioesInteiras = new LinkedHashSet<>();
+        if (dto.getRegioesInteiras() != null) {
+            for (String chave : dto.getRegioesInteiras()) {
+                String normalizada = chave == null ? "" : chave.trim().toUpperCase();
+                if (!Prestador.RegiaoAtendimento.grupoExiste(normalizada)) {
+                    throw new BusinessException("Região de atendimento inválida: " + chave);
+                }
+                regioesInteiras.add(normalizada);
+            }
+        }
+
+        Set<Prestador.RegiaoAtendimento> locais = new LinkedHashSet<>();
+        if (dto.getLocais() != null) {
+            for (String nome : dto.getLocais()) {
+                Prestador.RegiaoAtendimento local = Prestador.RegiaoAtendimento.deNome(nome);
+                if (local == null) {
+                    throw new BusinessException("Local de atendimento inválido: " + nome);
+                }
+                locais.add(local);
+            }
+        }
+
+        boolean todoDf = Boolean.TRUE.equals(dto.getAtendeTodoDf());
+        if (!todoDf && regioesInteiras.isEmpty() && locais.isEmpty()) {
+            throw new BusinessException("Escolha pelo menos uma área de atendimento");
+        }
+
+        prestador.setAtendeTodoDf(todoDf);
+        prestador.setRegioesInteiras(regioesInteiras);
+        prestador.setLocais(locais);
     }
 
     private Prestador.Categoria parseCategoria(String value) {
@@ -112,14 +175,6 @@ public class PrestadorService {
             return Prestador.Categoria.valueOf(value.toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new BusinessException("Categoria inválida: " + value);
-        }
-    }
-
-    private Prestador.RegiaoAtendimento parseRegiao(String value) {
-        try {
-            return Prestador.RegiaoAtendimento.valueOf(value.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new BusinessException("Região de atendimento inválida: " + value);
         }
     }
 
@@ -134,14 +189,21 @@ public class PrestadorService {
             .usuarioNome(prestador.getUsuario().getName())
             .usuarioEmail(prestador.getUsuario().getEmail())
             .categoria(prestador.getCategoria() != null ? prestador.getCategoria().name() : null)
-            .regiaoAtendimento(prestador.getRegiaoAtendimento() != null ? prestador.getRegiaoAtendimento().name() : null)
+            .categoriaLabel(prestador.getCategoria() != null ? prestador.getCategoria().getLabel() : null)
+            .atendeTodoDf(prestador.isAtendeTodoDf())
+            .regioesInteiras(new ArrayList<>(prestador.getRegioesInteiras()))
+            .locais(prestador.getLocais().stream().map(Enum::name).collect(Collectors.toList()))
+            .areasAtendimento(prestador.descreverAreas())
+            .areasResumo(prestador.resumirAreas())
             .cep(prestador.getCep())
             .logradouro(prestador.getLogradouro())
             .descricao(prestador.getDescricao())
             .fotoPerfil(prestador.getFotoPerfil())
             .ativo(prestador.isAtivo())
+            .verificado(prestador.isVerificado())
             .mediaAvaliacoes(media)
             .totalAvaliacoes(reviews.size())
+            .tempoMedioRespostaMinutos(respostaService.calcularTempoMedioMinutos(prestador))
             .build();
     }
 }

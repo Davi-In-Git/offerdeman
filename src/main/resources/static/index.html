@@ -5,11 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Offerdeman DF - Encontre Profissionais no Distrito Federal</title>
     <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
             <a href="/pages/login.html" id="navConta">Entrar</a>
@@ -107,7 +119,15 @@
         try { user = JSON.parse(localStorage.getItem('user')); } catch(e) {}
 
         if (isLoggedIn) {
-            apiRequest('/auth/me').then(() => {}).catch(() => {});
+            apiRequest('/auth/me', { skipAuthRedirect: true }).catch(() => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                navConta.textContent = 'Entrar';
+                navConta.href = '/pages/login.html';
+                document.getElementById('navContratar').style.display = '';
+                document.getElementById('navProfissional').style.display = '';
+                document.querySelectorAll('.notif-bell').forEach(b => b.remove());
+            });
         }
 
         const navConta = document.getElementById('navConta');
@@ -132,6 +152,19 @@
             return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
         }
 
+        function formatarTempoResposta(min) {
+            if (min < 60) return min + ' min';
+            return Math.round(min / 60) + 'h';
+        }
+
+        function respostaBadge(min) {
+            if (min == null) return '';
+            if (min <= 60) {
+                return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span></div>';
+            }
+            return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 ~' + formatarTempoResposta(min) + ' de resposta</span></div>';
+        }
+
         async function carregarDestaques() {
             const grid = document.getElementById('prestadoresGrid');
             try {
@@ -145,12 +178,13 @@
                 grid.innerHTML = filtrados.slice(0, 6).map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'">
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
-                        <h3>${p.usuarioNome}</h3>
+                        <h3>${p.usuarioNome}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
-                            <span class="tag categoria">${p.categoria}</span>
-                            <span class="tag regiao">${(p.regiaoAtendimento || 'DF').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</span>
+                            <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
+                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
+                        ${respostaBadge(p.tempoMedioRespostaMinutos)}
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
                     </div>
                 `).join('');
@@ -160,11 +194,9 @@
         }
         carregarDestaques();
 
-        document.getElementById('searchForm').addEventListener('submit', function(e) {
+        document.getElementById('searchForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-            const val = document.getElementById('searchInput').value.trim().toLowerCase();
-            const categorias = { 'diarista': 'DIARISTA', 'eletricista': 'ELETRICISTA', 'encanador': 'ENCANADOR', 'pintor': 'PINTOR', 'pedreiro': 'OUTROS', 'marceneiro': 'OUTROS', 'jardineiro': 'OUTROS' };
-            const cat = categorias[val] || '';
+            const cat = await acharServicoPorTexto(document.getElementById('searchInput').value);
             window.location.href = cat ? `/pages/prestadores.html?categoria=${cat}` : '/pages/prestadores.html';
         });
     </script>

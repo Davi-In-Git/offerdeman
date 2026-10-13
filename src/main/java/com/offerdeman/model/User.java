@@ -42,6 +42,11 @@ public class User extends BaseEntity {
     @Column(length = 9)
     private String cep;
 
+    // Onde o cliente mora: a busca mostra só os prestadores que atendem esse local.
+    @Column(length = 50)
+    @Enumerated(EnumType.STRING)
+    private Prestador.RegiaoAtendimento regiao;
+
     public enum Role {
         ROLE_ADMIN,
         CONSUMIDOR,

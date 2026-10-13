@@ -5,12 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Completar Perfil - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .agenda-section { margin-top:24px;border-top:2px solid var(--gray-100);padding-top:24px }
+        .agenda-toggle { display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:12px 0 }
+        .agenda-toggle h3 { font-size:1rem;font-weight:700;color:var(--black);margin:0 }
+        .agenda-toggle .arrow { font-size:1.2rem;color:var(--gray-400);transition:transform 0.2s }
+        .agenda-toggle .arrow.open { transform:rotate(180deg) }
+        .agenda-body { display:none;padding-top:16px }
+        .agenda-body.open { display:block }
+        .dia-config { background:var(--gray-50);border:1px solid var(--gray-200);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:8px }
+        .dia-config-header { display:flex;align-items:center;gap:12px }
+        .dia-config-header label { font-weight:600;font-size:0.88rem;color:var(--gray-700);display:flex;align-items:center;gap:8px;cursor:pointer;flex:1 }
+        .dia-config-header input[type="checkbox"] { width:18px;height:18px;cursor:pointer;accent-color:var(--primary) }
+        .dia-config-horarios { display:none;align-items:center;gap:8px;margin-top:8px;padding-left:30px }
+        .dia-config-horarios.aberto { display:flex }
+        .dia-config-horarios input[type="time"] { padding:8px 10px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:0.85rem;font-family:inherit }
+        .dia-config-horarios span { color:var(--gray-400);font-size:0.85rem }
+        .dia-faixa { display:inline-flex;align-items:center;gap:4px;background:var(--primary-light);color:#1e40af;border:1px solid var(--primary);border-radius:var(--radius-full);padding:4px 10px;font-size:0.8rem;font-weight:600;margin:0 4px 4px 0 }
+        .dia-faixa button { background:none;border:none;color:var(--danger);cursor:pointer;font-size:0.9rem;padding:0;line-height:1 }
+        .dia-faixas-list { margin-top:6px;padding-left:30px }
+        .dia-hint { color:var(--gray-500);font-size:0.82rem;font-style:italic }
+        .agenda-quick { display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding:12px 0;border-top:1px solid var(--gray-100) }
+        .agenda-quick button { background:var(--gray-100);border:1px solid var(--gray-200);border-radius:var(--radius-full);padding:6px 14px;font-size:0.82rem;font-weight:600;cursor:pointer;color:var(--gray-700);transition:var(--transition) }
+        .agenda-quick button:hover { background:var(--primary-light);color:var(--primary);border-color:var(--primary) }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="#" onclick="logout()">Sair</a>
         </nav>
     </header>
@@ -38,11 +74,6 @@
                         <label>Categoria de Serviço <span style="color:var(--danger)">*</span></label>
                         <select id="categoria" required>
                             <option value="">Selecione uma categoria...</option>
-                            <option value="DIARISTA">Diarista</option>
-                            <option value="ELETRICISTA">Eletricista</option>
-                            <option value="ENCANADOR">Encanador</option>
-                            <option value="PINTOR">Pintor</option>
-                            <option value="OUTROS">Outros</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -54,42 +85,33 @@
                         <input type="text" id="logradouro" placeholder="Ex: CLS 101, Bloco A, Apt 201 - Asa Sul">
                     </div>
                     <div class="form-group">
-                        <label>Região do DF <span style="color:var(--danger)">*</span></label>
-                        <select id="regiaoAtendimento" required>
-                            <option value="">Selecione sua região...</option>
-                            <option value="ASA_SUL">Asa Sul</option>
-                            <option value="ASA_NORTE">Asa Norte</option>
-                            <option value="LAGO_SUL">Lago Sul</option>
-                            <option value="LAGO_NORTE">Lago Norte</option>
-                            <option value="TAGUATINGA">Taguatinga</option>
-                            <option value="CEILANDIA">Ceilândia</option>
-                            <option value="GUARA">Guará</option>
-                            <option value="AGUAS_CLARAS">Águas Claras</option>
-                            <option value="SAMAMBAIA">Samambaia</option>
-                            <option value="GAMA">Gama</option>
-                            <option value="SOBRADINHO">Sobradinho</option>
-                            <option value="PLANALTINA">Planaltina</option>
-                            <option value="BRAZLANDIA">Brazilândia</option>
-                            <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
-                            <option value="RIACHO_FUNDO">Riacho Fundo</option>
-                            <option value="SANTA_MARIA">Santa Maria</option>
-                            <option value="SAO_SEBASTIAO">São Sebastião</option>
-                            <option value="PARANOA">Paranoá</option>
-                            <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
-                            <option value="CANDANGOLANDIA">Candangolândia</option>
-                            <option value="CRUZEIRO">Cruzeiro</option>
-                            <option value="SUDOESTE">Sudoeste</option>
-                            <option value="OCTOGONAL">Octogonal</option>
-                            <option value="VARJAO">Varjão</option>
-                            <option value="PARK_WAY">Park Way</option>
-                            <option value="JARDIM_BOTANICO">Jardim Botânico</option>
-                            <option value="LAGO_OESTE">Lago Oeste</option>
-                        </select>
+                        <label>Onde você atende? <span style="color:var(--danger)">*</span></label>
+                        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:8px">Marque quantos locais quiser: um lugar específico, toda a região (ex.: toda Taguatinga) ou todo o Distrito Federal. Os clientes dessas áreas vão ver você nas buscas.</p>
+                        <div id="areasAtendimento">Carregando locais...</div>
                     </div>
                     <div class="form-group">
                         <label>Sobre seus serviços</label>
+                        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+                            <button type="button" id="btnIaPerfil" onclick="gerarDescricaoIA()" style="background:var(--primary-light);color:#1e40af;border:1px solid var(--primary);border-radius:20px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">✨ Gerar descrição com IA</button>
+                        </div>
                         <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre o que você faz, sua experiência, horários de atendimento..." maxlength="2000"></textarea>
                     </div>
+
+                    <div class="agenda-section">
+                        <div class="agenda-toggle" onclick="toggleAgenda()">
+                            <h3>📅 Sua Agenda Semanal</h3>
+                            <span class="arrow" id="agendaArrow">▼</span>
+                        </div>
+                        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:12px">Configure os dias e horários em que você está disponível para atender. Você pode alterar depois em "Minha Disponibilidade".</p>
+                        <div class="agenda-quick">
+                            <button type="button" onclick="aplicarPadrao('semana')">Seg-Sex 8h-18h</button>
+                            <button type="button" onclick="aplicarPadrao('segunda')">Seg-Sex 9h-17h</button>
+                            <button type="button" onclick="aplicarPadrao('utes')">Ter-Sáb 8h-18h</button>
+                            <button type="button" onclick="aplicarPadrao('limpar')">Limpar tudo</button>
+                        </div>
+                        <div id="agendaContainer" style="margin-top:12px"></div>
+                    </div>
+
                     <button type="submit" class="btn btn-success" style="width:100%;padding:14px;font-size:1.1rem">Salvar e Ir para o Painel</button>
                 </form>
             </div>
@@ -99,8 +121,154 @@
     <script src="/js/api.js"></script>
     <script>
         renderDotsMenu();
+        const areasContainer = document.getElementById('areasAtendimento');
+        montarSeletorAreas(areasContainer);
+        preencherCategorias(document.getElementById('categoria'));
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+
+        const DIAS_AGENDA = [
+            { v: 1, n: 'Segunda-feira', abbr: 'Seg' },
+            { v: 2, n: 'Terça-feira', abbr: 'Ter' },
+            { v: 3, n: 'Quarta-feira', abbr: 'Qua' },
+            { v: 4, n: 'Quinta-feira', abbr: 'Qui' },
+            { v: 5, n: 'Sexta-feira', abbr: 'Sex' },
+            { v: 6, n: 'Sábado', abbr: 'Sáb' },
+            { v: 7, n: 'Domingo', abbr: 'Dom' }
+        ];
+        let agendaDisponibilidades = [];
+        // Dias marcados na caixinha que ainda não têm horário: o horário só entra na agenda quando a
+        // pessoa clica em "+ Adicionar" (marcar o dia não cria mais nenhum horário sozinho).
+        const diasMarcados = new Set();
+        let agendaAberta = false;
+
+        function toggleAgenda() {
+            agendaAberta = !agendaAberta;
+            document.getElementById('agendaContainer').classList.toggle('open', agendaAberta);
+            document.getElementById('agendaArrow').classList.toggle('open', agendaAberta);
+            if (agendaAberta) renderAgenda();
+        }
+
+        function renderAgenda() {
+            const container = document.getElementById('agendaContainer');
+
+            // Guarda o que a pessoa já digitou nos campos de hora, para não perder ao redesenhar a lista
+            const digitado = {};
+            DIAS_AGENDA.forEach(d => {
+                const ini = document.getElementById('ini-' + d.v);
+                const fim = document.getElementById('fim-' + d.v);
+                if (ini && fim) digitado[d.v] = { ini: ini.value, fim: fim.value };
+            });
+
+            container.innerHTML = DIAS_AGENDA.map(d => {
+                const faixas = agendaDisponibilidades.filter(x => x.diaSemana === d.v);
+                const ativo = faixas.length > 0 || diasMarcados.has(d.v);
+                const iniValor = (digitado[d.v] && digitado[d.v].ini) || '08:00';
+                const fimValor = (digitado[d.v] && digitado[d.v].fim) || '18:00';
+                const listaFaixas = faixas.length > 0
+                    ? faixas.map((f, i) => '<span class="dia-faixa">' + fmtHora(f.horaInicio) + ' – ' + fmtHora(f.horaFim) + '<button type="button" title="Remover" onclick="removerFaixaAgenda(' + d.v + ',' + i + ')">×</button></span>').join('')
+                    : (ativo ? '<span class="dia-hint">Escolha o horário abaixo e clique em "+ Adicionar".</span>' : '');
+                return `
+                    <div class="dia-config" id="diaConf-${d.v}">
+                        <div class="dia-config-header">
+                            <label>
+                                <input type="checkbox" ${ativo ? 'checked' : ''} onchange="toggleDiaAgenda(${d.v}, this.checked)">
+                                ${d.n}
+                            </label>
+                        </div>
+                        <div class="dia-faixas-list" id="faixas-${d.v}">
+                            ${listaFaixas}
+                        </div>
+                        <div class="dia-config-horarios ${ativo ? 'aberto' : ''}" id="horarios-${d.v}">
+                            <input type="time" id="ini-${d.v}" value="${iniValor}">
+                            <span>até</span>
+                            <input type="time" id="fim-${d.v}" value="${fimValor}">
+                            <button type="button" onclick="adicionarFaixaAgenda(${d.v})" style="background:var(--primary);color:var(--white);border:none;border-radius:var(--radius-sm);padding:6px 12px;font-weight:600;cursor:pointer;font-size:0.82rem">+ Adicionar</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Marcar o dia só libera os campos de hora; nenhum horário é criado até clicar em "+ Adicionar".
+        // Desmarcar o dia apaga os horários dele.
+        function toggleDiaAgenda(dia, ativo) {
+            if (ativo) {
+                diasMarcados.add(dia);
+            } else {
+                diasMarcados.delete(dia);
+                agendaDisponibilidades = agendaDisponibilidades.filter(x => x.diaSemana !== dia);
+            }
+            renderAgenda();
+        }
+
+        function adicionarFaixaAgenda(dia) {
+            const ini = document.getElementById('ini-' + dia).value;
+            const fim = document.getElementById('fim-' + dia).value;
+            if (!ini || !fim) { alert('Preencha os horários.'); return; }
+            if (ini >= fim) { alert('A hora de início deve ser antes da hora de fim.'); return; }
+
+            // Não deixa dois horários se sobreporem no mesmo dia (encostar, como 08–12 e 12–18, pode)
+            const conflito = agendaDisponibilidades.find(x =>
+                x.diaSemana === dia && ini < fmtHora(x.horaFim) && fim > fmtHora(x.horaInicio));
+            if (conflito) {
+                alert('Esse horário se sobrepõe a ' + fmtHora(conflito.horaInicio) + ' – ' + fmtHora(conflito.horaFim)
+                    + '. Remova o outro horário ou escolha um intervalo diferente.');
+                return;
+            }
+
+            agendaDisponibilidades.push({ diaSemana: dia, horaInicio: ini + ':00', horaFim: fim + ':00' });
+            agendaDisponibilidades.sort((a, b) => a.diaSemana - b.diaSemana || String(a.horaInicio).localeCompare(String(b.horaInicio)));
+            renderAgenda();
+        }
+
+        // "index" é a posição do horário dentro do dia em que a pessoa clicou no ×
+        function removerFaixaAgenda(dia, index) {
+            const faixasDoDia = agendaDisponibilidades.filter(x => x.diaSemana === dia);
+            const idx = agendaDisponibilidades.indexOf(faixasDoDia[index]);
+            if (idx >= 0) {
+                agendaDisponibilidades.splice(idx, 1);
+                if (!agendaDisponibilidades.some(x => x.diaSemana === dia)) diasMarcados.add(dia); // o dia segue marcado, só sem horários
+                renderAgenda();
+            }
+        }
+
+        function aplicarPadrao(padrao) {
+            agendaDisponibilidades = [];
+            diasMarcados.clear();
+            let dias = [];
+            if (padrao === 'semana') dias = [1,2,3,4,5];
+            else if (padrao === 'segunda') dias = [1,2,3,4,5];
+            else if (padrao === 'utes') dias = [2,3,4,5,6];
+
+            const horario = padrao === 'segunda' ? { ini: '09:00:00', fim: '17:00:00' } : { ini: '08:00:00', fim: '18:00:00' };
+            dias.forEach(d => {
+                agendaDisponibilidades.push({ diaSemana: d, horaInicio: horario.ini, horaFim: horario.fim });
+            });
+            renderAgenda();
+        }
+
+        function fmtHora(t) {
+            if (!t) return '';
+            return String(t).slice(0, 5);
+        }
+
+        async function salvarAgenda() {
+            if (agendaDisponibilidades.length === 0) return;
+            try {
+                const atualizadas = agendaDisponibilidades.map(x => ({
+                    diaSemana: x.diaSemana,
+                    horaInicio: String(x.horaInicio).slice(0, 5) + ':00',
+                    horaFim: String(x.horaFim).slice(0, 5) + ':00'
+                }));
+                await apiRequest('/prestadores/me/disponibilidade', {
+                    method: 'PUT',
+                    body: JSON.stringify(atualizadas)
+                });
+            } catch (err) {
+                console.error('Erro ao salvar agenda:', err);
+            }
+        }
 
         let fotoPerfilUrl = '';
 
@@ -134,6 +302,28 @@
             e.target.value = val;
         });
 
+        async function gerarDescricaoIA() {
+            const btn = document.getElementById('btnIaPerfil');
+            const categoria = document.getElementById('categoria').value;
+            const regiao = descreverSeletorAreas(areasContainer);
+            const obs = document.getElementById('descricao').value.trim();
+            if (!categoria) { alert('Selecione a categoria antes de gerar a descrição.'); return; }
+            btn.disabled = true;
+            btn.textContent = '⏳ Gerando...';
+            try {
+                const r = await apiRequest('/ia/descricao-prestador', {
+                    method: 'POST',
+                    body: JSON.stringify({ categoria, regiao, observacao: obs })
+                });
+                document.getElementById('descricao').value = r.descricao;
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ Gerar descrição com IA';
+            }
+        }
+
         document.getElementById('completarForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const errorEl = document.getElementById('errorMsg');
@@ -142,13 +332,29 @@
             successEl.style.display = 'none';
 
             try {
+                const areas = lerSeletorAreas(areasContainer);
+                if (!areas.atendeTodoDf && areas.regioesInteiras.length === 0 && areas.locais.length === 0) {
+                    throw new Error('Escolha pelo menos um local onde você atende');
+                }
+
+                // Dia marcado na agenda sem nenhum horário: avisa em vez de ignorar em silêncio
+                const diasSemHorario = DIAS_AGENDA
+                    .filter(d => diasMarcados.has(d.v) && !agendaDisponibilidades.some(x => x.diaSemana === d.v))
+                    .map(d => d.n);
+                if (diasSemHorario.length > 0) {
+                    throw new Error('Na sua agenda, ' + diasSemHorario.join(', ') + (diasSemHorario.length > 1 ? ' estão marcados' : ' está marcado')
+                        + ' mas sem horário. Clique em "+ Adicionar" no dia ou desmarque-o.');
+                }
+
                 const prestador = await apiRequest('/prestadores/me');
 
                 await apiRequest(`/prestadores/${prestador.id}`, {
                     method: 'PUT',
                     body: JSON.stringify({
                         categoria: document.getElementById('categoria').value,
-                        regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                        atendeTodoDf: areas.atendeTodoDf,
+                        regioesInteiras: areas.regioesInteiras,
+                        locais: areas.locais,
                         cep: document.getElementById('cep').value,
                         logradouro: document.getElementById('logradouro').value,
                         descricao: document.getElementById('descricao').value,
@@ -169,10 +375,13 @@
                     localStorage.setItem('user', JSON.stringify(current));
                 }
 
+                await salvarAgenda();
+
                 window.location.href = '/pages/meu-perfil.html?cadastro=ok';
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';
+                errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         });
     </script>

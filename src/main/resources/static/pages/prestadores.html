@@ -5,12 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profissionais DF - Offerdeman</title>
     <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
             <a href="/pages/login.html" id="navConta">Entrar</a>
@@ -23,45 +35,19 @@
                 <label>Categoria</label>
                 <select id="filtroCategoria" onchange="carregar()">
                     <option value="">Todas as categorias</option>
-                    <option value="DIARISTA">Diarista</option>
-                    <option value="ELETRICISTA">Eletricista</option>
-                    <option value="ENCANADOR">Encanador</option>
-                    <option value="PINTOR">Pintor</option>
-                    <option value="OUTROS">Outros</option>
                 </select>
             </div>
-            <div class="form-group" style="margin:0;min-width:200px;flex:1">
-                <label>Região do DF</label>
-                <select id="filtroRegiao" onchange="carregar()">
-                    <option value="">Todas as regiões</option>
-                    <option value="ASA_SUL">Asa Sul</option>
-                    <option value="ASA_NORTE">Asa Norte</option>
-                    <option value="LAGO_SUL">Lago Sul</option>
-                    <option value="LAGO_NORTE">Lago Norte</option>
-                    <option value="TAGUATINGA">Taguatinga</option>
-                    <option value="CEILANDIA">Ceilândia</option>
-                    <option value="GUARA">Guará</option>
-                    <option value="AGUAS_CLARAS">Águas Claras</option>
-                    <option value="SAMAMBAIA">Samambaia</option>
-                    <option value="GAMA">Gama</option>
-                    <option value="SOBRADINHO">Sobradinho</option>
-                    <option value="PLANALTINA">Planaltina</option>
-                    <option value="BRAZLANDIA">Brazilândia</option>
-                    <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
-                    <option value="RIACHO_FUNDO">Riacho Fundo</option>
-                    <option value="SANTA_MARIA">Santa Maria</option>
-                    <option value="SAO_SEBASTIAO">São Sebastião</option>
-                    <option value="PARANOA">Paranoá</option>
-                    <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
-                    <option value="CANDANGOLANDIA">Candangolândia</option>
-                    <option value="CRUZEIRO">Cruzeiro</option>
-                    <option value="SUDOESTE">Sudoeste</option>
-                    <option value="OCTOGONAL">Octogonal</option>
-                    <option value="VARJAO">Varjão</option>
-                    <option value="PARK_WAY">Park Way</option>
-                    <option value="JARDIM_BOTANICO">Jardim Botânico</option>
-                    <option value="LAGO_OESTE">Lago Oeste</option>
-                </select>
+        </div>
+
+        <div id="avisoLocal" class="aviso-local" style="display:none"></div>
+
+        <div id="estimativaBanner" style="display:none;margin-bottom:24px;padding:20px 24px;background:var(--primary-light);border:1px solid var(--primary);border-radius:var(--radius-md)">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span style="font-size:1.6rem">💰</span>
+                <div>
+                    <p id="estimativaTexto" style="color:var(--black);font-weight:700;font-size:1.02rem;margin-bottom:4px"></p>
+                    <p id="estimativaDetalhe" style="color:var(--gray-600);font-size:0.85rem"></p>
+                </div>
             </div>
         </div>
 
@@ -85,9 +71,7 @@
         function getParams() {
             const params = new URLSearchParams(window.location.search);
             const paramsCategoria = params.get('categoria');
-            const paramsRegiao = params.get('regiao');
             if (paramsCategoria) document.getElementById('filtroCategoria').value = paramsCategoria;
-            if (paramsRegiao) document.getElementById('filtroRegiao').value = paramsRegiao;
         }
 
         function formatarRegiao(r) {
@@ -101,12 +85,67 @@
             return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
         }
 
-        async function carregar() {
+        function formatarPreco(v) {
+            return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatarTempoResposta(min) {
+            if (min < 60) return min + ' min';
+            return Math.round(min / 60) + 'h';
+        }
+
+        function respostaBadge(min) {
+            if (min == null) return '';
+            if (min <= 60) {
+                return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span></div>';
+            }
+            return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 ~' + formatarTempoResposta(min) + ' de resposta</span></div>';
+        }
+
+        async function buscarEstimativa() {
             const categoria = document.getElementById('filtroCategoria').value;
-            const regiao = document.getElementById('filtroRegiao').value;
+            // O preço estimado usa o local onde o cliente mora (se ele estiver logado e tiver informado)
+            const usuario = JSON.parse(localStorage.getItem('user') || '{}');
+            const regiao = usuario.role === 'Cliente' ? (usuario.regiao || '') : '';
+            const banner = document.getElementById('estimativaBanner');
+
+            if (!categoria) {
+                banner.style.display = 'none';
+                return;
+            }
+
+            const params = new URLSearchParams();
+            if (regiao) params.set('regiao', regiao);
+
+            try {
+                const est = await apiRequest(`/categorias/${categoria}/estimativa-preco${params.toString() ? '?' + params.toString() : ''}`);
+                if (!est || est.escopo === 'SEM_DADOS' || est.baseadoEm === 0) {
+                    banner.style.display = 'none';
+                    return;
+                }
+
+                const nomeCategoria = (document.getElementById('filtroCategoria').selectedOptions[0].dataset.label || '').toLowerCase();
+                const escopoTexto = est.escopo === 'REGIONAL'
+                    ? `em ${usuario.regiaoLabel || formatarRegiao(regiao)}`
+                    : 'no DF';
+
+                document.getElementById('estimativaTexto').textContent =
+                    `Serviços de ${nomeCategoria} ${escopoTexto} costumam custar entre ${formatarPreco(est.precoMinimo)} e ${formatarPreco(est.precoMaximo)}`;
+                document.getElementById('estimativaDetalhe').textContent =
+                    `Estimativa baseada em ${est.baseadoEm} serviços concluídos${est.escopo === 'NACIONAL' ? ' (estimativa nacional)' : ''}. Os valores podem variar conforme a complexidade do serviço.`;
+
+                banner.style.display = 'block';
+            } catch (err) {
+                banner.style.display = 'none';
+            }
+        }
+
+        async function carregar() {
+            // O servidor já devolve só quem atende o local do cliente logado; aqui só se escolhe o serviço.
+            const categoria = document.getElementById('filtroCategoria').value;
             const params = new URLSearchParams();
             if (categoria) params.set('categoria', categoria);
-            if (regiao) params.set('regiaoAtendimento', regiao);
+            buscarEstimativa();
             const query = params.toString() ? `?${params.toString()}` : '';
             const grid = document.getElementById('prestadoresGrid');
 
@@ -115,18 +154,19 @@
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
                 const prestadoresFiltrados = prestadores.filter(p => p.usuarioEmail !== user.email);
                 if (prestadoresFiltrados.length === 0) {
-                    grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional encontrado no DF.</p>';
+                    grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional encontrado para este serviço no seu local.</p>';
                     return;
                 }
                 grid.innerHTML = prestadoresFiltrados.map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
-                        <h3>${p.usuarioNome}</h3>
+                        <h3>${p.usuarioNome}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
-                            <span class="tag categoria">${p.categoria}</span>
-                            <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
+                            <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
+                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
+                        ${respostaBadge(p.tempoMedioRespostaMinutos)}
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
                     </div>
                 `).join('');
@@ -135,8 +175,12 @@
             }
         }
 
-        getParams();
-        carregar();
+        renderAvisoLocal('avisoLocal');
+        // A lista de serviços vem do back-end; só com ela pronta dá pra aplicar o ?categoria= da URL e buscar.
+        preencherCategorias(document.getElementById('filtroCategoria')).then(() => {
+            getParams();
+            carregar();
+        });
     </script>
 </body>
 </html>

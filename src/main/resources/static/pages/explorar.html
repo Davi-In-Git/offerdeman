@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorar Serviços - Offerdeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        /* Rótulo só para leitor de tela, usado onde um label visível quebraria o desenho da barra de busca */
+        .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+        .explorar-hero { text-align:center; padding:40px 24px 8px; }
+        .explorar-hero h1 { font-size:1.9rem; font-weight:800; color:var(--black); letter-spacing:-0.5px; margin-bottom:24px; }
+        .explorar-hero .search-box { max-width:680px; }
+
+        .categorias-chips { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:28px 0; }
+        .categoria-chip {
+            background:var(--gray-100); border:1px solid var(--gray-200); color:var(--gray-700);
+            padding:10px 20px; border-radius:var(--radius-full); font-size:0.9rem; font-weight:600;
+            cursor:pointer; transition:var(--transition); font-family:inherit;
+        }
+        .categoria-chip:hover { background:var(--primary-light); border-color:var(--primary); color:var(--primary); }
+        .categoria-chip[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:var(--white); }
+
+        /* Botão e lista "todos os serviços" */
+        .todos-servicos-acao { display:flex; justify-content:center; margin:-12px 0 24px; }
+        .btn-todos-servicos {
+            background:var(--white); border:2px solid var(--primary); color:var(--primary);
+            padding:10px 24px; border-radius:var(--radius-full); font-size:0.92rem; font-weight:700;
+            cursor:pointer; font-family:inherit; transition:var(--transition);
+        }
+        .btn-todos-servicos:hover, .btn-todos-servicos[aria-expanded="true"] { background:var(--primary); color:var(--white); }
+        .todos-servicos {
+            background:var(--white); border:1px solid var(--gray-200); border-radius:var(--radius-md);
+            padding:24px; margin-bottom:24px; box-shadow:var(--shadow-sm);
+        }
+        .todos-servicos-titulo { font-size:1.15rem; font-weight:700; color:var(--black); margin-bottom:16px; }
+        .todos-servicos-titulo span { color:var(--gray-400); font-weight:500; font-size:0.95rem; }
+        .todos-servicos-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+        .servico-card {
+            display:flex; align-items:center; gap:10px; padding:12px 14px; text-align:left;
+            background:var(--gray-50); border:1px solid var(--gray-200); border-radius:var(--radius-sm);
+            cursor:pointer; font-family:inherit; font-size:0.9rem; font-weight:600; color:var(--gray-700);
+            transition:var(--transition);
+        }
+        .servico-card:hover { background:var(--primary-light); border-color:var(--primary); color:var(--primary); }
+        .servico-card[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:var(--white); }
+        .servico-icone { font-size:1.4rem; line-height:1; flex-shrink:0; }
+
+        .explorar-filtros .form-group { margin:0; min-width:170px; flex:1; }
+
+        .explorar-resultado-header { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:24px; }
+        .explorar-resultado-header .section-title { margin-bottom:0; }
+
+        .prestador-card a.card-link { text-decoration:none; color:inherit; display:block; }
+
+        @media (max-width: 768px) {
+            .explorar-hero .search-box { flex-direction:column; border-radius:var(--radius-md); }
+            .categorias-chips { justify-content:flex-start; }
+        }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html" aria-current="page">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+            <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
+            <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
+            <a href="/pages/login.html" id="navConta">Entrar</a>
+        </nav>
+    </header>
+
+    <section class="explorar-hero">
+        <h1>Encontre o profissional certo para você</h1>
+        <form class="search-box" id="searchForm" onsubmit="event.preventDefault(); aplicarFiltros();">
+            <label for="buscaTexto" class="sr-only">Buscar por serviço ou profissional</label>
+            <input type="text" id="buscaTexto" placeholder="Busque por serviço ou profissional..." oninput="aplicarFiltros()">
+            <button type="submit">Buscar</button>
+        </form>
+    </section>
+
+    <div class="container" style="padding-top:8px">
+        <div id="avisoLocal" class="aviso-local" style="display:none"></div>
+
+        <!-- Montado por JS a partir de GET /api/categorias: "Todos" + serviços em destaque -->
+        <div class="categorias-chips" id="categoriasChips" role="group" aria-label="Filtrar por serviço">
+            <button type="button" class="categoria-chip" data-categoria="" aria-pressed="true">Todos</button>
+        </div>
+
+        <div class="todos-servicos-acao">
+            <button type="button" class="btn-todos-servicos" id="btnTodosServicos"
+                    aria-expanded="false" aria-controls="todosServicos" onclick="alternarTodosServicos()">Mostrar todos os serviços</button>
+        </div>
+
+        <section class="todos-servicos" id="todosServicos" aria-labelledby="todosServicosTitulo" hidden>
+            <h2 class="todos-servicos-titulo" id="todosServicosTitulo">Todos os serviços <span id="totalServicos"></span></h2>
+            <div class="todos-servicos-grid" id="todosServicosGrid"></div>
+        </section>
+
+        <div class="card explorar-filtros" style="display:flex;gap:16px;align-items:end;flex-wrap:wrap">
+            <div class="form-group">
+                <label for="filtroNota">Avaliação mínima</label>
+                <select id="filtroNota" onchange="aplicarFiltros()">
+                    <option value="0">Qualquer</option>
+                    <option value="4.5">4.5+</option>
+                    <option value="4">4.0+</option>
+                    <option value="3">3.0+</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filtroDisponibilidade">Disponibilidade</label>
+                <select id="filtroDisponibilidade" onchange="onDisponibilidadeChange()">
+                    <option value="">Qualquer</option>
+                    <option value="hoje">Disponível hoje</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="ordenar">Ordenar por</label>
+                <select id="ordenar" onchange="aplicarFiltros()">
+                    <option value="relevancia">Mais relevantes</option>
+                    <option value="avaliacao">Melhor avaliados</option>
+                    <option value="preco" disabled title="Ainda não há preço por profissional no sistema">Menor preço (em breve)</option>
+                    <option value="distancia" disabled title="Ainda não há dados de distância por profissional no sistema">Mais próximo (em breve)</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="estimativaBanner" style="display:none;margin-bottom:24px;padding:20px 24px;background:var(--primary-light);border:1px solid var(--primary);border-radius:var(--radius-md)">
+            <div style="display:flex;align-items:center;gap:12px">
+                <span style="font-size:1.6rem">💰</span>
+                <div>
+                    <p id="estimativaTexto" style="color:var(--black);font-weight:700;font-size:1.02rem;margin-bottom:4px"></p>
+                    <p id="estimativaDetalhe" style="color:var(--gray-600);font-size:0.85rem"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="explorar-resultado-header">
+            <h2 class="section-title" id="resultsHeading">Profissionais disponíveis</h2>
+        </div>
+        <div class="prestadores-grid" id="resultsGrid" role="list" aria-live="polite" aria-busy="true">
+            <p style="color:var(--gray-400)">Carregando...</p>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const navConta = document.getElementById('navConta');
+        if (localStorage.getItem('token')) {
+            navConta.textContent = 'Minha Conta';
+            navConta.href = '/pages/meu-perfil.html';
+            document.getElementById('navContratar').style.display = 'none';
+            document.getElementById('navProfissional').style.display = 'none';
+        }
+
+        function formatarRegiao(r) {
+            if (!r) return 'DF';
+            return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        }
+
+        function renderStars(media) {
+            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
+            const full = Math.round(media);
+            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
+        }
+
+        function formatarPreco(v) {
+            return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatarTempoResposta(min) {
+            if (min < 60) return min + ' min';
+            return Math.round(min / 60) + 'h';
+        }
+
+        function respostaBadge(min) {
+            if (min == null) return '';
+            if (min <= 60) {
+                return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span></div>';
+            }
+            return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 ~' + formatarTempoResposta(min) + ' de resposta</span></div>';
+        }
+
+        // Lista completa vinda do back-end (já filtrada por categoria/região no servidor);
+        // busca por texto, avaliação mínima e ordenação são aplicadas em cima dela no navegador.
+        let todosPrestadores = [];
+        // null = filtro de disponibilidade desligado; Set = ids retornados por /prestadores/disponiveis-hoje
+        let disponiveisHojeIds = null;
+
+        // Serviços do site (vêm de GET /api/categorias) e o serviço escolhido no momento ('' = todos)
+        let categorias = [];
+        let categoriaSelecionada = '';
+
+        function categoriaAtiva() {
+            return categoriaSelecionada;
+        }
+
+        function criarChip(valor, texto) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'categoria-chip';
+            chip.dataset.categoria = valor;
+            chip.textContent = texto;
+            chip.setAttribute('aria-pressed', String(valor === categoriaSelecionada));
+            chip.addEventListener('click', () => selecionarCategoria(valor));
+            return chip;
+        }
+
+        // Chips: "Todos" + serviços em destaque. Se o serviço escolhido não é um destaque (ex.: Pedreiro,
+        // escolhido na lista completa), ele ganha um chip próprio para o filtro ficar visível.
+        function renderChips() {
+            const caixa = document.getElementById('categoriasChips');
+            caixa.innerHTML = '';
+            caixa.appendChild(criarChip('', 'Todos'));
+            categorias.filter(c => c.destaque).forEach(c => caixa.appendChild(criarChip(c.value, c.icone + ' ' + c.label)));
+            const escolhido = categorias.find(c => c.value === categoriaSelecionada && !c.destaque);
+            if (escolhido) caixa.appendChild(criarChip(escolhido.value, escolhido.icone + ' ' + escolhido.label));
+        }
+
+        // Lista completa de serviços (aparece com o botão "Mostrar todos os serviços")
+        function renderTodosServicos() {
+            const grade = document.getElementById('todosServicosGrid');
+            grade.innerHTML = '';
+            categorias.forEach(c => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'servico-card';
+                card.dataset.categoria = c.value;
+                card.setAttribute('aria-pressed', String(c.value === categoriaSelecionada));
+                card.innerHTML = '<span class="servico-icone" aria-hidden="true"></span><span class="servico-nome"></span>';
+                card.querySelector('.servico-icone').textContent = c.icone;
+                card.querySelector('.servico-nome').textContent = c.label;
+                card.addEventListener('click', () => {
+                    selecionarCategoria(c.value);
+                    alternarTodosServicos(false);
+                });
+                grade.appendChild(card);
+            });
+            document.getElementById('totalServicos').textContent = '(' + categorias.length + ')';
+        }
+
+        function alternarTodosServicos(abrir) {
+            const painel = document.getElementById('todosServicos');
+            const botao = document.getElementById('btnTodosServicos');
+            const mostrar = abrir === undefined ? painel.hidden : abrir;
+            painel.hidden = !mostrar;
+            botao.setAttribute('aria-expanded', String(mostrar));
+            botao.textContent = mostrar ? 'Ocultar todos os serviços' : 'Mostrar todos os serviços';
+        }
+
+        function selecionarCategoria(valor) {
+            categoriaSelecionada = valor;
+            renderChips();
+            document.querySelectorAll('#todosServicosGrid [data-categoria]').forEach(card => {
+                card.setAttribute('aria-pressed', String(card.dataset.categoria === valor));
+            });
+            carregar();
+        }
+
+        // Carrega os serviços e aplica o que veio na URL: ?categoria=X (escolhe o serviço) e ?todos=1 (abre a lista)
+        async function iniciarServicos() {
+            try {
+                categorias = await carregarCategorias();
+            } catch (err) {
+                categorias = [];
+            }
+            const params = new URLSearchParams(window.location.search);
+            const daUrl = params.get('categoria');
+            if (daUrl && categorias.some(c => c.value === daUrl)) categoriaSelecionada = daUrl;
+            renderChips();
+            renderTodosServicos();
+            if (params.get('todos') === '1') alternarTodosServicos(true);
+        }
+
+        async function buscarEstimativa(categoria) {
+            // O preço estimado usa o local onde o cliente mora (se ele estiver logado e tiver informado)
+            const usuario = JSON.parse(localStorage.getItem('user') || '{}');
+            const regiao = usuario.role === 'Cliente' ? (usuario.regiao || '') : '';
+            const banner = document.getElementById('estimativaBanner');
+
+            if (!categoria) {
+                banner.style.display = 'none';
+                return;
+            }
+
+            const params = new URLSearchParams();
+            if (regiao) params.set('regiao', regiao);
+
+            try {
+                const est = await apiRequest(`/categorias/${categoria}/estimativa-preco${params.toString() ? '?' + params.toString() : ''}`);
+                if (!est || est.escopo === 'SEM_DADOS' || est.baseadoEm === 0) {
+                    banner.style.display = 'none';
+                    return;
+                }
+                const escopoTexto = est.escopo === 'REGIONAL' ? `em ${usuario.regiaoLabel || formatarRegiao(regiao)}` : 'no DF';
+                document.getElementById('estimativaTexto').textContent =
+                    `Serviços dessa categoria ${escopoTexto} costumam custar entre ${formatarPreco(est.precoMinimo)} e ${formatarPreco(est.precoMaximo)}`;
+                document.getElementById('estimativaDetalhe').textContent =
+                    `Estimativa baseada em ${est.baseadoEm} serviços concluídos${est.escopo === 'NACIONAL' ? ' (estimativa nacional)' : ''}.`;
+                banner.style.display = 'block';
+            } catch (err) {
+                banner.style.display = 'none';
+            }
+        }
+
+        // Consulta o endpoint de disponibilidade em lote e guarda os ids liberados;
+        // em caso de erro, assume conjunto vazio (mais seguro que mostrar todos como "disponíveis").
+        async function carregarDisponiveisHoje(categoria) {
+            const params = new URLSearchParams();
+            if (categoria) params.set('categoria', categoria);
+            try {
+                const ids = await apiRequest(`/prestadores/disponiveis-hoje${params.toString() ? '?' + params.toString() : ''}`);
+                disponiveisHojeIds = new Set(ids);
+            } catch (err) {
+                disponiveisHojeIds = new Set();
+            }
+        }
+
+        async function onDisponibilidadeChange() {
+            const grid = document.getElementById('resultsGrid');
+            if (document.getElementById('filtroDisponibilidade').value === 'hoje') {
+                grid.setAttribute('aria-busy', 'true');
+                await carregarDisponiveisHoje(categoriaAtiva());
+            } else {
+                disponiveisHojeIds = null;
+            }
+            aplicarFiltros();
+        }
+
+        async function carregar() {
+            const grid = document.getElementById('resultsGrid');
+            grid.setAttribute('aria-busy', 'true');
+            grid.innerHTML = '<p style="color:var(--gray-400)">Carregando...</p>';
+
+            // O servidor já devolve só quem atende o local do cliente logado; aqui só se escolhe o serviço.
+            const categoria = categoriaAtiva();
+            const params = new URLSearchParams();
+            if (categoria) params.set('categoria', categoria);
+
+            buscarEstimativa(categoria);
+
+            try {
+                const prestadores = await apiRequest(`/prestadores${params.toString() ? '?' + params.toString() : ''}`);
+                const user = JSON.parse(localStorage.getItem('user') || '{}');
+                todosPrestadores = prestadores.filter(p => p.usuarioEmail !== user.email);
+
+                if (document.getElementById('filtroDisponibilidade').value === 'hoje') {
+                    await carregarDisponiveisHoje(categoria);
+                } else {
+                    disponiveisHojeIds = null;
+                }
+
+                aplicarFiltros();
+            } catch (err) {
+                grid.setAttribute('aria-busy', 'false');
+                grid.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+            }
+        }
+
+        function aplicarFiltros() {
+            const texto = document.getElementById('buscaTexto').value.trim().toLowerCase();
+            const notaMin = Number(document.getElementById('filtroNota').value);
+            const ordenar = document.getElementById('ordenar').value;
+            const grid = document.getElementById('resultsGrid');
+            const heading = document.getElementById('resultsHeading');
+
+            let lista = todosPrestadores.filter(p => {
+                const bateTexto = !texto
+                    || p.usuarioNome.toLowerCase().includes(texto)
+                    || (p.descricao || '').toLowerCase().includes(texto)
+                    || (p.categoria || '').toLowerCase().includes(texto);
+                const bateNota = (p.mediaAvaliacoes || 0) >= notaMin;
+                const bateDisponibilidade = disponiveisHojeIds === null || disponiveisHojeIds.has(p.id);
+                return bateTexto && bateNota && bateDisponibilidade;
+            });
+
+            if (ordenar === 'avaliacao') {
+                lista = lista.slice().sort((a, b) => (b.mediaAvaliacoes || 0) - (a.mediaAvaliacoes || 0));
+            }
+
+            grid.setAttribute('aria-busy', 'false');
+
+            if (lista.length === 0) {
+                heading.textContent = 'Profissionais disponíveis';
+                grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional encontrado com esses filtros.</p>';
+                return;
+            }
+
+            heading.textContent = `${lista.length} profissional${lista.length > 1 ? 'is' : ''} encontrado${lista.length > 1 ? 's' : ''}`;
+
+            grid.innerHTML = lista.map(p => `
+                <div class="prestador-card" role="listitem">
+                    <a class="card-link" href="/pages/prestador-detalhe.html?id=${p.id}">
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
+                        <h3>${p.usuarioNome}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
+                        <div class="tags">
+                            <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
+                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
+                        </div>
+                        <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
+                        <span style="font-size:0.82rem;color:var(--gray-500)">${p.totalAvaliacoes || 0} avaliaç${p.totalAvaliacoes === 1 ? 'ão' : 'ões'}</span>
+                        ${respostaBadge(p.tempoMedioRespostaMinutos)}
+                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                    </a>
+                </div>
+            `).join('');
+        }
+
+        // Chips e cards de serviço são <button> reais: Tab + Enter/Espaço funcionam sem nenhum código extra
+        renderAvisoLocal('avisoLocal');
+        iniciarServicos().then(carregar);
+    </script>
+</body>
+</html>

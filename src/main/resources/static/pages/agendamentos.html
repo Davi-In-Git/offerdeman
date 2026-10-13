@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meus Agendamentos - Offerdeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .agendamento-card { display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:20px 24px;background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);box-shadow:var(--shadow-sm);margin-bottom:12px }
+        .agendamento-info { flex:1;min-width:220px }
+        .agendamento-info h4 { color:var(--black);margin-bottom:4px;font-size:1.05rem }
+        .agendamento-info p { color:var(--gray-500);font-size:0.9rem;margin:2px 0 }
+        .status-badge { display:inline-block;padding:4px 12px;border-radius:20px;font-size:0.8rem;font-weight:600 }
+        .status-PENDENTE { background:#fef3c7;color:#92400e }
+        .status-CONFIRMADO { background:var(--primary-light);color:#1e40af }
+        .status-CONCLUIDO { background:var(--success-light);color:#065f46 }
+        .status-CANCELADO { background:var(--danger-light);color:var(--danger) }
+        .agendamento-actions { display:flex;gap:8px;flex-wrap:wrap }
+        .mini-btn { padding:8px 16px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600;font-size:0.85rem }
+        .mini-btn.primary { background:var(--primary);color:var(--white) }
+        .mini-btn.success { background:var(--success);color:var(--white) }
+        .mini-btn.gray { background:var(--gray-200);color:var(--gray-700) }
+        .mini-btn.danger { background:var(--danger-light);color:var(--danger) }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>Meus Agendamentos</h2>
+            <p style="color:var(--gray-500);margin-bottom:20px">Acompanhe e gerencie seus horários agendados.</p>
+            <div id="agendamentosList">
+                <p style="color:var(--gray-400)">Carregando...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+        const isPrestador = user.role === 'Prestador de Serviço';
+
+        function fmtData(d) {
+            if (!d) return '';
+            const [y, m, day] = d.split('-');
+            return day + '/' + m + '/' + y;
+        }
+
+        function fmtHora(t) {
+            if (!t) return '';
+            return String(t).slice(0, 5);
+        }
+
+        function nomeOutro(a) {
+            return isPrestador ? (a.clienteNome || 'Cliente') : (a.prestadorNome || 'Profissional');
+        }
+
+        function renderAgendamentos(lista) {
+            const container = document.getElementById('agendamentosList');
+            if (lista.length === 0) {
+                container.innerHTML = '<p style="color:var(--gray-400)">Nenhum agendamento ainda.</p>';
+                return;
+            }
+
+            const ativos = lista.filter(a => a.status !== 'CANCELADO');
+            const cancelados = lista.filter(a => a.status === 'CANCELADO');
+
+            function card(a) {
+                const acoes = [];
+                if (isPrestador) {
+                    if (a.status === 'PENDENTE') acoes.push(`<button class="mini-btn primary" onclick="mudarStatus('${a.id}', 'CONFIRMADO')">Confirmar</button>`);
+                    if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn success" onclick="mudarStatus('${a.id}', 'CONCLUIDO')">Concluir</button>`);
+                } else {
+                    if (a.status === 'PENDENTE' || a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn gray" onclick="reagendar('${a.id}')">Reagendar</button>`);
+                }
+                if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn primary" onclick="abrirVideo('${a.id}')">📹 Vídeo</button>`);
+                if (a.status !== 'CANCELADO' && a.status !== 'CONCLUIDO') {
+                    acoes.push(`<button class="mini-btn danger" onclick="cancelar('${a.id}')">Cancelar</button>`);
+                }
+                return `
+                    <div class="agendamento-card">
+                        <div class="agendamento-info">
+                            <h4>${nomeOutro(a)}</h4>
+                            <p>📅 ${fmtData(a.data)} às ${fmtHora(a.horaInicio)} – ${fmtHora(a.horaFim)}</p>
+                            <p>Status: <span class="status-badge status-${a.status}">${a.status}</span></p>
+                        </div>
+                        <div class="agendamento-actions">${acoes.join('')}</div>
+                    </div>
+                `;
+            }
+
+            let html = '';
+            if (ativos.length) html += '<h3 style="font-size:1.05rem;color:var(--black);margin:16px 0 12px">Próximos</h3>' + ativos.map(card).join('');
+            if (cancelados.length) html += '<h3 style="font-size:1.05rem;color:var(--black);margin:24px 0 12px">Cancelados</h3>' + cancelados.map(card).join('');
+            container.innerHTML = html;
+        }
+
+        async function carregar() {
+            try {
+                const lista = await apiRequest('/agendamentos/me');
+                renderAgendamentos(lista);
+            } catch (err) {
+                document.getElementById('agendamentosList').innerHTML = '<p style="color:var(--danger)">Erro ao carregar: ' + err.message + '</p>';
+            }
+        }
+
+        async function mudarStatus(id, status) {
+            try {
+                await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ status }) });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function reagendar(id) {
+            const data = prompt('Nova data (AAAA-MM-DD):');
+            if (!data) return;
+            const hora = prompt('Nova hora (HH:MM):');
+            if (!hora) return;
+            try {
+                await apiRequest('/agendamentos/' + id, {
+                    method: 'PUT',
+                    body: JSON.stringify({ data, horaInicio: hora + ':00' })
+                });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function cancelar(id) {
+            if (!confirm('Cancelar este agendamento?')) return;
+            try {
+                await apiRequest('/agendamentos/' + id, { method: 'DELETE' });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function abrirVideo(agendamentoId) {
+            try {
+                const call = await apiRequest('/video-calls', {
+                    method: 'POST',
+                    body: JSON.stringify({ agendamentoId })
+                });
+                window.location.href = '/pages/video.html?room=' + call.roomId;
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        carregar();
+    </script>
+</body>
+</html>

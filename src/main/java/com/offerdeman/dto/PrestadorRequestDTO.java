@@ -2,8 +2,8 @@ package com.offerdeman.dto;
 
 import lombok.*;
 
-import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.Size;
+import java.util.List;
 
 @Getter
 @Setter
@@ -14,7 +14,15 @@ public class PrestadorRequestDTO {
 
     private String categoria;
 
-    private String regiaoAtendimento;
+    // Onde o prestador atende. Se qualquer um dos três vier preenchido, as áreas são substituídas
+    // pelo conjunto enviado (o front sempre manda os três juntos).
+    private Boolean atendeTodoDf;
+
+    // Chaves de regiões inteiras (ex.: "TAGUATINGA"), vindas de GET /api/regioes (grupoKey)
+    private List<String> regioesInteiras;
+
+    // Locais específicos (ex.: "SAMAMBAIA_SUL"), vindos de GET /api/regioes (value)
+    private List<String> locais;
 
     private String cep;
 

@@ -2,6 +2,7 @@ package com.offerdeman.controller;
 
 import com.offerdeman.dto.PrestadorRequestDTO;
 import com.offerdeman.dto.PrestadorResponseDTO;
+import com.offerdeman.dto.VerificarRequestDTO;
 import com.offerdeman.model.User;
 import com.offerdeman.service.PrestadorService;
 import javax.validation.Valid;
@@ -45,10 +46,25 @@ public class PrestadorController {
         return ResponseEntity.ok(prestadorService.buscarPorUsuario(authenticatedUser));
     }
 
+    // Rota pública: sem login volta todo mundo; com login de cliente, só quem atende o local dele.
     @GetMapping
     public ResponseEntity<List<PrestadorResponseDTO>> listarAtivos(
             @RequestParam(required = false) String categoria,
-            @RequestParam(required = false) String regiaoAtendimento) {
-        return ResponseEntity.ok(prestadorService.listarAtivos(categoria, regiaoAtendimento));
+            @AuthenticationPrincipal User solicitante) {
+        return ResponseEntity.ok(prestadorService.listarAtivos(categoria, solicitante));
+    }
+
+    @GetMapping("/disponiveis-hoje")
+    public ResponseEntity<List<UUID>> disponiveisHoje(
+            @RequestParam(required = false) String categoria,
+            @AuthenticationPrincipal User solicitante) {
+        return ResponseEntity.ok(prestadorService.listarDisponiveisHoje(categoria, solicitante));
+    }
+
+    @PatchMapping("/{id}/verificar")
+    public ResponseEntity<PrestadorResponseDTO> verificar(@PathVariable UUID id,
+                                                           @RequestBody VerificarRequestDTO dto,
+                                                           @AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(prestadorService.verificar(id, dto.isVerificado(), authenticatedUser));
     }
 }

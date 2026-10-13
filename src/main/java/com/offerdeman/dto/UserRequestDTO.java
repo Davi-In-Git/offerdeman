@@ -19,6 +19,9 @@ public class UserRequestDTO {
 
     private String cep;
 
+    // Onde o cliente mora (ex.: "TAGUATINGA_NORTE")
+    private String regiao;
+
     private String role;
 
     private String categoria;

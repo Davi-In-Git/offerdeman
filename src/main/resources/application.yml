@@ -6,7 +6,7 @@ spring:
     name: offerdeman
 
   datasource:
-    url: jdbc:h2:mem:offerdeman
+    url: jdbc:h2:mem:offerdeman;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -35,7 +35,7 @@ spring:
     time-zone: UTC
 
 jwt:
-  secret: 0ff3rd3m4nS3cr3tK3yF0rJWT4uthent1c4t10nMustB3L0ng3n0ughF0rHS256
+  secret: ${JWT_SECRET:NE+g9VESKg4Y26glCClKKVjBFma2vzA0u0dfor66j2eL9RQKcFuiRbvVvzEml4R+}
   expiration: 86400000
 
 logging:
@@ -45,3 +45,7 @@ logging:
 
 upload:
   dir: uploads
+
+app:
+  anthropic:
+    api-key: ${ANTHROPIC_API_KEY:}

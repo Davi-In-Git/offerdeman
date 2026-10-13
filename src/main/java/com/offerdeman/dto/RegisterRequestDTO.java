@@ -31,4 +31,8 @@ public class RegisterRequestDTO {
     private String role;
 
     private String categoria;
+
+    // Onde o cliente mora (ex.: "TAGUATINGA_NORTE"). Obrigatório para clientes; prestadores
+    // escolhem onde atendem depois, ao completar o cadastro.
+    private String regiao;
 }

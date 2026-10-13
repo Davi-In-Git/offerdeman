@@ -11,11 +11,24 @@
         .profile-avatar img { width:100%;height:100%;border-radius:var(--radius-full);object-fit:cover }
         .profile-header h1 { font-size:1.6rem;color:var(--black);margin-bottom:4px }
         .profile-header .tags { display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px }
+        .profile-header .tag {
+            display:inline-block;padding:4px 12px;border-radius:var(--radius-full);
+            font-size:0.78rem;font-weight:600;letter-spacing:0.01em
+        }
         .profile-detail { background:var(--white);border-radius:var(--radius-md);border:1px solid var(--gray-200);box-shadow:var(--shadow-sm);padding:32px;margin-bottom:24px }
         .profile-detail h3 { color:var(--black);margin-bottom:16px;font-size:1.1rem;font-weight:700;border-bottom:2px solid var(--gray-100);padding-bottom:8px }
         .detail-row { display:flex;padding:12px 0;border-bottom:1px solid var(--gray-100) }
         .detail-label { width:160px;font-weight:600;color:var(--gray-500);flex-shrink:0;font-size:0.9rem }
         .detail-value { color:var(--gray-900);font-size:0.9rem }
+        .location-grid { display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:24px }
+        .location-item { display:flex;align-items:flex-start;gap:14px }
+        .location-item .loc-icon {
+            width:42px;height:42px;border-radius:var(--radius-full);background:var(--primary-light);
+            color:var(--primary);display:flex;align-items:center;justify-content:center;
+            font-size:1.15rem;flex-shrink:0
+        }
+        .location-item .loc-label { font-size:0.75rem;font-weight:700;color:var(--gray-400);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px }
+        .location-item .loc-value { font-size:0.95rem;color:var(--gray-900);font-weight:600 }
         .back-link { display:inline-block;margin-bottom:16px;color:var(--primary);text-decoration:none;font-weight:600;font-size:0.9rem }
         .back-link:hover { text-decoration:underline }
         .chat-btn { display:inline-flex;align-items:center;gap:8px;padding:14px 32px;background:var(--primary);color:var(--white);border:none;border-radius:var(--radius-full);font-size:1.05rem;font-weight:600;cursor:pointer;transition:var(--transition);font-family:inherit }
@@ -29,13 +42,50 @@
         .review-date { color:var(--gray-400);font-size:.8rem;margin-left:auto }
         .review-comment { color:var(--gray-700);font-size:.9rem;line-height:1.6;margin-left:48px }
         .no-reviews { color:var(--gray-400);text-align:center;padding:24px 0 }
+        .cal-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:16px }
+        .cal-header h4 { font-size:1.05rem;font-weight:700;color:var(--black) }
+        .cal-nav { display:flex;gap:8px }
+        .cal-nav button { background:var(--gray-100);border:1px solid var(--gray-200);border-radius:var(--radius-sm);width:36px;height:36px;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:var(--transition);color:var(--gray-700) }
+        .cal-nav button:hover { background:var(--primary-light);color:var(--primary);border-color:var(--primary) }
+        .cal-grid { display:grid;grid-template-columns:repeat(7,1fr);gap:4px }
+        .cal-dia-semana { text-align:center;font-size:0.75rem;font-weight:600;color:var(--gray-400);padding:8px 0;text-transform:uppercase;letter-spacing:0.05em }
+        .cal-dia { text-align:center;padding:10px 4px;border-radius:var(--radius-sm);font-size:0.9rem;font-weight:500;color:var(--gray-400);cursor:default;transition:var(--transition);position:relative }
+        .cal-dia.disponivel { color:var(--black);cursor:pointer;font-weight:600 }
+        .cal-dia.disponivel:hover { background:var(--primary-light);color:var(--primary) }
+        .cal-dia.disponivel.selecionado { background:var(--primary);color:var(--white) }
+        .cal-dia.disponivel.selecionado .cal-dia-slots { color:rgba(255,255,255,0.8) }
+        .cal-dia.hoje { border:2px solid var(--primary) }
+        .cal-dia-slots { display:block;font-size:0.65rem;color:var(--success);font-weight:600;margin-top:2px }
+        .cal-dia.disponivel.selecionado .cal-dia-slots { color:rgba(255,255,255,0.8) }
+        .cal-legend { display:flex;gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--gray-100);flex-wrap:wrap }
+        .cal-legend span { font-size:0.78rem;color:var(--gray-500);display:flex;align-items:center;gap:6px }
+        .cal-legend .dot { width:10px;height:10px;border-radius:50%;display:inline-block }
+        .cal-legend .dot-disp { background:var(--primary) }
+        .cal-legend .dot-indisp { background:var(--gray-200) }
+        .slot-list { display:flex;flex-wrap:wrap;gap:8px }
+        .slot-chip { display:inline-flex;align-items:center;gap:6px;padding:10px 18px;background:var(--primary-light);color:#1e40af;border:2px solid var(--primary);border-radius:var(--radius-full);font-size:0.9rem;font-weight:600;cursor:pointer;transition:var(--transition) }
+        .slot-chip:hover { background:var(--primary);color:var(--white);box-shadow:0 2px 8px rgba(37,99,235,0.3) }
+        .slot-chip .slot-hora { font-size:1rem }
+        .slot-chip .slot-periodo { font-size:0.75rem;opacity:0.7;font-weight:500 }
     </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
             <a href="/pages/register.html?role=prestador" id="navProfissional">Sou Profissional</a>
             <a href="/pages/login.html" id="navConta">Entrar</a>
@@ -64,21 +114,40 @@
 
             <div class="profile-detail">
                 <h3>Localização</h3>
-                <div class="detail-row">
-                    <span class="detail-label">Região</span>
-                    <span class="detail-value" id="regiao"></span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">CEP</span>
-                    <span class="detail-value" id="cep"></span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Endereço</span>
-                    <span class="detail-value" id="logradouro"></span>
+                <div class="location-grid">
+                    <div class="location-item" style="grid-column:1/-1">
+                        <div class="loc-icon">📍</div>
+                        <div>
+                            <div class="loc-label">Atende em</div>
+                            <div class="loc-value" id="regiao"></div>
+                        </div>
+                    </div>
+                    <div class="location-item">
+                        <div class="loc-icon">📮</div>
+                        <div>
+                            <div class="loc-label">CEP</div>
+                            <div class="loc-value" id="cep"></div>
+                        </div>
+                    </div>
+                    <div class="location-item" style="grid-column:1/-1">
+                        <div class="loc-icon">🏠</div>
+                        <div>
+                            <div class="loc-label">Endereço</div>
+                            <div class="loc-value" id="logradouro"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <div style="text-align:center;padding:24px 0" id="actionArea"></div>
+
+            <div class="profile-detail" id="agendarSection" style="display:none">
+                <h3>Agendar horário</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:16px">Selecione um dia disponível no calendário para ver os horários livres de <strong id="agendarNome"></strong>.</p>
+                <div id="calendarioContainer"></div>
+                <div id="agendarSlots" style="margin-top:20px"></div>
+                <div id="agendarMsg" style="margin-top:12px;font-size:0.9rem"></div>
+            </div>
 
             <div class="profile-detail" id="reviewsSection">
                 <h3 id="reviewsTitle">Avaliações</h3>
@@ -124,12 +193,184 @@
             return c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
         }
 
+        function formatarTempoResposta(min) {
+            if (min < 60) return min + ' min';
+            return Math.round(min / 60) + 'h';
+        }
+
+        function respostaBadge(min) {
+            if (min == null) return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-500);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Sem dados de resposta</span>';
+            if (min <= 60) {
+                return '<span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span>';
+            }
+            return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Responde em ~' + formatarTempoResposta(min) + '</span>';
+        }
+
         async function iniciarChat() {
             try {
                 const res = await apiRequest('/conversas/' + prestadorId, { method: 'POST' });
                 window.location.href = '/pages/chat.html?conversa=' + res.id;
             } catch (err) {
                 alert(err.message);
+            }
+        }
+
+        function fmtHora(t) {
+            if (!t) return '';
+            return String(t).slice(0, 5);
+        }
+
+        const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DIAS_SEM = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+        const DIAS_SEM_FULL = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+        let calMes, calAno, diasDisponiveis = [], diaSelecionado = null;
+
+        function initCalendario() {
+            const hoje = new Date();
+            calMes = hoje.getMonth() + 1;
+            calAno = hoje.getFullYear();
+            renderCalendario();
+            carregarDiasDisponiveis();
+        }
+
+        function renderCalendario() {
+            const container = document.getElementById('calendarioContainer');
+            const primeiroDia = new Date(calAno, calMes - 1, 1).getDay();
+            const diasNoMes = new Date(calAno, calMes, 0).getDate();
+            const hoje = new Date();
+
+            let html = '<div class="cal-header">';
+            html += '<div class="cal-nav"><button onclick="mesAnterior()">&lsaquo;</button></div>';
+            html += '<h4>' + MESES[calMes - 1] + ' ' + calAno + '</h4>';
+            html += '<div class="cal-nav"><button onclick="proximoMes()">&rsaquo;</button></div>';
+            html += '</div>';
+            html += '<div class="cal-grid">';
+
+            DIAS_SEM.forEach(d => { html += '<div class="cal-dia-semana">' + d + '</div>'; });
+
+            for (let i = 0; i < primeiroDia; i++) {
+                html += '<div class="cal-dia"></div>';
+            }
+
+            for (let d = 1; d <= diasNoMes; d++) {
+                const dataCal = new Date(calAno, calMes - 1, d);
+                const isHoje = dataCal.toDateString() === hoje.toDateString();
+                const isPassado = dataCal < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+                const info = diasDisponiveis.find(x => x.dia === d);
+                const disponivel = info && !isPassado;
+
+                let classes = 'cal-dia';
+                if (isHoje) classes += ' hoje';
+                if (disponivel) classes += ' disponivel';
+                if (diaSelecionado && diaSelecionado.dia === d) classes += ' selecionado';
+
+                html += '<div class="' + classes + '" ' + (disponivel ? 'onclick="selecionarDia(' + d + ')"' : '') + '>';
+                html += d;
+                if (info && !isPassado) {
+                    html += '<span class="cal-dia-slots">' + info.totalSlots + ' horário' + (info.totalSlots > 1 ? 's' : '') + '</span>';
+                }
+                html += '</div>';
+            }
+
+            html += '</div>';
+            html += '<div class="cal-legend">';
+            html += '<span><span class="dot dot-disp"></span> Disponível</span>';
+            html += '<span><span class="dot dot-indisp"></span> Indisponível</span>';
+            html += '</div>';
+
+            container.innerHTML = html;
+        }
+
+        async function carregarDiasDisponiveis() {
+            try {
+                const data = await apiRequest('/prestadores/' + prestadorId + '/dias-disponiveis?mes=' + calMes + '&ano=' + calAno);
+                diasDisponiveis = data.dias || [];
+                renderCalendario();
+            } catch (err) {
+                diasDisponiveis = [];
+                renderCalendario();
+            }
+        }
+
+        function mesAnterior() {
+            calMes--;
+            if (calMes < 1) { calMes = 12; calAno--; }
+            diaSelecionado = null;
+            document.getElementById('agendarSlots').innerHTML = '';
+            document.getElementById('agendarMsg').textContent = '';
+            renderCalendario();
+            carregarDiasDisponiveis();
+        }
+
+        function proximoMes() {
+            calMes++;
+            if (calMes > 12) { calMes = 1; calAno++; }
+            diaSelecionado = null;
+            document.getElementById('agendarSlots').innerHTML = '';
+            document.getElementById('agendarMsg').textContent = '';
+            renderCalendario();
+            carregarDiasDisponiveis();
+        }
+
+        async function selecionarDia(dia) {
+            const info = diasDisponiveis.find(x => x.dia === dia);
+            if (!info) return;
+            diaSelecionado = info;
+            renderCalendario();
+
+            const slots = document.getElementById('agendarSlots');
+            const msg = document.getElementById('agendarMsg');
+            msg.textContent = '';
+            slots.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Carregando horários...</p>';
+
+            const dataStr = calAno + '-' + String(calMes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+            try {
+                const livres = await apiRequest('/prestadores/' + prestadorId + '/disponibilidade?data=' + dataStr);
+                if (livres.length === 0) {
+                    slots.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Nenhum horário livre neste dia.</p>';
+                    return;
+                }
+
+                const nomeDia = DIAS_SEM_FULL[new Date(calAno, calMes - 1, dia).getDay()];
+                let h = '<p style="color:var(--gray-500);font-size:0.88rem;margin-bottom:12px">Horários livres para <strong>' + nomeDia + ', ' + String(dia).padStart(2, '0') + '/' + String(calMes).padStart(2, '0') + '</strong>:</p>';
+                h += '<div class="slot-list">';
+                livres.forEach(s => {
+                    const hora = fmtHora(s.horaInicio);
+                    const horaNum = parseInt(hora.split(':')[0]);
+                    let periodo = '🌙 Noite';
+                    if (horaNum >= 6 && horaNum < 12) periodo = '☀️ Manhã';
+                    else if (horaNum >= 12 && horaNum < 18) periodo = '🌤️ Tarde';
+                    h += '<div class="slot-chip" onclick="agendar(\'' + s.horaInicio + '\')">';
+                    h += '<span class="slot-hora">' + hora + '</span>';
+                    h += '<span class="slot-periodo">' + periodo + '</span>';
+                    h += '</div>';
+                });
+                h += '</div>';
+                slots.innerHTML = h;
+            } catch (err) {
+                slots.innerHTML = '';
+                msg.textContent = err.message;
+            }
+        }
+
+        async function agendar(horaInicio) {
+            const dataStr = calAno + '-' + String(calMes).padStart(2, '0') + '-' + String(diaSelecionado.dia).padStart(2, '0');
+            const msg = document.getElementById('agendarMsg');
+            const nomeDia = DIAS_SEM_FULL[new Date(calAno, calMes - 1, diaSelecionado.dia).getDay()];
+            if (!confirm('Agendar para ' + nomeDia + ', ' + dataStr + ' às ' + fmtHora(horaInicio) + '?')) return;
+            try {
+                await apiRequest('/agendamentos', {
+                    method: 'POST',
+                    body: JSON.stringify({ prestadorId, data: dataStr, horaInicio: fmtHora(horaInicio) + ':00' })
+                });
+                msg.style.color = 'var(--success)';
+                msg.textContent = 'Agendamento criado! Veja em "Meus Agendamentos".';
+                selecionarDia(diaSelecionado.dia);
+            } catch (err) {
+                msg.style.color = 'var(--danger)';
+                msg.textContent = err.message;
+                selecionarDia(diaSelecionado.dia);
             }
         }
 
@@ -148,13 +389,17 @@
                 document.getElementById('profileContent').style.display = 'block';
 
                 document.getElementById('avatar').innerHTML = p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase();
-                document.getElementById('nome').textContent = p.usuarioNome;
+                document.getElementById('nome').innerHTML = p.usuarioNome + (p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : '');
                 document.getElementById('tags').innerHTML = `
-                    <span class="tag categoria">${formatarCategoria(p.categoria)}</span>
-                    <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
+                    <span class="tag categoria">${p.categoriaLabel || formatarCategoria(p.categoria)}</span>
+                    <span class="tag regiao">${p.areasResumo || 'Local não informado'}</span>
+                    ${respostaBadge(p.tempoMedioRespostaMinutos)}
                 `;
                 document.getElementById('descricao').textContent = p.descricao || 'Nenhuma descrição fornecida.';
-                document.getElementById('regiao').textContent = formatarRegiao(p.regiaoAtendimento);
+                const areas = p.areasAtendimento || [];
+                document.getElementById('regiao').innerHTML = areas.length
+                    ? areas.map(a => '<span class="tag regiao" style="margin:2px 4px 2px 0">' + a + '</span>').join('')
+                    : '—';
                 document.getElementById('cep').textContent = p.cep || '—';
                 document.getElementById('logradouro').textContent = p.logradouro || '—';
 
@@ -166,6 +411,9 @@
                     actionArea.innerHTML = '<div style="color:var(--gray-400);font-size:0.9rem">Este é o seu perfil.</div>';
                 } else if (localStorage.getItem('token') && user.role === 'Cliente') {
                     actionArea.innerHTML = '<button class="chat-btn" onclick="iniciarChat()">💬 Conversar com ' + p.usuarioNome.split(' ')[0] + '</button>';
+                    document.getElementById('agendarSection').style.display = 'block';
+                    document.getElementById('agendarNome').textContent = p.usuarioNome.split(' ')[0];
+                    initCalendario();
                 } else if (localStorage.getItem('token')) {
                     actionArea.innerHTML = '<div style="color:var(--gray-400);font-size:0.9rem">Apenas clientes podem iniciar conversas.</div>';
                 } else {

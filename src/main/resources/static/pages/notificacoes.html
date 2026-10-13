@@ -5,39 +5,38 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Notificações - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
-        <nav></nav>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+        </nav>
     </header>
 
     <div class="container">
         <div class="card">
-            <h2>Notificações</h2>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+                <h2 style="margin:0">Notificações</h2>
+                <div style="display:flex;gap:8px">
+                    <button class="btn btn-primary" id="btnLerTodas" style="border-radius:var(--radius-sm);padding:8px 16px;font-size:0.85rem">Marcar todas como lidas</button>
+                    <button class="btn btn-danger" id="btnLimpar" style="border-radius:var(--radius-sm);padding:8px 16px;font-size:0.85rem">Limpar</button>
+                </div>
+            </div>
             <div id="notifList">
-                <div style="padding:16px 0;border-bottom:1px solid var(--gray-100)">
-                    <div style="display:flex;justify-content:space-between;align-items:center">
-                        <strong style="font-size:0.95rem;color:var(--black)">Nova mensagem recebida</strong>
-                        <span style="font-size:0.8rem;color:var(--gray-400)">há 2 horas</span>
-                    </div>
-                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Carlos Silva enviou uma mensagem na conversa.</p>
-                </div>
-                <div style="padding:16px 0;border-bottom:1px solid var(--gray-100)">
-                    <div style="display:flex;justify-content:space-between;align-items:center">
-                        <strong style="font-size:0.95rem;color:var(--black)">Nova avaliação recebida</strong>
-                        <span style="font-size:0.8rem;color:var(--gray-400)">há 1 dia</span>
-                    </div>
-                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Ana Oliveira deixou uma avaliação de 5 estrelas.</p>
-                </div>
-                <div style="padding:16px 0">
-                    <div style="display:flex;justify-content:space-between;align-items:center">
-                        <strong style="font-size:0.95rem;color:var(--black)">Perfil visualizado</strong>
-                        <span style="font-size:0.8rem;color:var(--gray-400)">há 3 dias</span>
-                    </div>
-                    <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Seu perfil foi visualizado 12 vezes esta semana.</p>
-                </div>
+                <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
             </div>
         </div>
     </div>
@@ -47,6 +46,85 @@
         renderDotsMenu();
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+
+        function iconeTipo(tipo) {
+            switch (tipo) {
+                case 'MENSAGEM': return '💬';
+                case 'PROPOSTA': return '📋';
+                case 'AGENDAMENTO': return '🗓️';
+                default: return '🔔';
+            }
+        }
+
+        function tempoRelativo(createdAt) {
+            const diff = Date.now() - new Date(createdAt).getTime();
+            const min = Math.floor(diff / 60000);
+            if (min < 1) return 'agora mesmo';
+            if (min < 60) return 'há ' + min + ' min';
+            const h = Math.floor(min / 60);
+            if (h < 24) return 'há ' + h + 'h';
+            return 'há ' + Math.floor(h / 24) + ' dia(s)';
+        }
+
+        async function carregar() {
+            const list = document.getElementById('notifList');
+            try {
+                const notifs = await apiRequest('/notificacoes');
+                if (notifs.length === 0) {
+                    list.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:32px 0;font-size:0.95rem">Você ainda não tem notificações.</p>';
+                    return;
+                }
+                list.innerHTML = notifs.map(n => `
+                    <div class="notif-item" style="padding:16px 0;border-bottom:1px solid var(--gray-100);display:flex;align-items:center;gap:12px;cursor:${n.link ? 'pointer' : 'default'};background:${n.lida ? 'transparent' : 'var(--primary-light)'};border-radius:var(--radius-sm);padding-left:${n.lida ? '0' : '12px'};padding-right:${n.lida ? '0' : '12px'}" ${n.link ? `onclick="abrir('${n.id}','${n.link}')"` : ''} title="${n.link ? 'Clique para abrir' : ''}">
+                        <span style="font-size:1.4rem;flex-shrink:0">${iconeTipo(n.tipo)}</span>
+                        <div style="flex:1;min-width:0">
+                            <div style="font-size:0.95rem;font-weight:${n.lida ? '500' : '700'};color:var(--black)">${n.mensagem}</div>
+                            <div style="font-size:0.8rem;color:var(--gray-400);margin-top:2px">${tempoRelativo(n.createdAt)}${n.lida ? '' : ' · nova'}</div>
+                        </div>
+                        <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px;flex-shrink:0" onclick="event.stopPropagation();excluir('${n.id}')" title="Remover">×</span>
+                    </div>
+                `).join('');
+            } catch (err) {
+                list.innerHTML = '<p style="color:var(--danger);text-align:center;padding:32px 0">' + err.message + '</p>';
+            }
+        }
+
+        async function abrir(id, link) {
+            try {
+                await apiRequest('/notificacoes/' + id + '/lida', { method: 'PUT' });
+            } catch (e) {}
+            window.location.href = link;
+        }
+
+        async function excluir(id) {
+            try {
+                await apiRequest('/notificacoes/' + id, { method: 'DELETE' });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        document.getElementById('btnLerTodas').addEventListener('click', async function() {
+            try {
+                await apiRequest('/notificacoes/lidas', { method: 'PUT' });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        document.getElementById('btnLimpar').addEventListener('click', async function() {
+            if (!confirm('Apagar todas as notificações?')) return;
+            try {
+                await apiRequest('/notificacoes', { method: 'DELETE' });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        });
+
+        carregar();
     </script>
 </body>
 </html>

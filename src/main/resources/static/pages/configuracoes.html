@@ -5,18 +5,37 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Configurações - Offerdeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
-        <nav></nav>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+        </nav>
     </header>
 
     <div class="container">
         <div class="card">
             <h2>Configurações</h2>
             <p style="color:var(--gray-400);margin-bottom:24px">Gerencie suas preferências e configurações da conta.</p>
+
+            <div id="becomePrestadorSection" style="display:none;margin-bottom:32px;padding:20px;background:var(--primary-light);border-radius:var(--radius-md);border:1px solid var(--primary)">
+                <h3 style="color:var(--black);margin-bottom:8px;font-size:1.1rem">Quero começar a prestar serviços no site</h3>
+                <p style="color:var(--gray-600);margin-bottom:16px;line-height:1.5">Transforme sua conta de Cliente para Prestador de Serviço e comece a oferecer seus serviços na plataforma.</p>
+                <button id="becomePrestadorBtn" class="btn btn-success" style="padding:10px 28px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Começar</button>
+            </div>
 
             <div style="margin-bottom:32px">
                 <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Notificações</h3>
@@ -40,7 +59,7 @@
                 </div>
             </div>
 
-            <div style="margin-bottom:32px">
+            <div id="privacySection" style="margin-bottom:32px">
                 <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Privacidade</h3>
                 <div class="form-group">
                     <label class="toggle-label">
@@ -68,6 +87,18 @@
             </div>
 
             <button class="btn btn-success" style="padding:12px 32px">Salvar Alterações</button>
+
+            <div id="confirmModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:center;justify-content:center">
+                <div style="background:var(--white);border-radius:var(--radius-md);padding:28px 32px;max-width:400px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.15);text-align:center">
+                    <div style="font-size:2rem;margin-bottom:12px">🔄</div>
+                    <h3 style="margin-bottom:8px;color:var(--black)">Mudar para Prestador?</h3>
+                    <p style="color:var(--gray-700);margin-bottom:20px;line-height:1.5">Ao confirmar, você poderá oferecer seus serviços na plataforma.</p>
+                    <div style="display:flex;gap:10px;justify-content:center">
+                        <button id="modalCancel" class="btn" style="background:var(--gray-200);color:var(--gray-700);padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Cancelar</button>
+                        <button id="modalConfirm" class="btn btn-success" style="padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Confirmar</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -76,6 +107,54 @@
         renderDotsMenu();
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+
+        const themeSelect = document.querySelector('select');
+        themeSelect.value = localStorage.getItem('theme') || 'light';
+        themeSelect.addEventListener('change', () => {
+            applyTheme(themeSelect.value);
+        });
+
+        if (user.role === 'Cliente') {
+            document.getElementById('becomePrestadorSection').style.display = 'block';
+            document.getElementById('privacySection').style.display = 'none';
+        }
+
+        document.getElementById('becomePrestadorBtn').addEventListener('click', () => {
+            document.getElementById('confirmModal').style.display = 'flex';
+        });
+
+        document.getElementById('modalCancel').addEventListener('click', () => {
+            document.getElementById('confirmModal').style.display = 'none';
+        });
+
+        document.getElementById('modalConfirm').addEventListener('click', async () => {
+            document.getElementById('confirmModal').style.display = 'none';
+            const btn = document.getElementById('becomePrestadorBtn');
+            btn.textContent = 'Aguarde...';
+            btn.disabled = true;
+
+            try {
+                const updated = await apiRequest('/users/' + user.id, {
+                    method: 'PUT',
+                    body: JSON.stringify({ role: 'PRESTADOR' })
+                });
+
+                const current = JSON.parse(localStorage.getItem('user') || '{}');
+                Object.assign(current, { name: updated.name, email: updated.email, fotoPerfil: updated.fotoPerfil, cep: updated.cep, role: updated.role });
+                localStorage.setItem('user', JSON.stringify(current));
+
+                const p = await apiRequest('/prestadores/me').catch(() => null);
+                if (p && p.areasAtendimento && p.areasAtendimento.length > 0 && p.cep) {
+                    window.location.href = '/pages/meu-perfil.html?bemvindo=ok';
+                } else {
+                    window.location.href = '/pages/completar-perfil.html';
+                }
+            } catch (err) {
+                alert(err.message);
+                btn.textContent = 'Começar';
+                btn.disabled = false;
+            }
+        });
     </script>
 </body>
 </html>

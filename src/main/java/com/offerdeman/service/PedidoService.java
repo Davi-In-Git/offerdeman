@@ -1,0 +1,224 @@
+package com.offerdeman.service;
+
+import com.offerdeman.dto.EstimativaPrecoDTO;
+import com.offerdeman.dto.PedidoRequestDTO;
+import com.offerdeman.dto.PedidoResponseDTO;
+import com.offerdeman.exception.BusinessException;
+import com.offerdeman.exception.ResourceNotFoundException;
+import com.offerdeman.model.Pedido;
+import com.offerdeman.model.Prestador;
+import com.offerdeman.model.User;
+import com.offerdeman.repository.PedidoRepository;
+import com.offerdeman.repository.PrestadorRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class PedidoService {
+
+    private static final int MINIMO_SERVICOS_REGIONAL = 5;
+    private static final int MINIMO_SERVICOS_NACIONAL = 5;
+
+    private final PedidoRepository pedidoRepository;
+    private final PrestadorRepository prestadorRepository;
+
+    @Transactional
+    public PedidoResponseDTO criar(PedidoRequestDTO dto, User cliente) {
+        // O pedido nasce no local informado no cadastro do cliente (ele não escolhe a região de novo).
+        if (cliente.getRegiao() == null) {
+            throw new BusinessException("Informe onde você mora no seu perfil antes de abrir um pedido");
+        }
+
+        Pedido pedido = Pedido.builder()
+            .cliente(cliente)
+            .categoria(parseCategoria(dto.getCategoria()))
+            .regiao(cliente.getRegiao())
+            .descricao(dto.getDescricao())
+            .status(Pedido.Status.ABERTO)
+            .build();
+
+        return toResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    @Transactional
+    public PedidoResponseDTO atualizar(UUID id, PedidoRequestDTO dto, User user) {
+        Pedido pedido = findPedido(id);
+
+        boolean isCliente = pedido.getCliente().getId().equals(user.getId());
+        boolean isPrestador = pedido.getPrestador() != null
+            && pedido.getPrestador().getUsuario().getId().equals(user.getId());
+
+        if (!isCliente && !isPrestador) {
+            throw new BusinessException("Você não tem permissão para alterar este pedido");
+        }
+
+        if (dto.getDescricao() != null) pedido.setDescricao(dto.getDescricao());
+        if (dto.getValor() != null) pedido.setValor(dto.getValor());
+
+        if (dto.getStatus() != null) {
+            Pedido.Status status = parseStatus(dto.getStatus());
+            pedido.setStatus(status);
+            if (status == Pedido.Status.CONCLUIDO && pedido.getValor() == null && dto.getValor() != null) {
+                pedido.setValor(dto.getValor());
+            }
+        }
+
+        return toResponseDTO(pedidoRepository.save(pedido));
+    }
+
+    @Transactional(readOnly = true)
+    public PedidoResponseDTO buscarPorId(UUID id, User user) {
+        Pedido pedido = findPedido(id);
+
+        boolean isCliente = pedido.getCliente().getId().equals(user.getId());
+        boolean isPrestador = pedido.getPrestador() != null
+            && pedido.getPrestador().getUsuario().getId().equals(user.getId());
+
+        if (!isCliente && !isPrestador) {
+            throw new BusinessException("Você não tem permissão para acessar este pedido");
+        }
+
+        return toResponseDTO(pedido);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PedidoResponseDTO> listarMeus(User user) {
+        if (user.getRole() == User.Role.PRESTADOR) {
+            return prestadorRepository.findByUsuario(user)
+                .map(p -> pedidoRepository.findByPrestadorOrderByCreatedAtDesc(p))
+                .orElse(List.of())
+                .stream()
+                .map(this::toResponseDTO)
+                .collect(Collectors.toList());
+        }
+        return pedidoRepository.findByClienteOrderByCreatedAtDesc(user).stream()
+            .map(this::toResponseDTO)
+            .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PedidoResponseDTO> listarAbertos(String categoria, User user) {
+        Prestador.Categoria cat = null;
+        if (categoria != null && !categoria.isBlank()) {
+            cat = parseCategoria(categoria);
+        }
+
+        List<Pedido> pedidos = cat != null
+            ? pedidoRepository.findByStatusAndCategoria(Pedido.Status.ABERTO, cat)
+            : pedidoRepository.findByStatus(Pedido.Status.ABERTO);
+
+        // Prestadores só veem pedidos dos locais que atendem (quem não é prestador não é filtrado).
+        Prestador prestador = prestadorRepository.findByUsuario(user).orElse(null);
+
+        return pedidos.stream()
+            .filter(p -> !p.getCliente().getId().equals(user.getId()))
+            .filter(p -> prestador == null || prestador.atende(p.getRegiao()))
+            .sorted(Comparator.comparing(Pedido::getCreatedAt).reversed())
+            .map(this::toResponseDTO)
+            .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public EstimativaPrecoDTO estimarPreco(String categoria, String regiao) {
+        Prestador.Categoria cat = parseCategoria(categoria);
+
+        if (regiao != null && !regiao.isBlank()) {
+            Prestador.RegiaoAtendimento reg = parseRegiao(regiao);
+            List<Pedido> regionais = pedidoRepository.findByStatusAndCategoriaAndRegiao(
+                Pedido.Status.CONCLUIDO, cat, reg);
+            if (regionais.size() >= MINIMO_SERVICOS_REGIONAL) {
+                EstimativaPrecoDTO estimativa = calcularEstimativa(regionais, "REGIONAL");
+                if (estimativa != null) return estimativa;
+            }
+        }
+
+        List<Pedido> nacionais = pedidoRepository.findByStatusAndCategoria(Pedido.Status.CONCLUIDO, cat);
+        if (nacionais.size() >= MINIMO_SERVICOS_NACIONAL) {
+            EstimativaPrecoDTO estimativa = calcularEstimativa(nacionais, "NACIONAL");
+            if (estimativa != null) return estimativa;
+        }
+
+        return EstimativaPrecoDTO.builder()
+            .baseadoEm(nacionais.size())
+            .escopo("SEM_DADOS")
+            .build();
+    }
+
+    private EstimativaPrecoDTO calcularEstimativa(List<Pedido> pedidos, String escopo) {
+        List<BigDecimal> valores = pedidos.stream()
+            .map(Pedido::getValor)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toList());
+
+        if (valores.isEmpty()) return null;
+
+        BigDecimal min = valores.stream().min(BigDecimal::compareTo).get();
+        BigDecimal max = valores.stream().max(BigDecimal::compareTo).get();
+        BigDecimal soma = valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal medio = soma.divide(BigDecimal.valueOf(valores.size()), 2, RoundingMode.HALF_UP);
+
+        return EstimativaPrecoDTO.builder()
+            .precoMinimo(min)
+            .precoMedio(medio)
+            .precoMaximo(max)
+            .baseadoEm(valores.size())
+            .escopo(escopo)
+            .build();
+    }
+
+    private Pedido findPedido(UUID id) {
+        return pedidoRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Pedido", "id", id));
+    }
+
+    private Prestador.Categoria parseCategoria(String value) {
+        try {
+            return Prestador.Categoria.valueOf(value.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Categoria inválida: " + value);
+        }
+    }
+
+    private Prestador.RegiaoAtendimento parseRegiao(String value) {
+        try {
+            return Prestador.RegiaoAtendimento.valueOf(value.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Região de atendimento inválida: " + value);
+        }
+    }
+
+    private Pedido.Status parseStatus(String value) {
+        try {
+            return Pedido.Status.valueOf(value.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Status inválido: " + value);
+        }
+    }
+
+    private PedidoResponseDTO toResponseDTO(Pedido p) {
+        return PedidoResponseDTO.builder()
+            .id(p.getId())
+            .clienteId(p.getCliente().getId())
+            .clienteNome(p.getCliente().getName())
+            .prestadorId(p.getPrestador() != null ? p.getPrestador().getId() : null)
+            .prestadorNome(p.getPrestador() != null ? p.getPrestador().getUsuario().getName() : null)
+            .categoria(p.getCategoria() != null ? p.getCategoria().name() : null)
+            .categoriaLabel(p.getCategoria() != null ? p.getCategoria().getLabel() : null)
+            .regiao(p.getRegiao() != null ? p.getRegiao().name() : null)
+            .descricao(p.getDescricao())
+            .status(p.getStatus().name())
+            .valor(p.getValor())
+            .createdAt(p.getCreatedAt())
+            .build();
+    }
+}

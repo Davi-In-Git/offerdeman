@@ -19,4 +19,6 @@ public interface ConversationRepository extends JpaRepository<Conversation, UUID
     List<Conversation> findByClienteOrderByUpdatedAtDesc(User cliente);
 
     List<Conversation> findByPrestadorUsuarioOrderByUpdatedAtDesc(User prestador);
+
+    List<Conversation> findByPrestador(Prestador prestador);
 }

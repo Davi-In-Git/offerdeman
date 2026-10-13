@@ -24,6 +24,7 @@ public class MessageService {
 
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public MessageResponseDTO enviar(UUID conversationId, MessageRequestDTO dto, User sender) {
@@ -44,7 +45,16 @@ public class MessageService {
             .timestamp(LocalDateTime.now())
             .build();
 
-        return toResponseDTO(messageRepository.save(message));
+        MessageResponseDTO responseDTO = toResponseDTO(messageRepository.save(message));
+
+        User destinatario = sender.getId().equals(conversation.getCliente().getId())
+            ? conversation.getPrestador().getUsuario()
+            : conversation.getCliente();
+        notificationService.criar(destinatario, "MENSAGEM",
+            sender.getName() + " enviou uma nova mensagem",
+            "/pages/chat.html?conversa=" + conversation.getId());
+
+        return responseDTO;
     }
 
     @Transactional(readOnly = true)

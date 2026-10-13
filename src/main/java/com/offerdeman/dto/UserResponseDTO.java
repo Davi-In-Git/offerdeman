@@ -18,4 +18,6 @@ public class UserResponseDTO {
     private boolean active;
     private String fotoPerfil;
     private String cep;
+    private String regiao;
+    private String regiaoLabel;
 }

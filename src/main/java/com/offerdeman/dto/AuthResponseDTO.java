@@ -18,4 +18,6 @@ public class AuthResponseDTO {
     private String role;
     private String fotoPerfil;
     private String cep;
+    private String regiao;
+    private String regiaoLabel;
 }

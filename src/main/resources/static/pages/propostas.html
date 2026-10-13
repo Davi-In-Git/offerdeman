@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Propostas - Offerdeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .pedido-summary { background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:24px;box-shadow:var(--shadow-sm);margin-bottom:20px }
+        .proposta-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px }
+        .proposta-card { background:var(--white);border:2px solid var(--gray-200);border-radius:var(--radius-md);padding:24px;box-shadow:var(--shadow-sm);position:relative;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s }
+        .proposta-card:hover { transform:translateY(-2px);box-shadow:var(--shadow-md) }
+        .proposta-card.recomendada { border-color:var(--primary) }
+        .proposta-card.aceita { border-color:var(--success) }
+        .proposta-card.recusada { opacity:.6 }
+        .badge-tag { display:inline-block;padding:3px 10px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:600 }
+        .badge-tag.best-price { background:var(--success-light);color:#065f46;position:absolute;top:14px;right:14px }
+        .badge-tag.best-time { background:var(--primary-light);color:#1e40af;position:absolute;top:44px;right:14px }
+        .badge-tag.status-aceita { background:var(--success-light);color:#065f46;position:absolute;top:14px;right:14px }
+        .badge-tag.status-enviada { background:var(--gray-200);color:var(--gray-600);position:absolute;top:14px;right:14px }
+        .badge-tag.status-recusada { background:var(--danger-light);color:var(--danger);position:absolute;top:14px;right:14px }
+        .proposta-avatar { width:64px;height:64px;border-radius:var(--radius-full);background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:700;color:var(--primary);overflow:hidden;margin-bottom:12px }
+        .proposta-avatar img { width:100%;height:100%;border-radius:var(--radius-full);object-fit:cover }
+        .proposta-valor { font-size:1.7rem;font-weight:800;color:var(--black);margin:8px 0 4px }
+        .proposta-meta { display:flex;flex-direction:column;gap:4px;font-size:0.85rem;color:var(--gray-600);margin-bottom:12px }
+        .proposta-meta .row { display:flex;justify-content:space-between }
+        .proposta-mensagem { font-size:0.9rem;color:var(--gray-700);line-height:1.5;background:var(--gray-50);border-radius:var(--radius-sm);padding:12px;margin-bottom:16px;flex:1 }
+        .proposta-form { background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:24px;box-shadow:var(--shadow-sm);max-width:480px;margin:0 auto }
+        .proposta-form label { display:block;font-size:0.85rem;font-weight:600;color:var(--gray-700);margin:12px 0 4px }
+        .proposta-form input,.proposta-form textarea { width:100%;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;font-family:inherit;box-sizing:border-box }
+        .proposta-form input:focus,.proposta-form textarea:focus { outline:none;border-color:var(--primary) }
+        .mensagem-aviso { text-align:center;color:var(--gray-500);padding:40px 0;font-size:0.95rem }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+            <a href="/pages/meu-perfil.html">Minha Conta</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <a href="javascript:history.back()" class="back-link" style="display:inline-block;margin-bottom:16px;color:var(--primary);text-decoration:none;font-weight:600;font-size:0.9rem">&larr; Voltar</a>
+        <div id="loading" style="text-align:center;color:var(--gray-400);padding:60px 0">Carregando propostas...</div>
+        <div id="errorMsg" class="error-msg" style="display:none"></div>
+
+        <div id="content" style="display:none">
+            <div class="pedido-summary">
+                <h2 id="pedidoTitulo" style="margin-bottom:8px"></h2>
+                <p id="pedidoDescricao" style="color:var(--gray-600);line-height:1.6"></p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+                    <span class="tag categoria" id="pedidoCategoria" style="display:inline-block;background:var(--success-light);color:#065f46;padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600"></span>
+                    <span class="tag regiao" id="pedidoRegiao" style="display:inline-block;background:var(--primary-light);color:#1e40af;padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600"></span>
+                    <span class="status-badge" id="pedidoStatus" style="display:inline-block;padding:4px 12px;border-radius:var(--radius-full);font-size:0.8rem;font-weight:600"></span>
+                </div>
+            </div>
+
+            <div id="prestadorArea"></div>
+
+            <div id="clienteArea">
+                <h3 style="margin-bottom:16px">Propostas recebidas</h3>
+                <div id="propostaGrid" class="proposta-grid"></div>
+            </div>
+
+            <div id="semPropostas" class="mensagem-aviso" style="display:none">Nenhuma proposta recebida ainda. Compartilhe seu pedido com profissionais ou aguarde.</div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+        const pedidoId = new URLSearchParams(window.location.search).get('pedido');
+
+        const fmtMoeda = v => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+        const fmtPrazo = h => {
+            if (h == null) return '—';
+            if (h >= 24) { const d = Math.floor(h / 24); const rest = h % 24; return rest ? `${d}d ${rest}h` : `${d} dia${d > 1 ? 's' : ''}`; }
+            return `${h} hora${h > 1 ? 's' : ''}`;
+        };
+        const fmtRegiao = r => (r || 'DF').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        const fmtCategoria = c => c ? c.charAt(0) + c.slice(1).toLowerCase() : '';
+
+        function renderStars(media) {
+            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
+            const full = Math.round(media);
+            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
+        }
+
+        function statusBadge(status) {
+            if (status === 'ACEITA') return '<span class="badge-tag status-aceita">✓ Aceita</span>';
+            if (status === 'RECUSADA') return '<span class="badge-tag status-recusada">Recusada</span>';
+            return '<span class="badge-tag status-enviada">Enviada</span>';
+        }
+
+        function cardProposta(p, menorValor, menorPrazo, pedidoAberto) {
+            const melhorPreco = p.status === 'ENVIADA' && p.valor && p.valor === menorValor
+                ? '<span class="badge-tag best-price">💰 Melhor preço</span>' : '';
+            const melhorPrazo = p.status === 'ENVIADA' && p.prazoHoras && p.prazoHoras === menorPrazo
+                ? '<span class="badge-tag best-time">⚡ Menor prazo</span>' : '';
+            const destaque = p.status === 'ACEITA' ? 'aceita' : (melhorPreco ? 'recomendada' : '');
+            const classe = p.status === 'RECUSADA' ? 'proposta-card recusada' : `proposta-card ${destaque}`;
+
+            const botao = p.status === 'ACEITA'
+                ? '<button class="btn btn-success" style="width:100%;border-radius:var(--radius-sm);padding:12px;cursor:default" disabled>✓ Proposta aceita</button>'
+                : (pedidoAberto ? `<button class="btn btn-primary" style="width:100%;border-radius:var(--radius-sm);padding:12px" onclick="aceitarProposta('${p.id}')">Aceitar proposta</button>` : '');
+
+            const nota = p.totalAvaliacoes
+                ? `<span title="Nota média">${renderStars(p.notaMedia)}</span> <span style="color:var(--gray-500);font-size:0.8rem">${p.notaMedia.toFixed(1).replace('.', ',')} (${p.totalAvaliacoes})</span>`
+                : '<span style="color:var(--gray-400);font-size:0.8rem">Sem avaliações</span>';
+
+            return `
+                <div class="${classe}">
+                    ${statusBadge(p.status)}${melhorPreco}${melhorPrazo}
+                    <div class="proposta-avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.prestadorNome.charAt(0).toUpperCase()}</div>
+                    <h3 style="font-size:1.15rem;margin-bottom:4px">${p.prestadorNome}</h3>
+                    <div style="margin-bottom:8px">${nota}</div>
+                    <div class="proposta-valor">${fmtMoeda(p.valor)}</div>
+                    <div class="proposta-meta">
+                        <div class="row"><span>Prazo estimado</span><strong>${fmtPrazo(p.prazoHoras)}</strong></div>
+                        <div class="row"><span>Atende em</span><strong>${p.areasResumo || '—'}</strong></div>
+                        <div class="row"><span>Enviada em</span><strong>${new Date(p.createdAt).toLocaleDateString('pt-BR')}</strong></div>
+                    </div>
+                    ${p.mensagem ? '<div class="proposta-mensagem">' + p.mensagem + '</div>' : ''}
+                    ${botao}
+                </div>`;
+        }
+
+        async function aceitarProposta(id) {
+            if (!confirm('Aceitar esta proposta? O pedido será marcado como em andamento e as demais propostas serão recusadas.')) return;
+            try {
+                await apiRequest('/propostas/' + id + '/aceitar', { method: 'PUT' });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function enviarProposta(e) {
+            e.preventDefault();
+            const valor = document.getElementById('propValor').value.replace(',', '.');
+            const prazoHoras = document.getElementById('propPrazo').value;
+            const mensagem = document.getElementById('propMensagem').value;
+            try {
+                await apiRequest('/pedidos/' + pedidoId + '/propostas', {
+                    method: 'POST',
+                    body: JSON.stringify({ valor: parseFloat(valor), prazoHoras: parseInt(prazoHoras, 10), mensagem })
+                });
+                carregar();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function carregar() {
+            try {
+                const pedido = await apiRequest('/pedidos/' + pedidoId);
+                const propostas = await apiRequest('/pedidos/' + pedidoId + '/propostas');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+
+                document.getElementById('pedidoTitulo').textContent = 'Pedido de ' + (pedido.categoriaLabel || fmtCategoria(pedido.categoria));
+                document.getElementById('pedidoDescricao').textContent = pedido.descricao || 'Sem descrição.';
+                document.getElementById('pedidoCategoria').textContent = pedido.categoriaLabel || fmtCategoria(pedido.categoria);
+                document.getElementById('pedidoRegiao').textContent = fmtRegiao(pedido.regiao);
+                const st = document.getElementById('pedidoStatus');
+                const statusText = { ABERTO: 'Aberto', EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado' }[pedido.status] || pedido.status;
+                st.textContent = statusText;
+                st.style.background = pedido.status === 'ABERTO' ? 'var(--success-light)' : 'var(--gray-200)';
+                st.style.color = pedido.status === 'ABERTO' ? '#065f46' : 'var(--gray-600)';
+
+                const isCliente = pedido.clienteId === user.id;
+                const prestadorArea = document.getElementById('prestadorArea');
+
+                if (user.role === 'Cliente' && !isCliente) {
+                    document.getElementById('clienteArea').style.display = 'none';
+                    prestadorArea.innerHTML = '<div class="mensagem-aviso">Você não é o cliente deste pedido.</div>';
+                    return;
+                }
+
+                if (isCliente) {
+                    const grid = document.getElementById('propostaGrid');
+                    const sem = document.getElementById('semPropostas');
+                    if (propostas.length === 0) {
+                        grid.innerHTML = '';
+                        sem.style.display = 'block';
+                        document.querySelector('#clienteArea h3').textContent = 'Propostas recebidas';
+                    } else {
+                        sem.style.display = 'none';
+                        const enviadas = propostas.filter(p => p.status === 'ENVIADA');
+                        const menorValor = enviadas.length ? Math.min(...enviadas.map(p => p.valor)) : null;
+                        const menorPrazo = enviadas.length ? Math.min(...enviadas.map(p => p.prazoHoras)) : null;
+                        document.querySelector('#clienteArea h3').textContent = 'Propostas recebidas (' + propostas.length + ')';
+                        grid.innerHTML = propostas.map(p => cardProposta(p, menorValor, menorPrazo, pedido.status === 'ABERTO')).join('');
+                    }
+                    document.getElementById('clienteArea').style.display = 'block';
+                } else {
+                    document.getElementById('clienteArea').style.display = 'none';
+                    if (pedido.status !== 'ABERTO') {
+                        prestadorArea.innerHTML = '<div class="mensagem-aviso">Este pedido não está mais aberto para novas propostas.</div>';
+                    } else if (propostas.length > 0) {
+                        prestadorArea.innerHTML = `<div class="mensagem-aviso">Você já enviou uma proposta para este pedido. Aguarde o cliente decidir.</div>`;
+                    } else {
+                        prestadorArea.innerHTML = `
+                            <div class="proposta-form">
+                                <h3 style="margin-bottom:4px">Enviar proposta</h3>
+                                <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:8px">Defina seu valor e prazo para este serviço.</p>
+                                <form id="propostaForm" onsubmit="enviarProposta(event)">
+                                    <label>Valor da proposta (R$)</label>
+                                    <input type="text" id="propValor" inputmode="decimal" placeholder="Ex: 250,00" required>
+                                    <label>Prazo estimado (horas)</label>
+                                    <input type="number" id="propPrazo" min="1" placeholder="Ex: 4" required>
+                                    <label>Mensagem (opcional)</label>
+                                    <textarea id="propMensagem" rows="3" placeholder="Descreva sua proposta..."></textarea>
+                                    <button type="submit" class="btn btn-primary" style="width:100%;border-radius:var(--radius-sm);padding:12px;margin-top:16px">Enviar proposta</button>
+                                </form>
+                            </div>`;
+                    }
+                }
+            } catch (err) {
+                document.getElementById('loading').style.display = 'none';
+                const errEl = document.getElementById('errorMsg');
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            }
+        }
+
+        if (!pedidoId) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('errorMsg').textContent = 'Nenhum pedido informado.';
+            document.getElementById('errorMsg').style.display = 'block';
+        } else {
+            carregar();
+        }
+    </script>
+</body>
+</html>

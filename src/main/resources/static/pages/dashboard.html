@@ -16,12 +16,24 @@
         .dashboard-grid .card { margin:0 }
         @media(max-width:768px){ .dashboard-grid { grid-template-columns:1fr } }
     </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
         </nav>
     </header>
@@ -58,6 +70,7 @@
                             <span class="tag regiao" id="previewRegiao" style="display:inline-block;background:var(--primary-light);color:#1e40af;padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600">DF</span>
                         </div>
                         <div style="color:var(--warning);margin-bottom:8px">★★★★★</div>
+                        <div id="previewResposta" style="margin-bottom:8px"></div>
                         <p class="descricao" id="previewDescricao" style="color:var(--gray-500);font-size:0.9rem">—</p>
                     </div>
                     <p style="color:var(--gray-400);font-size:0.8rem;margin-top:8px;text-align:center">É assim que seu perfil aparece para os clientes.</p>
@@ -69,9 +82,16 @@
                         <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
                     </div>
                 </div>
+            <div class="card" style="grid-column:1/-1">
+                <h3>Pedidos abertos para minha categoria</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Clientes estão buscando serviços. Envie uma proposta para conquistar o trabalho.</p>
+                <div id="pedidosAbertos">
+                    <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                </div>
             </div>
+        </div>
 
-            <div class="prestadores-grid" style="margin-top:0">
+        <div class="prestadores-grid" style="margin-top:0">
                 <div class="prestador-card">
                     <div class="avatar">📝</div>
                     <h2 style="font-size:1.1rem;margin-bottom:8px">Editar Perfil</h2>
@@ -83,6 +103,18 @@
                     <h2 style="font-size:1.1rem;margin-bottom:8px">Ver Anúncios</h2>
                     <p style="color:var(--gray-500);margin-bottom:12px">Veja como outros profissionais aparecem.</p>
                     <a href="/pages/prestadores.html" class="btn btn-primary">Buscar</a>
+                </div>
+                <div class="prestador-card">
+                    <div class="avatar">🗓️</div>
+                    <h2 style="font-size:1.1rem;margin-bottom:8px">Minha Disponibilidade</h2>
+                    <p style="color:var(--gray-500);margin-bottom:12px">Defina os horários em que você atende.</p>
+                    <a href="/pages/disponibilidade.html" class="btn btn-primary">Configurar</a>
+                </div>
+                <div class="prestador-card">
+                    <div class="avatar">📅</div>
+                    <h2 style="font-size:1.1rem;margin-bottom:8px">Meus Agendamentos</h2>
+                    <p style="color:var(--gray-500);margin-bottom:12px">Confirme, conclua ou cancele horários.</p>
+                    <a href="/pages/agendamentos.html" class="btn btn-primary">Abrir</a>
                 </div>
             </div>
         </div>
@@ -104,6 +136,31 @@
             </div>
 
             <div class="card" style="margin-top:20px">
+                <h3>Abrir Pedido</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Descreva o que você precisa e receba propostas dos profissionais.</p>
+                <form id="pedidoForm">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                        <select id="pedidoCategoria" style="padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;background:var(--white)">
+                        </select>
+                        <div id="pedidoLocal" style="padding:10px 14px;border:2px dashed var(--gray-200);border-radius:var(--radius-sm);font-size:0.9rem;color:var(--gray-700);background:var(--gray-50);display:flex;align-items:center">📍 Carregando seu local...</div>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+                        <button type="button" id="btnIaPedido" onclick="gerarDescricaoPedidoIA()" style="background:var(--primary-light);color:#1e40af;border:1px solid var(--primary);border-radius:20px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">✨ Gerar descrição com IA</button>
+                    </div>
+                    <textarea id="pedidoDescricao" rows="3" placeholder="Descreva o serviço que precisa (ex: preciso trocar o disjuntor geral do apartamento)" style="width:100%;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;font-family:inherit;box-sizing:border-box;margin-bottom:12px" required></textarea>
+                    <button type="submit" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:12px 24px">Abrir pedido</button>
+                </form>
+                <div id="pedidoMsg" style="margin-top:10px;font-size:0.9rem"></div>
+            </div>
+
+            <div class="card" style="margin-top:20px">
+                <h3>Meus Pedidos</h3>
+                <div id="meusPedidos">
+                    <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:20px">
                 <h3>Profissionais em destaque</h3>
                 <div class="prestadores-grid" id="clienteDestaques" style="margin-top:12px">
                     <p style="color:var(--gray-400)">Carregando...</p>
@@ -116,6 +173,12 @@
                     <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
                 </div>
             </div>
+
+            <div class="card" style="margin-top:20px">
+                <h3>Meus Agendamentos</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Veja os horários que você agendou com os profissionais.</p>
+                <a href="/pages/agendamentos.html" class="btn btn-primary" style="border-radius:var(--radius-sm);text-decoration:none;padding:10px 24px">Ver Agendamentos</a>
+            </div>
         </div>
     </div>
 
@@ -126,8 +189,27 @@
     <script src="/js/api.js"></script>
     <script>
         renderDotsMenu();
+        preencherCategorias(document.getElementById('pedidoCategoria'));
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+
+        // O pedido nasce no local onde o cliente mora (informado no cadastro): aqui só mostramos qual é.
+        let localDoPedido = '';
+        async function carregarLocalDoPedido() {
+            const box = document.getElementById('pedidoLocal');
+            try {
+                const atual = await apiRequest('/users/' + user.id);
+                if (atual.regiaoLabel) {
+                    localDoPedido = atual.regiaoLabel;
+                    box.innerHTML = '📍&nbsp;Pedido para <strong style="margin:0 4px">' + atual.regiaoLabel + '</strong> (<a href="/pages/meu-perfil.html" style="margin-left:4px">alterar</a>)';
+                } else {
+                    box.innerHTML = '📍&nbsp;Informe onde você mora para abrir pedidos. <a href="/pages/meu-perfil.html" style="margin-left:4px">Informar agora</a>';
+                }
+            } catch (err) {
+                box.textContent = '';
+            }
+        }
+        if (user.role === 'Cliente') carregarLocalDoPedido();
 
         function formatarRegiao(r) {
             if (!r) return 'DF';
@@ -139,12 +221,25 @@
             return c.charAt(0) + c.slice(1).toLowerCase();
         }
 
+        function formatarTempoResposta(min) {
+            if (min < 60) return min + ' min';
+            return Math.round(min / 60) + 'h';
+        }
+
+        function respostaBadge(min) {
+            if (min == null) return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-500);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Sem dados de resposta</span>';
+            if (min <= 60) {
+                return '<span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span>';
+            }
+            return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Responde em ~' + formatarTempoResposta(min) + '</span>';
+        }
+
         async function carregarPainelPrestador() {
             try {
                 const p = await apiRequest('/prestadores/me');
                 document.getElementById('prestadorPanel').style.display = 'block';
 
-                if (!p.regiaoAtendimento || !p.cep) {
+                if (!(p.areasAtendimento && p.areasAtendimento.length > 0) || !p.cep) {
                     document.getElementById('prestadorPanel').innerHTML = `
                         <div class="card" style="text-align:center;padding:40px">
                             <div style="font-size:3rem;margin-bottom:12px">🚀</div>
@@ -165,7 +260,7 @@
 
                 const fields = [
                     { name: 'CEP', value: p.cep },
-                    { name: 'Região', value: p.regiaoAtendimento },
+                    { name: 'Região', value: p.areasResumo },
                     { name: 'Descrição', value: p.descricao }
                 ];
                 const filled = fields.filter(f => f.value);
@@ -187,10 +282,12 @@
                     document.getElementById('previewAvatar').textContent = user.name.charAt(0).toUpperCase();
                 }
                 document.getElementById('previewNome').textContent = user.name;
-                document.getElementById('previewCategoria').textContent = formatarCategoria(p.categoria) || '—';
-                document.getElementById('previewRegiao').textContent = formatarRegiao(p.regiaoAtendimento);
+                document.getElementById('previewCategoria').textContent = p.categoriaLabel || formatarCategoria(p.categoria) || '—';
+                document.getElementById('previewRegiao').textContent = p.areasResumo || '—';
                 document.getElementById('previewDescricao').textContent = p.descricao || 'Profissional disponível para serviços no DF.';
+                document.getElementById('previewResposta').innerHTML = respostaBadge(p.tempoMedioRespostaMinutos);
                 carregarConversasPrestador();
+                carregarPedidosAbertos(p.categoria);
             } catch (e) {
                 document.getElementById('prestadorPanel').style.display = 'none';
             }
@@ -216,6 +313,7 @@
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir">×</span>
                     </div>
                 `).join('');
+            } catch (err) {
                 container.innerHTML = '<p style="color:var(--danger);font-size:0.9rem">Erro ao carregar conversas.</p>';
             }
         }
@@ -258,8 +356,8 @@
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
                         <h3>${p.usuarioNome}</h3>
                         <div class="tags">
-                            <span class="tag categoria">${p.categoria}</span>
-                            <span class="tag regiao">${formatarRegiao(p.regiaoAtendimento)}</span>
+                            <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
+                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
@@ -270,6 +368,99 @@
             }
             carregarConversasCliente();
         }
+
+        async function carregarPedidosAbertos(categoria) {
+            const container = document.getElementById('pedidosAbertos');
+            try {
+                const pedidos = await apiRequest('/pedidos/abertos' + (categoria ? '?categoria=' + categoria : ''));
+                if (pedidos.length === 0) {
+                    container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Nenhum pedido aberto no momento.</p>';
+                    return;
+                }
+                container.innerHTML = pedidos.map(p => `
+                    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--gray-100)">
+                        <div style="flex:1">
+                            <div style="font-weight:600;color:var(--black)">${p.descricao || 'Pedido'}</div>
+                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${formatarRegiao(p.regiao)} · ${new Date(p.createdAt).toLocaleDateString('pt-BR')}</div>
+                        </div>
+                        <a href="/pages/propostas.html?pedido=${p.id}" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:8px 16px;text-decoration:none;font-size:0.85rem">Fazer proposta</a>
+                    </div>
+                `).join('');
+            } catch (err) {
+                container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Erro ao carregar pedidos.</p>';
+            }
+        }
+
+        async function carregarMeusPedidos() {
+            const container = document.getElementById('meusPedidos');
+            try {
+                const pedidos = await apiRequest('/pedidos/me');
+                if (pedidos.length === 0) {
+                    container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Você ainda não abriu nenhum pedido.</p>';
+                    return;
+                }
+                container.innerHTML = pedidos.map(p => `
+                    <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--gray-100)">
+                        <div style="flex:1;cursor:pointer" onclick="window.location.href='/pages/propostas.html?pedido=${p.id}'">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <strong>${p.descricao || 'Pedido'}</strong>
+                                <span style="font-size:0.75rem;padding:2px 10px;border-radius:var(--radius-full);background:${p.status === 'ABERTO' ? 'var(--success-light)' : 'var(--gray-200)'};color:${p.status === 'ABERTO' ? '#065f46' : 'var(--gray-600)'}">${p.status === 'ABERTO' ? 'Aberto' : p.status === 'EM_ANDAMENTO' ? 'Em andamento' : p.status === 'CONCLUIDO' ? 'Concluído' : 'Cancelado'}</span>
+                            </div>
+                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${p.categoriaLabel || formatarCategoria(p.categoria)} · ${formatarRegiao(p.regiao)}${p.prestadorNome ? ' · ' + p.prestadorNome : ''}</div>
+                        </div>
+                        ${p.status === 'ABERTO' ? '<a href="/pages/propostas.html?pedido=' + p.id + '" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:8px 16px;text-decoration:none;font-size:0.85rem">Ver propostas</a>' : ''}
+                    </div>
+                `).join('');
+            } catch (err) {
+                container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Erro ao carregar pedidos.</p>';
+            }
+        }
+
+        async function gerarDescricaoPedidoIA() {
+            const btn = document.getElementById('btnIaPedido');
+            const categoria = document.getElementById('pedidoCategoria').value;
+            const regiao = localDoPedido;
+            const obs = document.getElementById('pedidoDescricao').value.trim();
+            if (!regiao) {
+                alert('Informe onde você mora no seu perfil antes de gerar a descrição.');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = '⏳ Gerando...';
+            try {
+                const r = await apiRequest('/ia/descricao-pedido', {
+                    method: 'POST',
+                    body: JSON.stringify({ categoria, regiao, observacao: obs })
+                });
+                document.getElementById('pedidoDescricao').value = r.descricao;
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ Gerar descrição com IA';
+            }
+        }
+
+        document.getElementById('pedidoForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const msg = document.getElementById('pedidoMsg');
+            try {
+                await apiRequest('/pedidos', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        categoria: document.getElementById('pedidoCategoria').value,
+                        descricao: document.getElementById('pedidoDescricao').value
+                    })
+                });
+                document.getElementById('pedidoDescricao').value = '';
+                msg.style.color = 'var(--success)';
+                msg.textContent = 'Pedido aberto! Prestadores podem enviar propostas.';
+                carregarMeusPedidos();
+            } catch (err) {
+                msg.style.color = 'var(--danger)';
+                msg.textContent = err.message;
+            }
+        });
 
         async function carregarConversasCliente() {
             const container = document.getElementById('conversasCliente');
@@ -314,12 +505,11 @@
         } else {
             document.getElementById('prestadorPanel').style.display = 'none';
             carregarDestaquesCliente();
+            carregarMeusPedidos();
 
-            document.getElementById('clienteSearchForm').addEventListener('submit', function(e) {
+            document.getElementById('clienteSearchForm').addEventListener('submit', async function(e) {
                 e.preventDefault();
-                const val = document.getElementById('clienteSearchInput').value.trim().toLowerCase();
-                const categorias = { 'diarista': 'DIARISTA', 'eletricista': 'ELETRICISTA', 'encanador': 'ENCANADOR', 'pintor': 'PINTOR', 'pedreiro': 'OUTROS', 'marceneiro': 'OUTROS', 'jardineiro': 'OUTROS' };
-                const cat = categorias[val] || '';
+                const cat = await acharServicoPorTexto(document.getElementById('clienteSearchInput').value);
                 window.location.href = cat ? `/pages/prestadores.html?categoria=${cat}` : '/pages/prestadores.html';
             });
         }

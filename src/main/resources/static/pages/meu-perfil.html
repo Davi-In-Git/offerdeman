@@ -14,12 +14,24 @@
         .prestador-field { display:none }
         .prestador-field.visible { display:block }
     </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
     <header>
         <a href="/" class="home-btn" title="Início">🏠</a>
         <a href="/" class="logo"><span>Offer</span>deman</a>
         <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
         </nav>
     </header>
@@ -50,51 +62,22 @@
                     <label>CEP</label>
                     <input type="text" id="userCep" placeholder="Ex: 70000-000" maxlength="9">
                 </div>
-                <div class="form-group">
-                    <label>Tipo de conta</label>
-                    <select id="userRole">
-                        <option value="CONSUMIDOR">Cliente</option>
-                        <option value="PRESTADOR">Prestador de Serviço</option>
+                <div class="form-group" id="clienteRegiaoGroup" style="display:none">
+                    <label for="userRegiao">Onde você mora?</label>
+                    <select id="userRegiao">
+                        <option value="">Selecione o seu local...</option>
                     </select>
+                    <small id="userRegiaoAviso" style="display:block;margin-top:6px;color:var(--gray-500)">Mostramos só os profissionais que atendem o seu local.</small>
                 </div>
-
                 <div id="prestadorFields">
                     <div class="form-group">
                         <label>Categoria</label>
                         <input type="text" id="userCategoria" readonly style="background:var(--gray-100);cursor:not-allowed">
                     </div>
                     <div class="form-group">
-                        <label>Região do DF <span style="color:var(--danger)">*</span></label>
-                        <select id="regiaoAtendimento">
-                            <option value="">Selecione sua região...</option>
-                            <option value="ASA_SUL">Asa Sul</option>
-                            <option value="ASA_NORTE">Asa Norte</option>
-                            <option value="LAGO_SUL">Lago Sul</option>
-                            <option value="LAGO_NORTE">Lago Norte</option>
-                            <option value="TAGUATINGA">Taguatinga</option>
-                            <option value="CEILANDIA">Ceilândia</option>
-                            <option value="GUARA">Guará</option>
-                            <option value="AGUAS_CLARAS">Águas Claras</option>
-                            <option value="SAMAMBAIA">Samambaia</option>
-                            <option value="GAMA">Gama</option>
-                            <option value="SOBRADINHO">Sobradinho</option>
-                            <option value="PLANALTINA">Planaltina</option>
-                            <option value="BRAZLANDIA">Brazilândia</option>
-                            <option value="RECANTO_DAS_EMAS">Recanto das Emas</option>
-                            <option value="RIACHO_FUNDO">Riacho Fundo</option>
-                            <option value="SANTA_MARIA">Santa Maria</option>
-                            <option value="SAO_SEBASTIAO">São Sebastião</option>
-                            <option value="PARANOA">Paranoá</option>
-                            <option value="NUCLEO_BANDEIRANTE">Núcleo Bandeirante</option>
-                            <option value="CANDANGOLANDIA">Candangolândia</option>
-                            <option value="CRUZEIRO">Cruzeiro</option>
-                            <option value="SUDOESTE">Sudoeste</option>
-                            <option value="OCTOGONAL">Octogonal</option>
-                            <option value="VARJAO">Varjão</option>
-                            <option value="PARK_WAY">Park Way</option>
-                            <option value="JARDIM_BOTANICO">Jardim Botânico</option>
-                            <option value="LAGO_OESTE">Lago Oeste</option>
-                        </select>
+                        <label>Onde você atende? <span style="color:var(--danger)">*</span></label>
+                        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:8px">Marque quantos locais quiser: um lugar específico, toda a região ou todo o Distrito Federal.</p>
+                        <div id="areasAtendimento">Carregando locais...</div>
                     </div>
                     <div class="form-group">
                         <label>Endereço (rua, número, bairro)</label>
@@ -102,6 +85,9 @@
                     </div>
                     <div class="form-group">
                         <label>Sobre seus serviços</label>
+                        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+                            <button type="button" id="btnIaPerfil" onclick="gerarDescricaoIA()" style="background:var(--primary-light);color:#1e40af;border:1px solid var(--primary);border-radius:20px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit">✨ Gerar descrição com IA</button>
+                        </div>
                         <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
                     </div>
                     <div class="form-group">
@@ -121,23 +107,32 @@
         <a href="#" onclick="logout()" style="color:var(--danger);text-decoration:none;font-weight:600">Sair da conta</a>
     </div>
 
-    <div id="confirmModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:center;justify-content:center">
-        <div style="background:var(--white);border-radius:var(--radius-md);padding:28px 32px;max-width:400px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.15);text-align:center">
-            <div style="font-size:2rem;margin-bottom:12px">🔄</div>
-            <h3 style="margin-bottom:8px;color:var(--black)">Mudar tipo de conta?</h3>
-            <p id="modalText" style="color:var(--gray-700);margin-bottom:20px;line-height:1.5"></p>
-            <div style="display:flex;gap:10px;justify-content:center">
-                <button id="modalCancel" class="btn" style="background:var(--gray-200);color:var(--gray-700);padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Cancelar</button>
-                <button id="modalConfirm" class="btn btn-success" style="padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Confirmar</button>
-            </div>
-        </div>
-    </div>
+
 
     <script src="/js/api.js"></script>
     <script>
         renderDotsMenu();
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+        const areasContainer = document.getElementById('areasAtendimento');
+        const isCliente = user.role === 'Cliente';
+
+        // Cliente: escolhe onde mora. A lista precisa carregar antes de selecionar o local salvo.
+        async function carregarRegiaoDoCliente() {
+            document.getElementById('clienteRegiaoGroup').style.display = 'block';
+            const select = document.getElementById('userRegiao');
+            await preencherRegioes(select);
+            try {
+                const atual = await apiRequest('/users/' + user.id);
+                select.value = atual.regiao || '';
+                if (!atual.regiao) {
+                    const aviso = document.getElementById('userRegiaoAviso');
+                    aviso.textContent = 'Informe onde você mora para ver só os profissionais que atendem o seu local e poder abrir pedidos.';
+                    aviso.style.color = 'var(--danger)';
+                }
+            } catch (err) { /* sem a região atual o campo fica em branco, o usuário ainda pode escolher */ }
+        }
+        if (isCliente) carregarRegiaoDoCliente();
 
         const params = new URLSearchParams(window.location.search);
         if (params.get('cadastro') === 'ok') {
@@ -165,14 +160,38 @@
             setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
         }
 
-        const roleMap = { 'Cliente': 'CONSUMIDOR', 'Prestador de Serviço': 'PRESTADOR' };
         let prestadorAtual = null;
-        let fotoUrl = user.fotoPerfil || '';
-        let jaFoiPrestador = false;
 
-        if (user.role !== 'Prestador de Serviço') {
-            apiRequest('/prestadores/me').then(p => { jaFoiPrestador = true; prestadorAtual = p; }).catch(() => {});
+        async function gerarDescricaoIA() {
+            const btn = document.getElementById('btnIaPerfil');
+            const categoria = document.getElementById('userCategoria') ? document.getElementById('userCategoria').value : '';
+            const obs = document.getElementById('descricao').value.trim();
+            if (!prestadorAtual) await carregarPrestador();
+            if (!prestadorAtual) return;
+            // O que está marcado agora no seletor (ou o que já estava salvo, se ele ainda não carregou)
+            const regiao = areasContainer.querySelector('input[data-df]')
+                ? descreverSeletorAreas(areasContainer)
+                : (prestadorAtual.areasResumo || '');
+            btn.disabled = true;
+            btn.textContent = '⏳ Gerando...';
+            try {
+                const r = await apiRequest('/ia/descricao-prestador', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        categoria: prestadorAtual.categoria || categoria,
+                        regiao: regiao,
+                        observacao: obs
+                    })
+                });
+                document.getElementById('descricao').value = r.descricao;
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ Gerar descrição com IA';
+            }
         }
+        let fotoUrl = user.fotoPerfil || '';
 
         function formatarRegiao(r) {
             if (!r) return '';
@@ -191,9 +210,6 @@
         document.getElementById('userName').value = user.name || '';
         document.getElementById('userEmail').value = user.email || '';
         document.getElementById('userCep').value = user.cep || '';
-
-        const currentRoleKey = roleMap[user.role] || 'CONSUMIDOR';
-        document.getElementById('userRole').value = currentRoleKey;
 
         if (user.fotoPerfil) {
             const preview = document.getElementById('photoPreview');
@@ -238,7 +254,8 @@
         async function carregarPrestador() {
             try {
                 prestadorAtual = await apiRequest('/prestadores/me');
-                const isCompleto = prestadorAtual.regiaoAtendimento && prestadorAtual.cep;
+                const temAreas = prestadorAtual.areasAtendimento && prestadorAtual.areasAtendimento.length > 0;
+                const isCompleto = temAreas && prestadorAtual.cep;
 
                 if (!isCompleto) {
                     document.getElementById('prestadorFields').innerHTML = `
@@ -250,12 +267,12 @@
                     return;
                 }
 
-                document.getElementById('regiaoAtendimento').value = prestadorAtual.regiaoAtendimento || '';
+                await montarSeletorAreas(areasContainer, prestadorAtual);
                 document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
                 document.getElementById('descricao').value = prestadorAtual.descricao || '';
                 document.getElementById('toggleAtivo').checked = prestadorAtual.ativo;
                 document.getElementById('statusText').textContent = prestadorAtual.ativo ? 'apareço nas buscas' : 'não apareço nas buscas';
-                document.getElementById('userCategoria').value = formatarCategoria(prestadorAtual.categoria);
+                document.getElementById('userCategoria').value = prestadorAtual.categoriaLabel || formatarCategoria(prestadorAtual.categoria);
                 togglePrestadorFields(true);
             } catch (e) {
                 if (e.message.includes('404')) {
@@ -279,24 +296,6 @@
             errorEl.style.display = 'none';
             successEl.style.display = 'none';
 
-            const novaRole = document.getElementById('userRole').value;
-            const roleChanged = roleMap[user.role] !== novaRole;
-
-            if (roleChanged) {
-                const msg = novaRole === 'PRESTADOR'
-                    ? 'Ao confirmar, você será redirecionado para completar seu cadastro de prestador.'
-                    : 'Seu perfil de prestador será desativado.';
-                document.getElementById('modalText').textContent = msg;
-                document.getElementById('confirmModal').style.display = 'flex';
-
-                const confirmed = await new Promise(resolve => {
-                    document.getElementById('modalConfirm').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; resolve(true); };
-                    document.getElementById('modalCancel').onclick = () => { document.getElementById('confirmModal').style.display = 'none'; resolve(false); };
-                });
-
-                if (!confirmed) return;
-            }
-
             const body = {
                 name: document.getElementById('userName').value.trim()
             };
@@ -304,21 +303,28 @@
             const cepVal = document.getElementById('userCep').value.trim();
             if (cepVal) body.cep = cepVal;
             if (fotoUrl && fotoUrl !== user.fotoPerfil) body.fotoPerfil = fotoUrl;
-
-            if (roleChanged) {
-                body.role = novaRole;
-            }
+            const regiaoMoradia = document.getElementById('userRegiao').value;
+            if (isCliente && regiaoMoradia) body.regiao = regiaoMoradia;
 
             try {
+                // Prestador com o seletor carregado: confere antes de salvar qualquer coisa
+                const seletorCarregado = prestadorAtual && areasContainer.querySelector('input[data-df]');
+                const areas = seletorCarregado ? lerSeletorAreas(areasContainer) : null;
+                if (areas && !areas.atendeTodoDf && areas.regioesInteiras.length === 0 && areas.locais.length === 0) {
+                    throw new Error('Escolha pelo menos um local onde você atende');
+                }
+
                 const updated = await apiRequest('/users/' + user.id, {
                     method: 'PUT',
                     body: JSON.stringify(body)
                 });
 
-                if (!roleChanged && prestadorAtual && prestadorAtual.regiaoAtendimento) {
+                if (areas) {
                     const prestadorBody = {
                         categoria: prestadorAtual.categoria,
-                        regiaoAtendimento: document.getElementById('regiaoAtendimento').value,
+                        atendeTodoDf: areas.atendeTodoDf,
+                        regioesInteiras: areas.regioesInteiras,
+                        locais: areas.locais,
                         cep: document.getElementById('userCep').value.trim() || prestadorAtual.cep,
                         logradouro: document.getElementById('logradouro').value,
                         descricao: document.getElementById('descricao').value,
@@ -334,23 +340,14 @@
                     email: updated.email,
                     fotoPerfil: updated.fotoPerfil || fotoUrl,
                     cep: updated.cep,
-                    role: updated.role
+                    role: updated.role,
+                    regiao: updated.regiao,
+                    regiaoLabel: updated.regiaoLabel
                 });
                 localStorage.setItem('user', JSON.stringify(current));
 
-                if (roleChanged && novaRole === 'PRESTADOR') {
-                    const p = await apiRequest('/prestadores/me').catch(() => null);
-                    if (p && p.regiaoAtendimento && p.cep) {
-                        window.location.href = '/pages/meu-perfil.html?bemvindo=ok';
-                    } else {
-                        window.location.href = '/pages/completar-perfil.html';
-                    }
-                } else if (roleChanged) {
-                    window.location.reload();
-                } else {
-                    successEl.textContent = 'Dados atualizados com sucesso!';
-                    successEl.style.display = 'block';
-                }
+                successEl.textContent = 'Dados atualizados com sucesso!';
+                successEl.style.display = 'block';
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';

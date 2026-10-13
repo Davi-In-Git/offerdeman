@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha Disponibilidade - Offerdeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .disp-layout { display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start }
+        .dia-card { background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:16px 20px;margin-bottom:12px;box-shadow:var(--shadow-sm) }
+        .dia-card h4 { color:var(--black);margin-bottom:10px;font-size:1rem }
+        .dia-card.ativo { border-left:3px solid var(--primary) }
+        .faixa { display:inline-flex;align-items:center;gap:6px;background:var(--primary-light);color:#1e40af;border:1px solid var(--primary);border-radius:var(--radius-full);padding:6px 14px;font-size:0.85rem;font-weight:600;margin:0 6px 6px 0 }
+        .faixa button { background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem;line-height:1;padding:0 }
+        .add-row { display:flex;gap:8px;align-items:center;margin-top:8px }
+        .add-row input[type="time"] { padding:8px 10px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:0.9rem }
+        .add-row button { background:var(--primary);color:var(--white);border:none;border-radius:var(--radius-sm);padding:8px 14px;font-weight:600;cursor:pointer;font-size:0.9rem }
+        .empty-hint { color:var(--gray-400);font-size:0.85rem }
+        .preview-cal { background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:24px;box-shadow:var(--shadow-sm);position:sticky;top:96px }
+        .preview-cal h3 { font-size:1rem;font-weight:700;color:var(--black);margin-bottom:16px;text-align:center }
+        .pc-header { display:flex;align-items:center;justify-content:space-between;margin-bottom:12px }
+        .pc-header h4 { font-size:0.95rem;font-weight:700;color:var(--black);margin:0 }
+        .pc-nav { display:flex;gap:4px }
+        .pc-nav button { background:var(--gray-100);border:1px solid var(--gray-200);border-radius:var(--radius-sm);width:32px;height:32px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;color:var(--gray-700) }
+        .pc-nav button:hover { background:var(--primary-light);color:var(--primary);border-color:var(--primary) }
+        .pc-grid { display:grid;grid-template-columns:repeat(7,1fr);gap:3px }
+        .pc-ds { text-align:center;font-size:0.7rem;font-weight:600;color:var(--gray-400);padding:4px 0 }
+        .pc-dia { text-align:center;padding:6px 2px;border-radius:var(--radius-sm);font-size:0.82rem;color:var(--gray-400) }
+        .pc-dia.disp { background:var(--primary-light);color:var(--primary);font-weight:600 }
+        .pc-dia.hoje { border:2px solid var(--primary) }
+        .pc-legend { margin-top:12px;padding-top:12px;border-top:1px solid var(--gray-100);display:flex;gap:12px;justify-content:center }
+        .pc-legend span { font-size:0.75rem;color:var(--gray-500);display:flex;align-items:center;gap:4px }
+        .pc-legend .dot { width:8px;height:8px;border-radius:50%;display:inline-block }
+        .pc-legend .dot-disp { background:var(--primary) }
+        .pc-legend .dot-indisp { background:var(--gray-200) }
+        .pc-dias-resumo { margin-top:12px;padding-top:12px;border-top:1px solid var(--gray-100) }
+        .pc-dias-resumo p { font-size:0.82rem;color:var(--gray-500);margin:4px 0 }
+        .pc-dias-resumo strong { color:var(--primary) }
+        @media (max-width: 768px) {
+            .disp-layout { grid-template-columns:1fr }
+            .preview-cal { position:static }
+        }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>Minha Disponibilidade</h2>
+            <p style="color:var(--gray-500);margin-bottom:24px">Defina os dias e horários em que você atende. O preview à direita mostra como seus clientes vão ver sua agenda.</p>
+
+            <div class="disp-layout">
+                <div>
+                    <div id="diasContainer"></div>
+
+                    <div style="display:flex;gap:10px;margin-top:20px">
+                        <button id="salvarBtn" class="btn btn-success" style="padding:12px 32px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Salvar Disponibilidade</button>
+                        <button id="limparBtn" class="btn" style="background:var(--gray-200);color:var(--gray-700);padding:12px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Limpar tudo</button>
+                    </div>
+                    <div id="salvoMsg" style="display:none;margin-top:16px;padding:12px 16px;background:var(--success-light);color:#065f46;border-radius:var(--radius-sm);font-weight:600"></div>
+                </div>
+
+                <div class="preview-cal">
+                    <h3>Preview da Agenda</h3>
+                    <div id="previewCalendario"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user) { window.location.href = '/'; }
+
+        const DIAS = [
+            { v: 1, n: 'Segunda-feira' },
+            { v: 2, n: 'Terça-feira' },
+            { v: 3, n: 'Quarta-feira' },
+            { v: 4, n: 'Quinta-feira' },
+            { v: 5, n: 'Sexta-feira' },
+            { v: 6, n: 'Sábado' },
+            { v: 7, n: 'Domingo' }
+        ];
+
+        const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DIAS_SEM = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+        let disponibilidades = [];
+        let pcMes, pcAno;
+
+        function fmtHora(t) {
+            if (!t) return '';
+            return String(t).slice(0, 5);
+        }
+
+        function renderDias() {
+            const container = document.getElementById('diasContainer');
+            container.innerHTML = DIAS.map(d => {
+                const faixas = disponibilidades.filter(x => x.diaSemana === d.v);
+                const temFaixas = faixas.length > 0;
+                return `
+                    <div class="dia-card ${temFaixas ? 'ativo' : ''}">
+                        <h4>${d.n}</h4>
+                        <div id="faixas-${d.v}"></div>
+                        <div class="add-row">
+                            <input type="time" id="ini-${d.v}" value="08:00">
+                            <span style="color:var(--gray-400)">até</span>
+                            <input type="time" id="fim-${d.v}" value="18:00">
+                            <button onclick="adicionarFaixa(${d.v})">+ Adicionar</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            renderFaixas();
+            renderPreviewCalendario();
+        }
+
+        function renderFaixas() {
+            DIAS.forEach(d => {
+                const el = document.getElementById('faixas-' + d.v);
+                const faixas = disponibilidades.filter(x => x.diaSemana === d.v);
+                if (faixas.length === 0) {
+                    el.innerHTML = '<span class="empty-hint">Sem horários neste dia</span>';
+                    return;
+                }
+                el.innerHTML = faixas.map((f, i) => `
+                    <span class="faixa">${fmtHora(f.horaInicio)} – ${fmtHora(f.horaFim)}
+                        <button title="Remover" onclick="removerFaixa(${d.v}, ${i})">×</button>
+                    </span>
+                `).join('');
+            });
+        }
+
+        function adicionarFaixa(dia) {
+            const ini = document.getElementById('ini-' + dia).value;
+            const fim = document.getElementById('fim-' + dia).value;
+            if (!ini || !fim) { alert('Preencha os horários.'); return; }
+            if (ini >= fim) { alert('A hora de início deve ser antes da hora de fim.'); return; }
+            disponibilidades.push({ diaSemana: dia, horaInicio: ini + ':00', horaFim: fim + ':00' });
+            renderDias();
+        }
+
+        function removerFaixa(dia, index) {
+            const faixas = disponibilidades.filter(x => x.diaSemana === dia);
+            if (faixas.length > 0) {
+                const globalIdx = disponibilidades.indexOf(faixas[index]);
+                if (globalIdx >= 0) {
+                    disponibilidades.splice(globalIdx, 1);
+                    renderDias();
+                }
+            }
+        }
+
+        function renderPreviewCalendario() {
+            const hoje = new Date();
+            if (!pcMes) { pcMes = hoje.getMonth() + 1; pcAno = hoje.getFullYear(); }
+
+            const primeiroDia = new Date(pcAno, pcMes - 1, 1).getDay();
+            const diasNoMes = new Date(pcAno, pcMes, 0).getDate();
+            const diasAtivos = [...new Set(disponibilidades.map(d => d.diaSemana))];
+
+            let html = '<div class="pc-header">';
+            html += '<div class="pc-nav"><button onclick="pcMesAnterior()">&lsaquo;</button></div>';
+            html += '<h4>' + MESES[pcMes - 1] + ' ' + pcAno + '</h4>';
+            html += '<div class="pc-nav"><button onclick="pcProximoMes()">&rsaquo;</button></div>';
+            html += '</div>';
+            html += '<div class="pc-grid">';
+
+            DIAS_SEM.forEach(d => { html += '<div class="pc-ds">' + d + '</div>'; });
+            for (let i = 0; i < primeiroDia; i++) html += '<div class="pc-dia"></div>';
+
+            for (let d = 1; d <= diasNoMes; d++) {
+                const dataCal = new Date(pcAno, pcMes - 1, d);
+                const diaSemana = dataCal.getDay();
+                const isHoje = dataCal.toDateString() === hoje.toDateString();
+                const disponivel = diasAtivos.includes(diaSemana + 1);
+                let cls = 'pc-dia';
+                if (isHoje) cls += ' hoje';
+                if (disponivel) cls += ' disp';
+                html += '<div class="' + cls + '">' + d + '</div>';
+            }
+            html += '</div>';
+            html += '<div class="pc-legend">';
+            html += '<span><span class="dot dot-disp"></span> Disponível</span>';
+            html += '<span><span class="dot dot-indisp"></span> Indisponível</span>';
+            html += '</div>';
+            html += '<div class="pc-dias-resumo">';
+            html += '<p>Dias ativos: <strong>' + diasAtivos.length + '</strong> por semana</p>';
+            html += '<p>Horários configurados: <strong>' + disponibilidades.length + '</strong></p>';
+            html += '</div>';
+
+            document.getElementById('previewCalendario').innerHTML = html;
+        }
+
+        function pcMesAnterior() {
+            pcMes--;
+            if (pcMes < 1) { pcMes = 12; pcAno--; }
+            renderPreviewCalendario();
+        }
+
+        function pcProximoMes() {
+            pcMes++;
+            if (pcMes > 12) { pcMes = 1; pcAno++; }
+            renderPreviewCalendario();
+        }
+
+        async function carregar() {
+            try {
+                const p = await apiRequest('/prestadores/me').catch(() => null);
+                if (!p) { window.location.href = '/pages/completar-perfil.html'; return; }
+                disponibilidades = await apiRequest('/prestadores/me/disponibilidade');
+                renderDias();
+            } catch (err) {
+                if (err.message !== 'Sessão expirada') alert('Erro ao carregar disponibilidade: ' + err.message);
+            }
+        }
+
+        document.getElementById('salvarBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('salvarBtn');
+            btn.disabled = true;
+            btn.textContent = 'Salvando...';
+            try {
+                const atualizadas = disponibilidades.map(x => ({
+                    diaSemana: x.diaSemana,
+                    horaInicio: String(x.horaInicio).slice(0, 5) + ':00',
+                    horaFim: String(x.horaFim).slice(0, 5) + ':00'
+                }));
+                await apiRequest('/prestadores/me/disponibilidade', {
+                    method: 'PUT',
+                    body: JSON.stringify(atualizadas)
+                });
+                const msg = document.getElementById('salvoMsg');
+                msg.textContent = 'Disponibilidade salva com sucesso!';
+                msg.style.display = 'block';
+                setTimeout(() => { msg.style.display = 'none'; }, 3500);
+            } catch (err) {
+                alert('Erro ao salvar: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Salvar Disponibilidade';
+            }
+        });
+
+        document.getElementById('limparBtn').addEventListener('click', () => {
+            disponibilidades = [];
+            renderDias();
+        });
+
+        carregar();
+    </script>
+</body>
+</html>

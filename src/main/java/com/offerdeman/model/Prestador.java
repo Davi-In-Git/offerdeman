@@ -4,6 +4,11 @@ import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
 import javax.persistence.*;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -29,9 +34,24 @@ public class Prestador extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Categoria categoria;
 
-    @Column(length = 50)
+    // Onde o prestador atende. Ele pode combinar: "todo o DF", regiões inteiras (ex.: toda
+    // Taguatinga, guardadas pela chave do grupo) e locais específicos (ex.: Samambaia Sul).
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean atendeTodoDf = false;
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "prestador_regioes_inteiras", joinColumns = @JoinColumn(name = "prestador_id"))
+    @Column(name = "grupo", length = 100)
+    @Builder.Default
+    private Set<String> regioesInteiras = new LinkedHashSet<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "prestador_locais", joinColumns = @JoinColumn(name = "prestador_id"))
+    @Column(name = "local_atendimento", length = 50)
     @Enumerated(EnumType.STRING)
-    private RegiaoAtendimento regiaoAtendimento;
+    @Builder.Default
+    private Set<RegiaoAtendimento> locais = new LinkedHashSet<>();
 
     @Column(length = 9)
     private String cep;
@@ -49,17 +69,247 @@ public class Prestador extends BaseEntity {
     @Builder.Default
     private boolean ativo = true;
 
-    public enum Categoria {
-        DIARISTA, ELETRICISTA, ENCANADOR, PINTOR, OUTROS
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean verificado = false;
+
+    /** Este prestador atende o local informado? (local nulo = sem filtro, atende.) */
+    public boolean atende(RegiaoAtendimento local) {
+        if (local == null) return true;
+        return atendeTodoDf || locais.contains(local) || regioesInteiras.contains(local.getGrupoKey());
     }
 
+    public boolean temAreasDeAtendimento() {
+        return atendeTodoDf || !locais.isEmpty() || !regioesInteiras.isEmpty();
+    }
+
+    /** Áreas de atendimento em texto pronto para exibir (ex.: "Taguatinga (toda a região)", "Samambaia Sul"). */
+    public List<String> descreverAreas() {
+        List<String> areas = new ArrayList<>();
+        if (atendeTodoDf) {
+            areas.add("Todo o Distrito Federal");
+            return areas;
+        }
+        for (String grupo : RegiaoAtendimento.grupos()) {
+            if (regioesInteiras.contains(RegiaoAtendimento.chaveDoGrupo(grupo))) {
+                areas.add(grupo + " (toda a região)");
+            }
+        }
+        for (RegiaoAtendimento r : RegiaoAtendimento.values()) {
+            // um local já coberto por "toda a região" marcada não precisa aparecer de novo
+            if (locais.contains(r) && !regioesInteiras.contains(r.getGrupoKey())) {
+                areas.add(r.getLabel());
+            }
+        }
+        return areas;
+    }
+
+    /** Versão curta para cards: a primeira área e quantas mais existem (ex.: "Taguatinga (toda a região) +2"). */
+    public String resumirAreas() {
+        List<String> areas = descreverAreas();
+        if (areas.isEmpty()) return null;
+        return areas.size() == 1 ? areas.get(0) : areas.get(0) + " +" + (areas.size() - 1);
+    }
+
+    /**
+     * Serviços que o site oferece. "label" é o nome mostrado nas telas, "icone" o emoji do serviço e
+     * "destaque" diz se aparece nos atalhos em destaque (os demais ficam em "Mostrar todos os serviços").
+     * Para incluir um novo serviço, basta acrescentá-lo aqui (antes de OUTROS, que fica sempre por último):
+     * a lista de serviços de todas as telas vem de GET /api/categorias.
+     */
+    public enum Categoria {
+        DIARISTA("Diarista", "🧹", true),
+        ELETRICISTA("Eletricista", "⚡", true),
+        ENCANADOR("Encanador", "🔧", true),
+        PINTOR("Pintor", "🎨", true),
+
+        PEDREIRO("Pedreiro", "🧱", false),
+        MARCENEIRO("Marceneiro", "🪑", false),
+        JARDINEIRO("Jardineiro", "🌿", false),
+        CHAVEIRO("Chaveiro", "🔑", false),
+        MONTADOR_MOVEIS("Montador de móveis", "🛠️", false),
+        AR_CONDICIONADO("Ar-condicionado", "❄️", false),
+        DEDETIZACAO("Dedetização", "🐜", false),
+        BABA("Babá", "👶", false),
+        CUIDADOR_IDOSOS("Cuidador de idosos", "👵", false),
+        COZINHEIRO("Cozinheiro(a)", "🍳", false),
+        FESTAS("Festas e eventos", "🎉", false),
+        MUDANCAS("Mudanças e fretes", "🚚", false),
+        INFORMATICA("Técnico de informática", "💻", false),
+        AULAS_PARTICULARES("Aulas particulares", "📚", false),
+        PETS("Pet sitter e passeador", "🐶", false),
+
+        OUTROS("Outros", "✨", true);
+
+        private final String label;
+        private final String icone;
+        private final boolean destaque;
+
+        Categoria(String label, String icone, boolean destaque) {
+            this.label = label;
+            this.icone = icone;
+            this.destaque = destaque;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getIcone() {
+            return icone;
+        }
+
+        public boolean isDestaque() {
+            return destaque;
+        }
+    }
+
+    /**
+     * Locais de atendimento no DF: as Regiões Administrativas (RAs) e as subdivisões das maiores
+     * (ex.: Taguatinga Norte/Sul/Centro). "label" é o texto mostrado nos seletores e "grupo" é a RA
+     * a que o local pertence (usada para agrupar a lista em GET /api/regioes). Constantes do mesmo
+     * grupo ficam seguidas, e os grupos em ordem alfabética, porque o front monta a lista nessa ordem.
+     * Para incluir um novo local, basta acrescentá-lo aqui.
+     *
+     * ATENÇÃO: o texto do grupo vira a "chave" salva nos prestadores que escolheram "toda a região"
+     * (ex.: "Taguatinga" -> TAGUATINGA). Não renomeie um grupo que já existe sem migrar esses dados.
+     */
     public enum RegiaoAtendimento {
-        ASA_SUL, ASA_NORTE, LAGO_SUL, LAGO_NORTE,
-        TAGUATINGA, CEILANDIA, GUARA, AGUAS_CLARAS,
-        SAMAMBAIA, GAMA, SOBRADINHO, PLANALTINA,
-        BRAZLANDIA, RECANTO_DAS_EMAS, RIACHO_FUNDO, SANTA_MARIA,
-        SAO_SEBASTIAO, PARANOA, NUCLEO_BANDEIRANTE, CANDANGOLANDIA,
-        CRUZEIRO, SUDOESTE, OCTOGONAL, VARJAO,
-        PARK_WAY, JARDIM_BOTANICO, LAGO_OESTE
+        AGUA_QUENTE("Água Quente"),
+        AGUAS_CLARAS("Águas Claras"),
+        ARAPOANGA("Arapoanga"),
+        ARNIQUEIRA("Arniqueira"),
+        BRAZLANDIA("Brazlândia"),
+        CANDANGOLANDIA("Candangolândia"),
+
+        CEILANDIA_CENTRO("Ceilândia Centro", "Ceilândia"),
+        CEILANDIA_NORTE("Ceilândia Norte", "Ceilândia"),
+        CEILANDIA_SUL("Ceilândia Sul", "Ceilândia"),
+        CEILANDIA_P_NORTE("Ceilândia - P Norte", "Ceilândia"),
+        CEILANDIA_P_SUL("Ceilândia - P Sul", "Ceilândia"),
+        CEILANDIA_SETOR_O("Ceilândia - Setor O", "Ceilândia"),
+        CEILANDIA_EXPANSAO_SETOR_O("Ceilândia - Expansão do Setor O", "Ceilândia"),
+        CEILANDIA_PRIVE("Ceilândia - Setor Privê", "Ceilândia"),
+
+        CRUZEIRO_NOVO("Cruzeiro Novo", "Cruzeiro"),
+        CRUZEIRO_VELHO("Cruzeiro Velho", "Cruzeiro"),
+
+        ESTRUTURAL("Estrutural (SCIA)"),
+        FERCAL("Fercal"),
+
+        GAMA_CENTRO("Gama Centro", "Gama"),
+        GAMA_NORTE("Gama Norte", "Gama"),
+        GAMA_SUL("Gama Sul", "Gama"),
+        GAMA_LESTE("Gama Leste", "Gama"),
+        GAMA_OESTE("Gama Oeste", "Gama"),
+        GAMA_PONTE_ALTA("Gama - Ponte Alta", "Gama"),
+
+        GUARA_I("Guará I", "Guará"),
+        GUARA_II("Guará II", "Guará"),
+
+        ITAPOA("Itapoã"),
+        JARDIM_BOTANICO("Jardim Botânico"),
+        LAGO_NORTE("Lago Norte"),
+        LAGO_OESTE("Lago Oeste"),
+        LAGO_SUL("Lago Sul"),
+        NUCLEO_BANDEIRANTE("Núcleo Bandeirante"),
+        PARANOA("Paranoá"),
+        PARK_WAY("Park Way"),
+        PLANALTINA("Planaltina"),
+
+        ASA_SUL("Asa Sul", "Plano Piloto"),
+        ASA_NORTE("Asa Norte", "Plano Piloto"),
+        NOROESTE("Noroeste", "Plano Piloto"),
+        VILA_PLANALTO("Vila Planalto", "Plano Piloto"),
+        SETOR_MILITAR_URBANO("Setor Militar Urbano", "Plano Piloto"),
+
+        RECANTO_DAS_EMAS("Recanto das Emas"),
+
+        RIACHO_FUNDO_I("Riacho Fundo I", "Riacho Fundo"),
+        RIACHO_FUNDO_II("Riacho Fundo II", "Riacho Fundo"),
+
+        SAMAMBAIA_CENTRO("Samambaia Centro", "Samambaia"),
+        SAMAMBAIA_NORTE("Samambaia Norte", "Samambaia"),
+        SAMAMBAIA_SUL("Samambaia Sul", "Samambaia"),
+
+        SANTA_MARIA_NORTE("Santa Maria Norte", "Santa Maria"),
+        SANTA_MARIA_SUL("Santa Maria Sul", "Santa Maria"),
+
+        SAO_SEBASTIAO("São Sebastião"),
+        SIA("SIA (Setor de Indústria e Abastecimento)"),
+
+        SOBRADINHO("Sobradinho"),
+        SOBRADINHO_II("Sobradinho II", "Sobradinho"),
+
+        SOL_NASCENTE("Sol Nascente", "Sol Nascente / Pôr do Sol"),
+        POR_DO_SOL("Pôr do Sol", "Sol Nascente / Pôr do Sol"),
+
+        SUDOESTE("Sudoeste", "Sudoeste / Octogonal"),
+        OCTOGONAL("Octogonal", "Sudoeste / Octogonal"),
+
+        TAGUATINGA_CENTRO("Taguatinga Centro", "Taguatinga"),
+        TAGUATINGA_NORTE("Taguatinga Norte", "Taguatinga"),
+        TAGUATINGA_SUL("Taguatinga Sul", "Taguatinga"),
+        TAGUATINGA_MANSOES("Taguatinga - Setor de Mansões", "Taguatinga"),
+
+        VARJAO("Varjão"),
+        VICENTE_PIRES("Vicente Pires");
+
+        private final String label;
+        private final String grupo;
+
+        RegiaoAtendimento(String label) {
+            this(label, label);
+        }
+
+        RegiaoAtendimento(String label, String grupo) {
+            this.label = label;
+            this.grupo = grupo;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getGrupo() {
+            return grupo;
+        }
+
+        /** Chave estável do grupo, sem acento e em maiúsculas (ex.: "Sol Nascente / Pôr do Sol" -> SOL_NASCENTE_POR_DO_SOL). */
+        public String getGrupoKey() {
+            return chaveDoGrupo(grupo);
+        }
+
+        public static String chaveDoGrupo(String grupo) {
+            String semAcento = Normalizer.normalize(grupo, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+            return semAcento.toUpperCase().replaceAll("[^A-Z0-9]+", "_").replaceAll("^_+|_+$", "");
+        }
+
+        /** Nomes dos grupos, sem repetir, na ordem em que aparecem no enum. */
+        public static List<String> grupos() {
+            List<String> grupos = new ArrayList<>();
+            for (RegiaoAtendimento r : values()) {
+                if (!grupos.contains(r.grupo)) grupos.add(r.grupo);
+            }
+            return grupos;
+        }
+
+        public static boolean grupoExiste(String chave) {
+            if (chave == null) return false;
+            for (RegiaoAtendimento r : values()) {
+                if (r.getGrupoKey().equals(chave)) return true;
+            }
+            return false;
+        }
+
+        /** Converte o nome (ex.: "TAGUATINGA_NORTE") no local; devolve null se for vazio ou não existir. */
+        public static RegiaoAtendimento deNome(String nome) {
+            if (nome == null || nome.isBlank()) return null;
+            try {
+                return valueOf(nome.trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
     }
 }

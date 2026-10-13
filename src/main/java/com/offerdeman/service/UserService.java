@@ -79,6 +79,13 @@ public class UserService {
         if (dto.getCep() != null) {
             user.setCep(dto.getCep());
         }
+        if (dto.getRegiao() != null && !dto.getRegiao().isBlank()) {
+            Prestador.RegiaoAtendimento regiao = Prestador.RegiaoAtendimento.deNome(dto.getRegiao());
+            if (regiao == null) {
+                throw new BusinessException("Local inválido: " + dto.getRegiao());
+            }
+            user.setRegiao(regiao);
+        }
 
         if (dto.getRole() != null) {
             User.Role novaRole;
@@ -86,6 +93,14 @@ public class UserService {
                 novaRole = User.Role.valueOf(dto.getRole().toUpperCase());
             } catch (IllegalArgumentException e) {
                 throw new BusinessException("Role inválida: " + dto.getRole());
+            }
+
+            if (novaRole == User.Role.ROLE_ADMIN) {
+                throw new BusinessException("Role inválida: " + dto.getRole());
+            }
+
+            if (user.getRole() == User.Role.PRESTADOR && novaRole != User.Role.PRESTADOR) {
+                throw new BusinessException("Profissionais não podem alterar sua conta para Cliente");
             }
 
             if (novaRole == User.Role.PRESTADOR && user.getRole() != User.Role.PRESTADOR) {
@@ -107,13 +122,10 @@ public class UserService {
                         prestadorRepository.save(p);
                     });
                 }
-            } else if (novaRole != User.Role.PRESTADOR && user.getRole() == User.Role.PRESTADOR) {
-                prestadorRepository.findByUsuario(user).ifPresent(p -> {
-                    p.setAtivo(false);
-                    prestadorRepository.save(p);
-                });
             }
-            user.setRole(novaRole);
+            if (novaRole != user.getRole()) {
+                user.setRole(novaRole);
+            }
         }
 
         return toResponseDTO(userRepository.save(user));
@@ -139,6 +151,8 @@ public class UserService {
             .active(user.isActive())
             .fotoPerfil(user.getFotoPerfil())
             .cep(user.getCep())
+            .regiao(user.getRegiao() != null ? user.getRegiao().name() : null)
+            .regiaoLabel(user.getRegiao() != null ? user.getRegiao().getLabel() : null)
             .build();
     }
 }
