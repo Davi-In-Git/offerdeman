@@ -17,4 +17,6 @@ public class MessageResponseDTO {
     private String senderNome;
     private String content;
     private LocalDateTime timestamp;
+    // CODIGO, DADOS, PAGAMENTO, LINK ou WHATSAPP; null quando a mensagem não chamou atenção
+    private String alerta;
 }

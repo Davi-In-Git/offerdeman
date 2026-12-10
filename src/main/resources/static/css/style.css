@@ -646,3 +646,39 @@ header nav a:hover { background: var(--gray-100); color: var(--black); }
     .footer-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
     .footer-bottom { flex-direction: column; gap: 8px; text-align: center; }
 }
+
+/* ── Avaliação do serviço (janela "Como foi o serviço?") ── */
+.avaliar-overlay {
+    position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.avaliar-card {
+    background: var(--white); color: var(--black); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg); width: 100%; max-width: 400px; padding: 28px 24px; text-align: center;
+}
+.avaliar-card h3 { font-size: 1.25rem; margin-bottom: 4px; }
+.avaliar-card .avaliar-sub { color: var(--gray-500); font-size: 0.9rem; margin-bottom: 18px; }
+.avaliar-estrelas { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
+.avaliar-estrelas button {
+    background: none; border: none; cursor: pointer; font-size: 2.4rem; line-height: 1;
+    color: var(--gray-200); padding: 2px 4px; transition: transform 0.1s, color 0.1s;
+}
+.avaliar-estrelas button.ativa { color: var(--warning); }
+.avaliar-estrelas button:hover { transform: scale(1.12); }
+.avaliar-estrelas button:focus-visible { outline: 2px solid var(--primary); border-radius: 6px; }
+.avaliar-nota-texto { min-height: 1.3em; font-weight: 600; font-size: 0.95rem; margin-bottom: 14px; }
+.avaliar-card textarea {
+    width: 100%; min-height: 84px; resize: vertical; padding: 10px 12px; font: inherit; font-size: 0.9rem;
+    border: 1px solid var(--gray-200); border-radius: var(--radius-sm); background: var(--white); color: var(--black);
+}
+.avaliar-erro { color: var(--danger); font-size: 0.85rem; margin-top: 8px; min-height: 1.2em; }
+.avaliar-acoes { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.avaliar-acoes .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.avaliar-pular { background: none; border: none; color: var(--gray-500); cursor: pointer; font-size: 0.9rem; padding: 8px; }
+.avaliar-pular:hover { color: var(--black); }
+
+/* ── Preço de referência ("A partir de R$ ...") ── */
+.preco-ref { margin-top: 8px; font-size: 0.88rem; font-weight: 700; color: var(--success, #059669); }
+.preco-linha { display: flex; gap: 8px; flex-wrap: wrap; }
+.preco-linha .preco-valor { flex: 1 1 140px; min-width: 0; }
+.preco-linha .preco-unidade { flex: 1.4 1 180px; min-width: 0; }

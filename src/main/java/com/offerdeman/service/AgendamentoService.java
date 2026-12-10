@@ -11,11 +11,13 @@ import com.offerdeman.model.User;
 import com.offerdeman.repository.AgendamentoRepository;
 import com.offerdeman.repository.DisponibilidadePrestadorRepository;
 import com.offerdeman.repository.PrestadorRepository;
+import com.offerdeman.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -26,8 +28,11 @@ import java.util.stream.Collectors;
 public class AgendamentoService {
 
     private static final int DURACAO_SLOT_MINUTOS = 60;
+    // por quanto tempo o site continua pedindo a avaliação de um serviço concluído
+    private static final int DIAS_PARA_AVALIAR = 14;
 
     private final AgendamentoRepository agendamentoRepository;
+    private final ReviewRepository reviewRepository;
     private final PrestadorRepository prestadorRepository;
     private final DisponibilidadePrestadorRepository disponibilidadeRepository;
     private final NotificationService notificationService;
@@ -65,31 +70,66 @@ public class AgendamentoService {
         Agendamento agendamento = findAgendamento(id);
         verificarParticipante(agendamento, user);
 
+        // Um serviço encerrado por falta de comparecimento não volta a valer (o registro fica no histórico).
+        if (Boolean.FALSE.equals(agendamento.getPrestadorCompareceu())
+                || Boolean.FALSE.equals(agendamento.getClienteCompareceu())) {
+            throw new BusinessException("Este agendamento foi encerrado por falta de comparecimento");
+        }
+
         if (dto.getData() != null && dto.getHoraInicio() != null) {
-            Prestador prestador = prestadorRepository.findByIdWithLock(agendamento.getPrestador().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", agendamento.getPrestador().getId()));
-            validarSlot(prestador, dto.getData(), dto.getHoraInicio(), id);
-            agendamento.setData(dto.getData());
-            agendamento.setHoraInicio(dto.getHoraInicio());
-            agendamento.setHoraFim(dto.getHoraInicio().plusMinutes(DURACAO_SLOT_MINUTOS));
+            boolean mudouHorario = !dto.getData().equals(agendamento.getData())
+                || !dto.getHoraInicio().equals(agendamento.getHoraInicio());
+            if (mudouHorario) {
+                if (!AntiFuroRegras.estaAtivo(agendamento)) {
+                    throw new BusinessException("Só é possível remarcar um agendamento pendente ou confirmado");
+                }
+                Prestador prestador = prestadorRepository.findByIdWithLock(agendamento.getPrestador().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", agendamento.getPrestador().getId()));
+                validarSlot(prestador, dto.getData(), dto.getHoraInicio(), id);
+                agendamento.setData(dto.getData());
+                agendamento.setHoraInicio(dto.getHoraInicio());
+                agendamento.setHoraFim(dto.getHoraInicio().plusMinutes(DURACAO_SLOT_MINUTOS));
+                // Novo horário, nova rodada de lembrete e confirmação.
+                zerarAvisos(agendamento);
+                notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
+                    user.getName() + " remarcou o serviço para "
+                        + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio()) + ".",
+                    "/pages/agendamentos.html");
+            }
         }
 
         if (dto.getStatus() != null) {
             Agendamento.Status statusAnterior = agendamento.getStatus();
             Agendamento.Status novoStatus = parseStatus(dto.getStatus());
+
+            // Só o profissional confirma e conclui: é a conclusão dele que libera a avaliação do cliente.
+            if (novoStatus != statusAnterior
+                    && (novoStatus == Agendamento.Status.CONFIRMADO || novoStatus == Agendamento.Status.CONCLUIDO)
+                    && !agendamento.getPrestador().getUsuario().getId().equals(user.getId())) {
+                throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
+            }
+            if (novoStatus == Agendamento.Status.CONCLUIDO && statusAnterior != Agendamento.Status.CONFIRMADO
+                    && statusAnterior != Agendamento.Status.CONCLUIDO) {
+                throw new BusinessException("Só é possível concluir um agendamento já confirmado");
+            }
             agendamento.setStatus(novoStatus);
 
             if (novoStatus != statusAnterior) {
-                if (novoStatus == Agendamento.Status.CONFIRMADO) {
+                if (novoStatus == Agendamento.Status.CONCLUIDO) {
+                    // Serviço feito: os dois compareceram (entra no "Compareceu a X de Y serviços" de cada um).
+                    agendamento.setPrestadorCompareceu(true);
+                    agendamento.setClienteCompareceu(true);
+                    notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
+                        agendamento.getPrestador().getUsuario().getName()
+                            + " concluiu o serviço. Que tal avaliar o trabalho?",
+                        "/");
+                } else if (novoStatus == Agendamento.Status.CONFIRMADO) {
                     notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
                         "Seu agendamento com " + agendamento.getPrestador().getUsuario().getName()
                             + " (" + agendamento.getData() + " às " + agendamento.getHoraInicio() + ") foi confirmado!",
                         "/pages/agendamentos.html");
                 } else if (novoStatus == Agendamento.Status.CANCELADO) {
-                    User outraParte = user.getId().equals(agendamento.getCliente().getId())
-                        ? agendamento.getPrestador().getUsuario()
-                        : agendamento.getCliente();
-                    notificationService.criar(outraParte, "AGENDAMENTO",
+                    notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
                         "O agendamento de " + agendamento.getData() + " às " + agendamento.getHoraInicio()
                             + " foi cancelado.",
                         "/pages/agendamentos.html");
@@ -108,6 +148,108 @@ public class AgendamentoService {
         agendamentoRepository.save(agendamento);
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Anti-furo
+    // ---------------------------------------------------------------------------------------------
+
+    /** "Confirmo" do lembrete da véspera. O profissional confirmando também aceita um agendamento pendente. */
+    @Transactional
+    public AgendamentoResponseDTO confirmarPresenca(UUID id, User user) {
+        Agendamento agendamento = findAgendamento(id);
+        verificarParticipante(agendamento, user);
+        verificarAberto(agendamento);
+        LocalDateTime agora = AntiFuroRegras.agora();
+        if (!AntiFuroRegras.inicio(agendamento).isAfter(agora)) {
+            throw new BusinessException("Esse horário já passou");
+        }
+
+        String quando = quando(agendamento, agora);
+        if (ehPrestador(agendamento, user)) {
+            if (agendamento.getConfirmadoPrestadorEm() == null) {
+                agendamento.setConfirmadoPrestadorEm(agora);
+                boolean aceitouReserva = agendamento.getStatus() == Agendamento.Status.PENDENTE;
+                if (aceitouReserva) agendamento.setStatus(Agendamento.Status.CONFIRMADO);
+                notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
+                    aceitouReserva
+                        ? "Seu agendamento com " + user.getName() + " (" + quando + ") foi confirmado!"
+                        : user.getName() + " confirmou o serviço de " + quando + ".",
+                    "/pages/agendamentos.html");
+            }
+        } else if (agendamento.getConfirmadoClienteEm() == null) {
+            agendamento.setConfirmadoClienteEm(agora);
+            notificationService.criar(agendamento.getPrestador().getUsuario(), "AGENDAMENTO",
+                user.getName() + " confirmou presença no serviço de " + quando + ".",
+                "/pages/agendamentos.html");
+        }
+        return toResponseDTO(agendamentoRepository.save(agendamento));
+    }
+
+    /** "Estou a caminho" (só o profissional, só no dia). Tocar de novo atualiza a previsão. */
+    @Transactional
+    public AgendamentoResponseDTO avisarACaminho(UUID id, Integer minutos, User user) {
+        Agendamento agendamento = findAgendamento(id);
+        verificarParticipante(agendamento, user);
+        if (!ehPrestador(agendamento, user)) {
+            throw new BusinessException("Só o profissional pode avisar que está a caminho");
+        }
+        verificarAberto(agendamento);
+        if (minutos == null || !AntiFuroRegras.PREVISOES_VALIDAS.contains(minutos)) {
+            throw new BusinessException("Escolha a previsão de chegada: 15, 30, 45 ou 60 minutos");
+        }
+        LocalDateTime agora = AntiFuroRegras.agora();
+        if (!agendamento.getData().equals(agora.toLocalDate())) {
+            throw new BusinessException("O aviso \"Estou a caminho\" só vale no dia do serviço");
+        }
+
+        boolean atualizando = agendamento.getAvisoCaminhoEm() != null;
+        agendamento.setAvisoCaminhoEm(agora);
+        agendamento.setPrevisaoChegadaMin(minutos);
+        if (agendamento.getConfirmadoPrestadorEm() == null) agendamento.setConfirmadoPrestadorEm(agora);
+        if (agendamento.getStatus() == Agendamento.Status.PENDENTE) agendamento.setStatus(Agendamento.Status.CONFIRMADO);
+
+        notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
+            user.getName() + (atualizando ? " atualizou a previsão: " : " está a caminho: ")
+                + "chegada em cerca de " + minutos + " min (por volta das "
+                + AntiFuroRegras.formatarHora(AntiFuroRegras.chegadaPrevista(agendamento)) + ").",
+            "/pages/agendamentos.html");
+        return toResponseDTO(agendamentoRepository.save(agendamento));
+    }
+
+    /**
+     * "Não compareceu": quem foi plantado registra a falta da outra parte, depois do horário + 30 minutos
+     * (ou da previsão do "Estou a caminho", se ela for mais tarde). O serviço é encerrado e o registro
+     * aparece no histórico ("Compareceu a X de Y serviços"). Não é punição automática.
+     * O profissional só pode registrar a falta do cliente se tiver avisado "Estou a caminho" antes.
+     */
+    @Transactional
+    public AgendamentoResponseDTO registrarFalta(UUID id, User user) {
+        Agendamento agendamento = findAgendamento(id);
+        verificarParticipante(agendamento, user);
+        verificarAberto(agendamento);
+
+        boolean prestadorRegistra = ehPrestador(agendamento, user);
+        if (prestadorRegistra && agendamento.getAvisoCaminhoEm() == null) {
+            throw new BusinessException("Para registrar que o cliente não estava, avise antes que está a caminho");
+        }
+        if (!AntiFuroRegras.faltaLiberada(agendamento, AntiFuroRegras.agora())) {
+            throw new BusinessException("Ainda é cedo: dá para registrar a falta " + AntiFuroRegras.TOLERANCIA_FALTA_MINUTOS
+                + " minutos depois do horário combinado");
+        }
+
+        String quando = quando(agendamento, AntiFuroRegras.agora());
+        if (prestadorRegistra) {
+            agendamento.setClienteCompareceu(false);
+        } else {
+            agendamento.setPrestadorCompareceu(false);
+        }
+        agendamento.setStatus(Agendamento.Status.CANCELADO);
+        notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
+            user.getName() + " registrou que você não compareceu ao serviço de " + quando
+                + ". O registro aparece no seu histórico de comparecimento.",
+            "/pages/agendamentos.html");
+        return toResponseDTO(agendamentoRepository.save(agendamento));
+    }
+
     @Transactional(readOnly = true)
     public List<AgendamentoResponseDTO> listarMeus(User user) {
         if (user.getRole() == User.Role.PRESTADOR) {
@@ -120,6 +262,18 @@ public class AgendamentoService {
         }
         return agendamentoRepository.findByClienteOrderByDataAscHoraInicioAsc(user).stream()
             .map(this::toResponseDTO)
+            .collect(Collectors.toList());
+    }
+
+    /** Serviços concluídos recentemente que o cliente ainda não avaliou (o site pede a avaliação na tela principal). */
+    @Transactional(readOnly = true)
+    public List<AgendamentoResponseDTO> listarPendentesDeAvaliacao(User cliente) {
+        return agendamentoRepository
+            .findByClienteAndStatusAndDataGreaterThanEqualOrderByDataDescHoraInicioDesc(
+                cliente, Agendamento.Status.CONCLUIDO, LocalDate.now().minusDays(DIAS_PARA_AVALIAR))
+            .stream()
+            .map(this::toResponseDTO)
+            .filter(a -> !a.isAvaliado())
             .collect(Collectors.toList());
     }
 
@@ -155,6 +309,36 @@ public class AgendamentoService {
         }
     }
 
+    private boolean ehPrestador(Agendamento agendamento, User user) {
+        return agendamento.getPrestador().getUsuario().getId().equals(user.getId());
+    }
+
+    private User outraParte(Agendamento agendamento, User user) {
+        return ehPrestador(agendamento, user) ? agendamento.getCliente() : agendamento.getPrestador().getUsuario();
+    }
+
+    private void verificarAberto(Agendamento agendamento) {
+        if (!AntiFuroRegras.estaAtivo(agendamento)) {
+            throw new BusinessException("Este agendamento já foi encerrado");
+        }
+    }
+
+    /** Remarcou: o lembrete, a confirmação e o "a caminho" começam de novo para o novo horário. */
+    private void zerarAvisos(Agendamento agendamento) {
+        agendamento.setLembreteEnviadoEm(null);
+        agendamento.setAlertaSemConfirmacaoEm(null);
+        agendamento.setConfirmadoPrestadorEm(null);
+        agendamento.setConfirmadoClienteEm(null);
+        agendamento.setAvisoCaminhoEm(null);
+        agendamento.setPrevisaoChegadaMin(null);
+    }
+
+    /** "amanhã às 09:00", "hoje às 14:00" ou "12/05 às 09:00". */
+    static String quando(Agendamento agendamento, LocalDateTime agora) {
+        String dia = AntiFuroRegras.rotuloDia(agendamento.getData(), agora.toLocalDate()).toLowerCase();
+        return dia + " às " + AntiFuroRegras.formatarHora(agendamento.getHoraInicio());
+    }
+
     private Agendamento findAgendamento(UUID id) {
         return agendamentoRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Agendamento", "id", id));
@@ -177,16 +361,31 @@ public class AgendamentoService {
     }
 
     private AgendamentoResponseDTO toResponseDTO(Agendamento a) {
+        LocalDateTime agora = AntiFuroRegras.agora();
         return AgendamentoResponseDTO.builder()
             .id(a.getId())
             .prestadorId(a.getPrestador().getId())
             .prestadorNome(a.getPrestador().getUsuario().getName())
+            .categoria(a.getPrestador().getCategoria() != null ? a.getPrestador().getCategoria().name() : null)
             .clienteId(a.getCliente().getId())
             .clienteNome(a.getCliente().getName())
             .data(a.getData())
             .horaInicio(a.getHoraInicio())
             .horaFim(a.getHoraFim())
             .status(a.getStatus().name())
+            .avaliado(reviewRepository.existsByAgendamento(a))
+            .lembreteEnviado(a.getLembreteEnviadoEm() != null)
+            .confirmadoPrestador(a.getConfirmadoPrestadorEm() != null)
+            .confirmadoCliente(a.getConfirmadoClienteEm() != null)
+            .semConfirmacaoDoPrestador(a.getAlertaSemConfirmacaoEm() != null && a.getConfirmadoPrestadorEm() == null)
+            .avisoCaminhoEm(a.getAvisoCaminhoEm())
+            .previsaoChegadaMin(a.getPrevisaoChegadaMin())
+            .chegadaPrevista(AntiFuroRegras.chegadaPrevista(a))
+            .faltaLiberada(AntiFuroRegras.faltaLiberada(a, agora))
+            .prestadorCompareceu(a.getPrestadorCompareceu())
+            .clienteCompareceu(a.getClienteCompareceu())
+            .clienteServicosComparecidos(agendamentoRepository.countByClienteAndClienteCompareceuTrue(a.getCliente()))
+            .clienteServicosRegistrados(agendamentoRepository.countByClienteAndClienteCompareceuNotNull(a.getCliente()))
             .build();
     }
 }

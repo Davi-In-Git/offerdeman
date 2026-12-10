@@ -2,6 +2,7 @@ package com.offerdeman.dto;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,9 +32,22 @@ public class PrestadorResponseDTO {
     private String logradouro;
     private String descricao;
     private String fotoPerfil;
+
+    // Preço de referência como foi informado (para o formulário e a ordenação)...
+    private BigDecimal precoBase;
+    private String unidadePreco;
+    private String unidadePrecoLabel;
+    private String observacaoPreco;
+    // ...e em texto pronto para os cards: "A partir de R$ 180/diária" (null se não informou)
+    private String precoResumo;
+
     private boolean ativo;
     private boolean verificado;
     private Double mediaAvaliacoes;
     private Integer totalAvaliacoes;
     private Integer tempoMedioRespostaMinutos;
+
+    // "Compareceu a 18 de 19 serviços": informação pública, não punição
+    private long servicosComparecidos;
+    private long servicosRegistrados;
 }

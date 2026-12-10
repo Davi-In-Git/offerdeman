@@ -44,7 +44,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="#" onclick="logout()">Sair</a>
@@ -96,6 +95,10 @@
                         </div>
                         <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre o que você faz, sua experiência, horários de atendimento..." maxlength="2000"></textarea>
                     </div>
+                    <div class="form-group">
+                        <label>Preço de referência <span style="color:var(--gray-400);font-weight:400">(opcional)</span></label>
+                        <div id="precoReferencia">Carregando...</div>
+                    </div>
 
                     <div class="agenda-section">
                         <div class="agenda-toggle" onclick="toggleAgenda()">
@@ -123,6 +126,8 @@
         renderDotsMenu();
         const areasContainer = document.getElementById('areasAtendimento');
         montarSeletorAreas(areasContainer);
+        const precoContainer = document.getElementById('precoReferencia');
+        montarCampoPreco(precoContainer, null);
         preencherCategorias(document.getElementById('categoria'));
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
@@ -289,7 +294,7 @@
                 if (!res.ok) throw new Error(data.error || 'Erro ao enviar foto');
                 fotoPerfilUrl = data.url;
                 const preview = document.getElementById('photoPreview');
-                preview.innerHTML = '<img src="' + data.url + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+                preview.innerHTML = '<img src="' + escapeHtml(data.url) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
                 preview.style.border = 'none';
             } catch (err) {
                 alert(err.message);
@@ -336,6 +341,7 @@
                 if (!areas.atendeTodoDf && areas.regioesInteiras.length === 0 && areas.locais.length === 0) {
                     throw new Error('Escolha pelo menos um local onde você atende');
                 }
+                const preco = lerCampoPreco(precoContainer);
 
                 // Dia marcado na agenda sem nenhum horário: avisa em vez de ignorar em silêncio
                 const diasSemHorario = DIAS_AGENDA
@@ -358,6 +364,7 @@
                         cep: document.getElementById('cep').value,
                         logradouro: document.getElementById('logradouro').value,
                         descricao: document.getElementById('descricao').value,
+                        ...preco,
                         fotoPerfil: fotoPerfilUrl || null
                     })
                 });

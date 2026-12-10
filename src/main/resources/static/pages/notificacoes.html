@@ -20,7 +20,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
         </nav>
@@ -78,14 +77,14 @@
                     <div class="notif-item" style="padding:16px 0;border-bottom:1px solid var(--gray-100);display:flex;align-items:center;gap:12px;cursor:${n.link ? 'pointer' : 'default'};background:${n.lida ? 'transparent' : 'var(--primary-light)'};border-radius:var(--radius-sm);padding-left:${n.lida ? '0' : '12px'};padding-right:${n.lida ? '0' : '12px'}" ${n.link ? `onclick="abrir('${n.id}','${n.link}')"` : ''} title="${n.link ? 'Clique para abrir' : ''}">
                         <span style="font-size:1.4rem;flex-shrink:0">${iconeTipo(n.tipo)}</span>
                         <div style="flex:1;min-width:0">
-                            <div style="font-size:0.95rem;font-weight:${n.lida ? '500' : '700'};color:var(--black)">${n.mensagem}</div>
+                            <div style="font-size:0.95rem;font-weight:${n.lida ? '500' : '700'};color:var(--black)">${escapeHtml(n.mensagem)}</div>
                             <div style="font-size:0.8rem;color:var(--gray-400);margin-top:2px">${tempoRelativo(n.createdAt)}${n.lida ? '' : ' · nova'}</div>
                         </div>
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px;flex-shrink:0" onclick="event.stopPropagation();excluir('${n.id}')" title="Remover">×</span>
                     </div>
                 `).join('');
             } catch (err) {
-                list.innerHTML = '<p style="color:var(--danger);text-align:center;padding:32px 0">' + err.message + '</p>';
+                list.innerHTML = '<p style="color:var(--danger);text-align:center;padding:32px 0">' + escapeHtml(err.message) + '</p>';
             }
         }
 

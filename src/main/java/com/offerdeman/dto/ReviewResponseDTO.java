@@ -16,4 +16,6 @@ public class ReviewResponseDTO {
     private int rating;
     private String comment;
     private LocalDateTime createdAt;
+    // true quando a avaliação nasceu de um serviço contratado e concluído pelo Offerdeman
+    private boolean verificada;
 }

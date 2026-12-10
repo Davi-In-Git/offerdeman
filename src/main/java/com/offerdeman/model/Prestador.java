@@ -4,10 +4,12 @@ import lombok.*;
 import org.hibernate.annotations.GenericGenerator;
 
 import javax.persistence.*;
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -65,6 +67,17 @@ public class Prestador extends BaseEntity {
     @Column(length = 500)
     private String fotoPerfil;
 
+    // Preço de referência ("a partir de"): o prestador define; o valor final é combinado entre as partes.
+    @Column(precision = 10, scale = 2)
+    private BigDecimal precoBase;
+
+    @Column(length = 20)
+    @Enumerated(EnumType.STRING)
+    private UnidadePreco unidadePreco;
+
+    @Column(length = 200)
+    private String observacaoPreco;
+
     @Column(nullable = false)
     @Builder.Default
     private boolean ativo = true;
@@ -111,35 +124,52 @@ public class Prestador extends BaseEntity {
         return areas.size() == 1 ? areas.get(0) : areas.get(0) + " +" + (areas.size() - 1);
     }
 
+    /** Preço de referência em texto para os cards (ex.: "A partir de R$ 180/diária"); null se não informou. */
+    public String resumirPreco() {
+        if (precoBase == null || unidadePreco == null) return null;
+        Locale ptBr = new Locale("pt", "BR");
+        boolean inteiro = precoBase.stripTrailingZeros().scale() <= 0;
+        String valor = inteiro
+            ? String.format(ptBr, "%,.0f", precoBase)
+            : String.format(ptBr, "%,.2f", precoBase);
+        return "A partir de R$ " + valor + "/" + unidadePreco.getSufixo();
+    }
+
+    /** Como o prestador cobra o preço de referência. "label" aparece no formulário; "sufixo" depois da barra no card. */
+    public enum UnidadePreco {
+        HORA("Por hora", "hora"),
+        DIARIA("Por diária de 8 h", "diária"),
+        VISITA("Por visita técnica", "visita"),
+        SERVICO("Por serviço", "serviço");
+
+        private final String label;
+        private final String sufixo;
+
+        UnidadePreco(String label, String sufixo) {
+            this.label = label;
+            this.sufixo = sufixo;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getSufixo() {
+            return sufixo;
+        }
+    }
+
     /**
      * Serviços que o site oferece. "label" é o nome mostrado nas telas, "icone" o emoji do serviço e
      * "destaque" diz se aparece nos atalhos em destaque (os demais ficam em "Mostrar todos os serviços").
-     * Para incluir um novo serviço, basta acrescentá-lo aqui (antes de OUTROS, que fica sempre por último):
+     * Para incluir um novo serviço, basta acrescentá-lo aqui:
      * a lista de serviços de todas as telas vem de GET /api/categorias.
      */
     public enum Categoria {
         DIARISTA("Diarista", "🧹", true),
         ELETRICISTA("Eletricista", "⚡", true),
         ENCANADOR("Encanador", "🔧", true),
-        PINTOR("Pintor", "🎨", true),
-
-        PEDREIRO("Pedreiro", "🧱", false),
-        MARCENEIRO("Marceneiro", "🪑", false),
-        JARDINEIRO("Jardineiro", "🌿", false),
-        CHAVEIRO("Chaveiro", "🔑", false),
-        MONTADOR_MOVEIS("Montador de móveis", "🛠️", false),
-        AR_CONDICIONADO("Ar-condicionado", "❄️", false),
-        DEDETIZACAO("Dedetização", "🐜", false),
-        BABA("Babá", "👶", false),
-        CUIDADOR_IDOSOS("Cuidador de idosos", "👵", false),
-        COZINHEIRO("Cozinheiro(a)", "🍳", false),
-        FESTAS("Festas e eventos", "🎉", false),
-        MUDANCAS("Mudanças e fretes", "🚚", false),
-        INFORMATICA("Técnico de informática", "💻", false),
-        AULAS_PARTICULARES("Aulas particulares", "📚", false),
-        PETS("Pet sitter e passeador", "🐶", false),
-
-        OUTROS("Outros", "✨", true);
+        PINTOR("Pintor", "🎨", true);
 
         private final String label;
         private final String icone;

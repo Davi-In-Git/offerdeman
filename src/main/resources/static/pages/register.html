@@ -20,7 +20,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
@@ -74,7 +73,17 @@
         renderDotsMenu();
         const params = new URLSearchParams(window.location.search);
         const isPrestador = params.get('role') === 'prestador';
-        const redirectUrl = params.get('redirect') || '';
+        // Só volta para páginas do próprio site: recusa "javascript:..." e endereços de outros sites
+        function destinoSeguro(url) {
+            if (!url) return '';
+            try {
+                const u = new URL(url, window.location.origin);
+                if (u.origin !== window.location.origin) return '';
+                u.searchParams.set('cadastro', 'ok');
+                return u.pathname + u.search + u.hash;
+            } catch (e) { return ''; }
+        }
+        const redirectUrl = destinoSeguro(params.get('redirect') || '');
         const roleInput = document.getElementById('role');
         roleInput.value = isPrestador ? 'prestador' : 'consumidor';
 
@@ -128,7 +137,7 @@
                 if (data.role === 'Prestador de Serviço') {
                     window.location.href = '/pages/completar-perfil.html';
                 } else if (redirectUrl) {
-                    window.location.href = redirectUrl + (redirectUrl.includes('?') ? '&' : '?') + 'cadastro=ok';
+                    window.location.href = redirectUrl;
                 } else {
                     window.location.href = '/?welcome=true';
                 }

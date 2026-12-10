@@ -25,6 +25,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final NotificationService notificationService;
+    private final ChatSafetyService chatSafetyService;
 
     @Transactional
     public MessageResponseDTO enviar(UUID conversationId, MessageRequestDTO dto, User sender) {
@@ -43,6 +44,7 @@ public class MessageService {
             .sender(sender)
             .content(dto.getContent())
             .timestamp(LocalDateTime.now())
+            .alerta(chatSafetyService.analisar(dto.getContent()))
             .build();
 
         MessageResponseDTO responseDTO = toResponseDTO(messageRepository.save(message));
@@ -82,6 +84,7 @@ public class MessageService {
             .senderNome(m.getSender().getName())
             .content(m.getContent())
             .timestamp(m.getTimestamp())
+            .alerta(m.getAlerta() == null ? null : m.getAlerta().name())
             .build();
     }
 }

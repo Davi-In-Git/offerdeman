@@ -7,12 +7,14 @@ import com.offerdeman.exception.ResourceNotFoundException;
 import com.offerdeman.model.Prestador;
 import com.offerdeman.model.Review;
 import com.offerdeman.model.User;
+import com.offerdeman.repository.AgendamentoRepository;
 import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -27,6 +29,7 @@ public class PrestadorService {
 
     private final PrestadorRepository prestadorRepository;
     private final ReviewRepository reviewRepository;
+    private final AgendamentoRepository agendamentoRepository;
     private final RespostaService respostaService;
     private final DisponibilidadeService disponibilidadeService;
 
@@ -51,6 +54,7 @@ public class PrestadorService {
             .ativo(true)
             .build();
         aplicarAreas(prestador, dto);
+        aplicarPreco(prestador, dto);
 
         return toResponseDTO(prestadorRepository.save(prestador));
     }
@@ -66,6 +70,7 @@ public class PrestadorService {
 
         if (dto.getCategoria() != null) prestador.setCategoria(parseCategoria(dto.getCategoria()));
         aplicarAreas(prestador, dto);
+        aplicarPreco(prestador, dto);
         if (dto.getCep() != null) prestador.setCep(dto.getCep());
         if (dto.getLogradouro() != null) prestador.setLogradouro(dto.getLogradouro());
         if (dto.getDescricao() != null) prestador.setDescricao(dto.getDescricao());
@@ -170,6 +175,34 @@ public class PrestadorService {
         prestador.setLocais(locais);
     }
 
+    // Preço de referência: só mexe quando o pedido traz algum dos três campos (o front sempre manda os três).
+    // Sem precoBase, o preço é apagado; com precoBase a unidade é obrigatória.
+    private void aplicarPreco(Prestador prestador, PrestadorRequestDTO dto) {
+        if (dto.getPrecoBase() == null && dto.getUnidadePreco() == null && dto.getObservacaoPreco() == null) return;
+
+        if (dto.getPrecoBase() == null) {
+            prestador.setPrecoBase(null);
+            prestador.setUnidadePreco(null);
+            prestador.setObservacaoPreco(null);
+            return;
+        }
+
+        if (dto.getUnidadePreco() == null || dto.getUnidadePreco().isBlank()) {
+            throw new BusinessException("Escolha como você cobra o preço (por hora, por diária, por visita ou por serviço)");
+        }
+        Prestador.UnidadePreco unidade;
+        try {
+            unidade = Prestador.UnidadePreco.valueOf(dto.getUnidadePreco().trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Unidade de preço inválida: " + dto.getUnidadePreco());
+        }
+
+        String observacao = dto.getObservacaoPreco() == null ? null : dto.getObservacaoPreco().trim();
+        prestador.setPrecoBase(dto.getPrecoBase().setScale(2, RoundingMode.HALF_UP));
+        prestador.setUnidadePreco(unidade);
+        prestador.setObservacaoPreco(observacao == null || observacao.isEmpty() ? null : observacao);
+    }
+
     private Prestador.Categoria parseCategoria(String value) {
         try {
             return Prestador.Categoria.valueOf(value.toUpperCase());
@@ -199,11 +232,18 @@ public class PrestadorService {
             .logradouro(prestador.getLogradouro())
             .descricao(prestador.getDescricao())
             .fotoPerfil(prestador.getFotoPerfil())
+            .precoBase(prestador.getPrecoBase())
+            .unidadePreco(prestador.getUnidadePreco() != null ? prestador.getUnidadePreco().name() : null)
+            .unidadePrecoLabel(prestador.getUnidadePreco() != null ? prestador.getUnidadePreco().getLabel() : null)
+            .observacaoPreco(prestador.getObservacaoPreco())
+            .precoResumo(prestador.resumirPreco())
             .ativo(prestador.isAtivo())
             .verificado(prestador.isVerificado())
             .mediaAvaliacoes(media)
             .totalAvaliacoes(reviews.size())
             .tempoMedioRespostaMinutos(respostaService.calcularTempoMedioMinutos(prestador))
+            .servicosComparecidos(agendamentoRepository.countByPrestadorAndPrestadorCompareceuTrue(prestador))
+            .servicosRegistrados(agendamentoRepository.countByPrestadorAndPrestadorCompareceuNotNull(prestador))
             .build();
     }
 }

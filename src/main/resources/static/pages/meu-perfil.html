@@ -29,7 +29,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
@@ -91,6 +90,10 @@
                         <textarea id="descricao" rows="4" placeholder="Conte um pouco sobre seus serviços..." maxlength="2000"></textarea>
                     </div>
                     <div class="form-group">
+                        <label>Preço de referência <span style="color:var(--gray-400);font-weight:400">(opcional)</span></label>
+                        <div id="precoReferencia">Carregando...</div>
+                    </div>
+                    <div class="form-group">
                         <label class="toggle-label">
                             <input type="checkbox" id="toggleAtivo">
                             <span style="margin-left:8px">Anúncio ativo — <span id="statusText">apareço nas buscas</span></span>
@@ -115,6 +118,7 @@
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
         const areasContainer = document.getElementById('areasAtendimento');
+        const precoContainer = document.getElementById('precoReferencia');
         const isCliente = user.role === 'Cliente';
 
         // Cliente: escolhe onde mora. A lista precisa carregar antes de selecionar o local salvo.
@@ -213,7 +217,7 @@
 
         if (user.fotoPerfil) {
             const preview = document.getElementById('photoPreview');
-            preview.innerHTML = '<img src="' + user.fotoPerfil + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+            preview.innerHTML = '<img src="' + escapeHtml(user.fotoPerfil) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
             preview.style.border = 'none';
         }
 
@@ -234,7 +238,7 @@
                 if (!res.ok) throw new Error(data.error || 'Erro ao enviar foto');
                 fotoUrl = data.url;
                 const preview = document.getElementById('photoPreview');
-                preview.innerHTML = '<img src="' + data.url + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+                preview.innerHTML = '<img src="' + escapeHtml(data.url) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
                 preview.style.border = 'none';
             } catch (err) {
                 alert(err.message);
@@ -268,6 +272,7 @@
                 }
 
                 await montarSeletorAreas(areasContainer, prestadorAtual);
+                await montarCampoPreco(precoContainer, prestadorAtual);
                 document.getElementById('logradouro').value = prestadorAtual.logradouro || '';
                 document.getElementById('descricao').value = prestadorAtual.descricao || '';
                 document.getElementById('toggleAtivo').checked = prestadorAtual.ativo;
@@ -313,6 +318,8 @@
                 if (areas && !areas.atendeTodoDf && areas.regioesInteiras.length === 0 && areas.locais.length === 0) {
                     throw new Error('Escolha pelo menos um local onde você atende');
                 }
+                // Também confere o preço antes de salvar qualquer coisa
+                const preco = areas ? lerCampoPreco(precoContainer) : null;
 
                 const updated = await apiRequest('/users/' + user.id, {
                     method: 'PUT',
@@ -328,6 +335,7 @@
                         cep: document.getElementById('userCep').value.trim() || prestadorAtual.cep,
                         logradouro: document.getElementById('logradouro').value,
                         descricao: document.getElementById('descricao').value,
+                        ...preco,
                         ativo: document.getElementById('toggleAtivo').checked,
                         fotoPerfil: fotoUrl || prestadorAtual.fotoPerfil
                     };

@@ -74,7 +74,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
@@ -132,9 +131,13 @@
                 <select id="ordenar" onchange="aplicarFiltros()">
                     <option value="relevancia">Mais relevantes</option>
                     <option value="avaliacao">Melhor avaliados</option>
-                    <option value="preco" disabled title="Ainda não há preço por profissional no sistema">Menor preço (em breve)</option>
+                    <option value="preco">Menor preço</option>
                     <option value="distancia" disabled title="Ainda não há dados de distância por profissional no sistema">Mais próximo (em breve)</option>
                 </select>
+            </div>
+            <div class="form-group" id="grupoUnidadePreco" style="display:none">
+                <label for="unidadePrecoOrdem">Comparar preço</label>
+                <select id="unidadePrecoOrdem" onchange="aplicarFiltros()"></select>
             </div>
         </div>
 
@@ -151,6 +154,7 @@
         <div class="explorar-resultado-header">
             <h2 class="section-title" id="resultsHeading">Profissionais disponíveis</h2>
         </div>
+        <p id="dicaPreco" style="display:none;color:var(--gray-500);font-size:0.85rem;margin:-8px 0 16px"></p>
         <div class="prestadores-grid" id="resultsGrid" role="list" aria-live="polite" aria-busy="true">
             <p style="color:var(--gray-400)">Carregando...</p>
         </div>
@@ -283,7 +287,10 @@
             if (daUrl && categorias.some(c => c.value === daUrl)) categoriaSelecionada = daUrl;
             renderChips();
             renderTodosServicos();
-            if (params.get('todos') === '1') alternarTodosServicos(true);
+            // Com todos os serviços já nos atalhos acima, "Mostrar todos os serviços" não teria o que mostrar
+            const temServicoForaDosAtalhos = categorias.some(c => !c.destaque);
+            document.querySelector('.todos-servicos-acao').style.display = temServicoForaDosAtalhos ? '' : 'none';
+            if (temServicoForaDosAtalhos && params.get('todos') === '1') alternarTodosServicos(true);
         }
 
         async function buscarEstimativa(categoria) {
@@ -367,8 +374,55 @@
                 aplicarFiltros();
             } catch (err) {
                 grid.setAttribute('aria-busy', 'false');
-                grid.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+                grid.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
             }
+        }
+
+        // "Menor preço" só compara quem cobra do mesmo jeito (hora com hora, diária com diária...): o cliente escolhe
+        // a unidade (por padrão a mais comum na lista). Depois vêm quem cobra de outro jeito e, por último, quem não informou preço.
+        function ordenarPorPreco(lista) {
+            const seletor = document.getElementById('unidadePrecoOrdem');
+            const grupo = document.getElementById('grupoUnidadePreco');
+            const dica = document.getElementById('dicaPreco');
+            const porNota = (a, b) => (b.mediaAvaliacoes || 0) - (a.mediaAvaliacoes || 0);
+
+            const unidades = new Map(); // valor -> { label, total }
+            lista.forEach(p => {
+                if (p.precoBase == null || !p.unidadePreco) return;
+                const u = unidades.get(p.unidadePreco) || { label: p.unidadePrecoLabel || p.unidadePreco, total: 0 };
+                u.total++;
+                unidades.set(p.unidadePreco, u);
+            });
+
+            dica.style.display = 'block';
+            if (unidades.size === 0) {
+                grupo.style.display = 'none';
+                dica.textContent = 'Nenhum profissional desta lista informou preço de referência ainda.';
+                return lista.slice().sort(porNota);
+            }
+
+            const anterior = seletor.value;
+            seletor.innerHTML = '';
+            unidades.forEach((u, valor) => {
+                const opt = document.createElement('option');
+                opt.value = valor;
+                opt.textContent = u.label;
+                seletor.appendChild(opt);
+            });
+            seletor.value = unidades.has(anterior)
+                ? anterior
+                : [...unidades.entries()].sort((a, b) => b[1].total - a[1].total)[0][0];
+            grupo.style.display = '';
+
+            const unidade = seletor.value;
+            const faixa = p => p.precoBase != null && p.unidadePreco === unidade ? 0 : (p.precoBase != null ? 1 : 2);
+            dica.textContent = 'Do menor para o maior preço (' + unidades.get(unidade).label.toLowerCase()
+                + '). Quem cobra de outro jeito ou não informou preço aparece depois.';
+            return lista.slice().sort((a, b) => {
+                const fa = faixa(a), fb = faixa(b);
+                if (fa !== fb) return fa - fb;
+                return fa === 0 ? a.precoBase - b.precoBase : porNota(a, b);
+            });
         }
 
         function aplicarFiltros() {
@@ -391,6 +445,12 @@
             if (ordenar === 'avaliacao') {
                 lista = lista.slice().sort((a, b) => (b.mediaAvaliacoes || 0) - (a.mediaAvaliacoes || 0));
             }
+            if (ordenar === 'preco') {
+                lista = ordenarPorPreco(lista);
+            } else {
+                document.getElementById('grupoUnidadePreco').style.display = 'none';
+                document.getElementById('dicaPreco').style.display = 'none';
+            }
 
             grid.setAttribute('aria-busy', 'false');
 
@@ -405,16 +465,17 @@
             grid.innerHTML = lista.map(p => `
                 <div class="prestador-card" role="listitem">
                     <a class="card-link" href="/pages/prestador-detalhe.html?id=${p.id}">
-                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
-                        <h3>${p.usuarioNome}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
+                        <h3>${escapeHtml(p.usuarioNome)}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
                             <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
-                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
+                            <span class="tag regiao" title="Atende em: ${escapeHtml((p.areasAtendimento || []).join(', '))}">${escapeHtml(p.areasResumo || 'Local não informado')}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         <span style="font-size:0.82rem;color:var(--gray-500)">${p.totalAvaliacoes || 0} avaliaç${p.totalAvaliacoes === 1 ? 'ão' : 'ões'}</span>
+                        ${precoRefHtml(p)}
                         ${respostaBadge(p.tempoMedioRespostaMinutos)}
-                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                        <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </a>
                 </div>
             `).join('');

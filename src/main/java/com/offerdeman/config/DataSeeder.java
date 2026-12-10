@@ -17,19 +17,38 @@ import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.ReviewRepository;
 import com.offerdeman.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+/**
+ * Dados de teste para desenvolvimento local. Nunca roda no perfil "prod" e pode ser desligado com
+ * APP_SEED_ENABLED=false. Os usuários de demonstração usam a senha 123456; a do admin é sorteada
+ * (ou vem de SEED_ADMIN_PASSWORD) e aparece no log ao iniciar.
+ */
+@Slf4j
 @Component
+@Profile("!prod")
+@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class DataSeeder implements CommandLineRunner {
+
+    private static final String SENHA_DEMO = "123456";
+
+    @Value("${app.seed.admin-password:}")
+    private String senhaAdminConfigurada;
 
     private final UserRepository userRepository;
     private final PrestadorRepository prestadorRepository;
@@ -45,46 +64,54 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         if (userRepository.count() > 0) return;
 
-        // Admin de desenvolvimento, só para testar endpoints restritos a ROLE_ADMIN localmente
+        // Admin de desenvolvimento, só para testar endpoints restritos a ROLE_ADMIN localmente.
+        // A senha não fica escrita no código: é sorteada a cada início (ou vem de SEED_ADMIN_PASSWORD).
+        String senhaAdmin = senhaAdminConfigurada == null || senhaAdminConfigurada.isBlank()
+            ? gerarSenhaAleatoria() : senhaAdminConfigurada;
         userRepository.save(User.builder()
             .name("Admin Offerdeman")
             .email("admin@offerdeman.com")
-            .password(passwordEncoder.encode("admin123"))
+            .password(passwordEncoder.encode(senhaAdmin))
             .role(User.Role.ROLE_ADMIN)
             .active(true).build());
+        log.warn("\n==============================================================\n"
+            + " CONTA DE ADMIN DE TESTE (só desenvolvimento)\n"
+            + "   e-mail: admin@offerdeman.com\n"
+            + "   senha:  {}\n"
+            + "==============================================================", senhaAdmin);
 
         User u1 = userRepository.save(User.builder()
             .name("Carlos Silva")
             .email("carlos@email.com")
-            .password(passwordEncoder.encode("123456"))
+            .password(passwordEncoder.encode(SENHA_DEMO))
             .role(User.Role.PRESTADOR)
             .active(true).build());
 
         User u2 = userRepository.save(User.builder()
             .name("Ana Oliveira")
             .email("ana@email.com")
-            .password(passwordEncoder.encode("123456"))
+            .password(passwordEncoder.encode(SENHA_DEMO))
             .role(User.Role.PRESTADOR)
             .active(true).build());
 
         User u3 = userRepository.save(User.builder()
             .name("João Santos")
             .email("joao@email.com")
-            .password(passwordEncoder.encode("123456"))
+            .password(passwordEncoder.encode(SENHA_DEMO))
             .role(User.Role.PRESTADOR)
             .active(true).build());
 
         User u4 = userRepository.save(User.builder()
             .name("Maria Costa")
             .email("maria@email.com")
-            .password(passwordEncoder.encode("123456"))
+            .password(passwordEncoder.encode(SENHA_DEMO))
             .role(User.Role.PRESTADOR)
             .active(true).build());
 
         User u5 = userRepository.save(User.builder()
             .name("Pedro Almeida")
             .email("pedro@email.com")
-            .password(passwordEncoder.encode("123456"))
+            .password(passwordEncoder.encode(SENHA_DEMO))
             .role(User.Role.PRESTADOR)
             .active(true).build());
 
@@ -95,6 +122,8 @@ public class DataSeeder implements CommandLineRunner {
             .locais(setDeLocais(Prestador.RegiaoAtendimento.LAGO_SUL, Prestador.RegiaoAtendimento.LAGO_NORTE))
             .cep("70000-010").logradouro("CLS 101, Bloco A")
             .descricao("Eletricista com 10 anos de experiência. Faço instalações, reparos e manutenção elétrica residencial e comercial.")
+            .precoBase(new BigDecimal("150.00")).unidadePreco(Prestador.UnidadePreco.VISITA)
+            .observacaoPreco("Visita com diagnóstico. Material cobrado à parte.")
             .ativo(true).verificado(true).build());
 
         Prestador p2 = prestadorRepository.save(Prestador.builder()
@@ -104,6 +133,8 @@ public class DataSeeder implements CommandLineRunner {
             .locais(setDeLocais(Prestador.RegiaoAtendimento.SAMAMBAIA_SUL, Prestador.RegiaoAtendimento.AGUAS_CLARAS))
             .cep("72000-100").logradouro("QNB 12, Casa 5")
             .descricao("Diarista dedicada e eficiente. Realizo limpeza pesada, organização e faxina geral. Atendo com material incluso.")
+            .precoBase(new BigDecimal("180.00")).unidadePreco(Prestador.UnidadePreco.DIARIA)
+            .observacaoPreco("Material de limpeza por conta do cliente.")
             .ativo(true).build());
 
         Prestador p3 = prestadorRepository.save(Prestador.builder()
@@ -122,33 +153,37 @@ public class DataSeeder implements CommandLineRunner {
                 Prestador.RegiaoAtendimento.GUARA_I, Prestador.RegiaoAtendimento.GUARA_II))
             .cep("71900-300").logradouro("Rua 12, Lote 8, Apt 201")
             .descricao("Pintora com experiência em paredes, texturas e acabamentos finos. Trabalho com tintas de qualidade e segurança.")
+            .precoBase(new BigDecimal("300.00")).unidadePreco(Prestador.UnidadePreco.SERVICO)
+            .observacaoPreco("Para um cômodo pequeno. Tinta por conta do cliente.")
             .ativo(true).build());
 
         Prestador p5 = prestadorRepository.save(Prestador.builder()
-            .usuario(u5).categoria(Prestador.Categoria.OUTROS)
+            .usuario(u5).categoria(Prestador.Categoria.PINTOR)
             // Pedro atende todo o Distrito Federal
             .atendeTodoDf(true)
             .cep("71000-400").logradouro("QE 25, Bloco D, Loja 2")
-            .descricao("Serviços gerais: montagem de móveis, pequenos reparos, instalação de prateleiras e quadros. Orçamento sem compromisso.")
+            .descricao("Pintor residencial e comercial: paredes, muros, portas e janelas, com acabamento limpo. Orçamento sem compromisso.")
+            .precoBase(new BigDecimal("45.00")).unidadePreco(Prestador.UnidadePreco.HORA)
+            .observacaoPreco("Mínimo de 2 horas.")
             .ativo(true).build());
 
         // Ghost client users
         // Cada cliente mora num lugar diferente: assim dá pra ver a busca mostrando só quem atende o local dele
         User c1 = userRepository.save(User.builder()
             .name("Lucas Mendes").email("lucas@email.com").regiao(Prestador.RegiaoAtendimento.TAGUATINGA_NORTE)
-            .password(passwordEncoder.encode("123456")).role(User.Role.CONSUMIDOR).active(true).build());
+            .password(passwordEncoder.encode(SENHA_DEMO)).role(User.Role.CONSUMIDOR).active(true).build());
         User c2 = userRepository.save(User.builder()
             .name("Fernanda Rocha").email("fernanda@email.com").regiao(Prestador.RegiaoAtendimento.ASA_NORTE)
-            .password(passwordEncoder.encode("123456")).role(User.Role.CONSUMIDOR).active(true).build());
+            .password(passwordEncoder.encode(SENHA_DEMO)).role(User.Role.CONSUMIDOR).active(true).build());
         User c3 = userRepository.save(User.builder()
             .name("Rafael Lima").email("rafael@email.com").regiao(Prestador.RegiaoAtendimento.CEILANDIA_NORTE)
-            .password(passwordEncoder.encode("123456")).role(User.Role.CONSUMIDOR).active(true).build());
+            .password(passwordEncoder.encode(SENHA_DEMO)).role(User.Role.CONSUMIDOR).active(true).build());
         User c4 = userRepository.save(User.builder()
             .name("Juliana Castro").email("juliana@email.com").regiao(Prestador.RegiaoAtendimento.AGUAS_CLARAS)
-            .password(passwordEncoder.encode("123456")).role(User.Role.CONSUMIDOR).active(true).build());
+            .password(passwordEncoder.encode(SENHA_DEMO)).role(User.Role.CONSUMIDOR).active(true).build());
         User c5 = userRepository.save(User.builder()
             .name("Thiago Barbosa").email("thiago@email.com").regiao(Prestador.RegiaoAtendimento.SAMAMBAIA_SUL)
-            .password(passwordEncoder.encode("123456")).role(User.Role.CONSUMIDOR).active(true).build());
+            .password(passwordEncoder.encode(SENHA_DEMO)).role(User.Role.CONSUMIDOR).active(true).build());
 
         // Reviews for Carlos Silva (ELETRICISTA)
         reviewRepository.save(Review.builder().prestador(p1).cliente(c1).rating(5)
@@ -182,11 +217,11 @@ public class DataSeeder implements CommandLineRunner {
         reviewRepository.save(Review.builder().prestador(p4).cliente(c2).rating(4)
             .comment("Muito talentosa! Fez textura na sala e ficou maravilhoso. Só atrasou um dia na entrega.").build());
 
-        // Reviews for Pedro Almeida (OUTROS)
+        // Reviews for Pedro Almeida (PINTOR)
         reviewRepository.save(Review.builder().prestador(p5).cliente(c5).rating(5)
-            .comment("Pedro montou meus móveis de escritório com muita paciência e cuidado. Tudo no lugar certo!").build());
+            .comment("Pedro pintou meu escritório com muita paciência e cuidado. Acabamento perfeito!").build());
         reviewRepository.save(Review.builder().prestador(p5).cliente(c3).rating(4)
-            .comment("Bom profissional, fez reparos gerais aqui em casa. Preço acessível e trabalho bem feito.").build());
+            .comment("Bom profissional, pintou o quarto e a sala aqui em casa. Preço acessível e trabalho bem feito.").build());
 
         // Histórico de serviços concluídos (para estimativa de preço)
         // ELETRICISTA em ASA_SUL
@@ -225,14 +260,14 @@ public class DataSeeder implements CommandLineRunner {
         concluirPedido(p4, c1, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.AGUAS_CLARAS, "Pintura de cozinha e banheiro", 500);
         concluirPedido(p4, c2, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.TAGUATINGA_CENTRO, "Pintura de sala", 180);
 
-        // OUTROS em GUARA
-        concluirPedido(p5, c5, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Montagem de móveis", 80);
-        concluirPedido(p5, c3, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Instalação de prateleiras", 120);
-        concluirPedido(p5, c1, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Reparos gerais", 100);
-        concluirPedido(p5, c2, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Montagem de estante", 150);
-        concluirPedido(p5, c4, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Instalação de quadros", 90);
-        concluirPedido(p5, c5, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.GUARA_I, "Pequenos reparos", 130);
-        concluirPedido(p5, c1, Prestador.Categoria.OUTROS, Prestador.RegiaoAtendimento.ASA_NORTE, "Montagem de mesa", 110);
+        // PINTOR (Pedro) em GUARA
+        concluirPedido(p5, c5, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Pintura de quarto", 200);
+        concluirPedido(p5, c3, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Pintura de muro", 180);
+        concluirPedido(p5, c1, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Pintura de portas e janelas", 120);
+        concluirPedido(p5, c2, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Textura em sala", 250);
+        concluirPedido(p5, c4, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Retoque de paredes", 130);
+        concluirPedido(p5, c5, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.GUARA_I, "Pintura de varanda", 160);
+        concluirPedido(p5, c1, Prestador.Categoria.PINTOR, Prestador.RegiaoAtendimento.ASA_NORTE, "Pintura de apartamento pequeno", 450);
 
         // Disponibilidade padrão (2ª a sábado, das 08:00 às 18:00)
         for (Prestador p : new Prestador[]{p1, p2, p3, p4, p5}) {
@@ -272,10 +307,10 @@ public class DataSeeder implements CommandLineRunner {
         mensagem(conv5, u4, 1760, "Olá! Para esse tamanho ficaria R$ 220.");
 
         Conversation conv6 = conversationRepository.save(Conversation.builder().cliente(c5).prestador(p5).build());
-        mensagem(conv6, c5, 50, "Pedro, você monta estantes?");
-        mensagem(conv6, u5, 45, "Monta sim! Posso passar amanhã.");
+        mensagem(conv6, c5, 50, "Pedro, você pinta varanda?");
+        mensagem(conv6, u5, 45, "Pinto sim! Posso passar amanhã para ver o tamanho.");
         mensagem(conv6, c5, 40, "Beleza. Quanto fica?");
-        mensagem(conv6, u5, 33, "R$ 80 a primeira estante.");
+        mensagem(conv6, u5, 33, "Para uma varanda pequena, R$ 160 com material por minha conta.");
 
         // Notificações de exemplo
         notificationRepository.save(Notification.builder().usuario(u1).tipo("MENSAGEM")
@@ -290,6 +325,15 @@ public class DataSeeder implements CommandLineRunner {
         notificationRepository.save(Notification.builder().usuario(u3).tipo("MENSAGEM")
             .mensagem("Rafael Lima enviou uma nova mensagem")
             .link("/pages/chat.html?conversa=" + conv4.getId()).lida(true).build());
+    }
+
+    // 16 caracteres sem símbolos nem letras confundíveis (0/O, 1/l/I), fáceis de copiar do log
+    private static String gerarSenhaAleatoria() {
+        String alfabeto = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        SecureRandom sorteio = new SecureRandom();
+        StringBuilder senha = new StringBuilder();
+        for (int i = 0; i < 16; i++) senha.append(alfabeto.charAt(sorteio.nextInt(alfabeto.length())));
+        return senha.toString();
     }
 
     private static Set<String> setDeChaves(String... chaves) {

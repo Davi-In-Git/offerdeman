@@ -1,5 +1,6 @@
 package com.offerdeman.repository;
 
+import com.offerdeman.model.Agendamento;
 import com.offerdeman.model.Prestador;
 import com.offerdeman.model.Review;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +13,6 @@ import java.util.UUID;
 public interface ReviewRepository extends JpaRepository<Review, UUID> {
 
     List<Review> findByPrestadorOrderByCreatedAtDesc(Prestador prestador);
+
+    boolean existsByAgendamento(Agendamento agendamento);
 }

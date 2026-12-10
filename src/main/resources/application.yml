@@ -11,9 +11,11 @@ spring:
     username: sa
     password:
 
+  # Console do banco: desligado. Para depurar localmente, inicie com a variável H2_CONSOLE_ENABLED=true.
+  # (Nunca ligue num servidor publicado: dá acesso a todos os dados sem senha.)
   h2:
     console:
-      enabled: true
+      enabled: ${H2_CONSOLE_ENABLED:false}
       path: /h2-console
 
   jpa:
@@ -35,7 +37,9 @@ spring:
     time-zone: UTC
 
 jwt:
-  secret: ${JWT_SECRET:NE+g9VESKg4Y26glCClKKVjBFma2vzA0u0dfor66j2eL9RQKcFuiRbvVvzEml4R+}
+  # Chave que assina os logins. Nunca escreva o valor aqui: defina a variável de ambiente JWT_SECRET
+  # (mínimo 32 caracteres). Sem ela, o app usa uma chave aleatória que vale só até reiniciar.
+  secret: ${JWT_SECRET:}
   expiration: 86400000
 
 logging:
@@ -49,3 +53,8 @@ upload:
 app:
   anthropic:
     api-key: ${ANTHROPIC_API_KEY:}
+  seed:
+    # Dados de teste (usuários, pedidos, avaliações). Nunca rodam no perfil "prod".
+    enabled: ${APP_SEED_ENABLED:true}
+    # Senha do admin de teste; se vazia, é sorteada a cada início e aparece no log.
+    admin-password: ${SEED_ADMIN_PASSWORD:}

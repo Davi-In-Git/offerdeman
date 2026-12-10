@@ -31,7 +31,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
@@ -192,6 +191,7 @@
         preencherCategorias(document.getElementById('pedidoCategoria'));
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
+        else verificarAvaliacoesPendentes();
 
         // O pedido nasce no local onde o cliente mora (informado no cadastro): aqui só mostramos qual é.
         let localDoPedido = '';
@@ -277,7 +277,7 @@
                 }
 
                 if (p.fotoPerfil) {
-                    document.getElementById('previewAvatar').innerHTML = '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+                    document.getElementById('previewAvatar').innerHTML = '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
                 } else {
                     document.getElementById('previewAvatar').textContent = user.name.charAt(0).toUpperCase();
                 }
@@ -305,10 +305,10 @@
                     <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--gray-100)">
                         <div style="flex:1;cursor:pointer" onclick="window.location.href='/pages/chat.html?conversa=${c.id}'">
                             <div style="display:flex;justify-content:space-between;align-items:center">
-                                <strong>${c.clienteNome}</strong>
+                                <strong>${escapeHtml(c.clienteNome)}</strong>
                                 <span style="font-size:0.8rem;color:var(--gray-400)">${c.ultimaAtualizacao ? new Date(c.ultimaAtualizacao).toLocaleString('pt-BR') : ''}</span>
                             </div>
-                            <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${c.ultimaMensagem || 'Nenhuma mensagem ainda'}</div>
+                            <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${escapeHtml(c.ultimaMensagem || 'Nenhuma mensagem ainda')}</div>
                         </div>
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir">×</span>
                     </div>
@@ -353,14 +353,15 @@
                 }
                 grid.innerHTML = filtrados.slice(0, 3).map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
-                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
-                        <h3>${p.usuarioNome}</h3>
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
+                        <h3>${escapeHtml(p.usuarioNome)}</h3>
                         <div class="tags">
                             <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
-                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
+                            <span class="tag regiao" title="Atende em: ${escapeHtml((p.areasAtendimento || []).join(', '))}">${escapeHtml(p.areasResumo || 'Local não informado')}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
-                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                        ${precoRefHtml(p)}
+                        <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </div>
                 `).join('');
             } catch (err) {
@@ -380,7 +381,7 @@
                 container.innerHTML = pedidos.map(p => `
                     <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--gray-100)">
                         <div style="flex:1">
-                            <div style="font-weight:600;color:var(--black)">${p.descricao || 'Pedido'}</div>
+                            <div style="font-weight:600;color:var(--black)">${escapeHtml(p.descricao || 'Pedido')}</div>
                             <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${formatarRegiao(p.regiao)} · ${new Date(p.createdAt).toLocaleDateString('pt-BR')}</div>
                         </div>
                         <a href="/pages/propostas.html?pedido=${p.id}" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:8px 16px;text-decoration:none;font-size:0.85rem">Fazer proposta</a>
@@ -403,10 +404,10 @@
                     <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--gray-100)">
                         <div style="flex:1;cursor:pointer" onclick="window.location.href='/pages/propostas.html?pedido=${p.id}'">
                             <div style="display:flex;justify-content:space-between;align-items:center">
-                                <strong>${p.descricao || 'Pedido'}</strong>
+                                <strong>${escapeHtml(p.descricao || 'Pedido')}</strong>
                                 <span style="font-size:0.75rem;padding:2px 10px;border-radius:var(--radius-full);background:${p.status === 'ABERTO' ? 'var(--success-light)' : 'var(--gray-200)'};color:${p.status === 'ABERTO' ? '#065f46' : 'var(--gray-600)'}">${p.status === 'ABERTO' ? 'Aberto' : p.status === 'EM_ANDAMENTO' ? 'Em andamento' : p.status === 'CONCLUIDO' ? 'Concluído' : 'Cancelado'}</span>
                             </div>
-                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${p.categoriaLabel || formatarCategoria(p.categoria)} · ${formatarRegiao(p.regiao)}${p.prestadorNome ? ' · ' + p.prestadorNome : ''}</div>
+                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${p.categoriaLabel || formatarCategoria(p.categoria)} · ${formatarRegiao(p.regiao)}${p.prestadorNome ? ' · ' + escapeHtml(p.prestadorNome) : ''}</div>
                         </div>
                         ${p.status === 'ABERTO' ? '<a href="/pages/propostas.html?pedido=' + p.id + '" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:8px 16px;text-decoration:none;font-size:0.85rem">Ver propostas</a>' : ''}
                     </div>
@@ -474,10 +475,10 @@
                     <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--gray-100)">
                         <div style="flex:1;cursor:pointer" onclick="window.location.href='/pages/chat.html?conversa=${c.id}'">
                             <div style="display:flex;justify-content:space-between;align-items:center">
-                                <strong>${c.prestadorNome}</strong>
+                                <strong>${escapeHtml(c.prestadorNome)}</strong>
                                 <span style="font-size:0.8rem;color:var(--gray-400)">${c.ultimaAtualizacao ? new Date(c.ultimaAtualizacao).toLocaleString('pt-BR') : ''}</span>
                             </div>
-                            <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${c.ultimaMensagem || 'Nenhuma mensagem ainda'}</div>
+                            <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${escapeHtml(c.ultimaMensagem || 'Nenhuma mensagem ainda')}</div>
                         </div>
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir">×</span>
                     </div>

@@ -3,6 +3,7 @@ package com.offerdeman.dto;
 import lombok.*;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.Size;
 
 @Getter
 @Setter
@@ -10,5 +11,6 @@ import javax.validation.constraints.NotBlank;
 @AllArgsConstructor
 public class MessageRequestDTO {
     @NotBlank(message = "Conteúdo da mensagem é obrigatório")
+    @Size(max = 2000, message = "A mensagem deve ter no máximo 2000 caracteres")
     private String content;
 }

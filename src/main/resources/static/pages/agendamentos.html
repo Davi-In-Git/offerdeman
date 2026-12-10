@@ -21,6 +21,25 @@
         .mini-btn.success { background:var(--success);color:var(--white) }
         .mini-btn.gray { background:var(--gray-200);color:var(--gray-700) }
         .mini-btn.danger { background:var(--danger-light);color:var(--danger) }
+
+        /* Anti-furo: lembrete da véspera, "a caminho" e histórico de comparecimento */
+        .agendamento-card { position:relative }
+        .af-linha { flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);font-size:0.9rem }
+        .af-linha p { margin:0;flex:1;min-width:200px;color:inherit }
+        .af-aviso { background:#fef3c7;color:#92400e }
+        .af-ok { background:var(--success-light);color:#065f46 }
+        .af-caminho { background:var(--primary-light);color:#1e40af }
+        .af-falta { background:var(--danger-light);color:var(--danger) }
+        .af-historico { font-size:0.8rem;color:var(--gray-500);margin:2px 0 }
+        .af-previsoes { display:flex;gap:6px;flex-wrap:wrap }
+
+        .remarcar-overlay { position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px }
+        .remarcar-card { background:var(--white);border-radius:var(--radius-md);padding:24px;max-width:420px;width:100%;max-height:90vh;overflow:auto }
+        .remarcar-card h3 { margin:0 0 4px }
+        .remarcar-card input[type=date] { width:100%;padding:10px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);margin:10px 0;font-size:1rem }
+        .remarcar-slots { display:flex;flex-wrap:wrap;gap:8px;margin-top:8px }
+        .remarcar-slot { padding:10px 16px;background:var(--primary-light);color:#1e40af;border:2px solid var(--primary);border-radius:var(--radius-full);font-weight:600;cursor:pointer }
+        .remarcar-slot:hover { background:var(--primary);color:var(--white) }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -37,7 +56,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
         </nav>
@@ -87,24 +105,34 @@
 
             function card(a) {
                 const acoes = [];
+                const ativo = a.status === 'PENDENTE' || a.status === 'CONFIRMADO';
                 if (isPrestador) {
                     if (a.status === 'PENDENTE') acoes.push(`<button class="mini-btn primary" onclick="mudarStatus('${a.id}', 'CONFIRMADO')">Confirmar</button>`);
                     if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn success" onclick="mudarStatus('${a.id}', 'CONCLUIDO')">Concluir</button>`);
+                    if (ativo && a.data === hojeISO()) acoes.push(`<button class="mini-btn primary" onclick="escolherPrevisao('${a.id}')">🚗 Estou a caminho</button>`);
                 } else {
-                    if (a.status === 'PENDENTE' || a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn gray" onclick="reagendar('${a.id}')">Reagendar</button>`);
+                    if (a.status === 'CONCLUIDO' && !a.avaliado) acoes.push(`<button class="mini-btn primary" onclick="avaliar('${a.id}')">⭐ Avaliar</button>`);
+                    if (a.status === 'CONCLUIDO' && a.avaliado) acoes.push(`<span style="color:var(--gray-500);font-size:0.85rem;align-self:center">✓ Você avaliou</span>`);
                 }
+                if (ativo) acoes.push(`<button class="mini-btn gray" onclick="abrirRemarcar('${a.id}')">Reagendar</button>`);
                 if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn primary" onclick="abrirVideo('${a.id}')">📹 Vídeo</button>`);
-                if (a.status !== 'CANCELADO' && a.status !== 'CONCLUIDO') {
+                if (ativo) {
                     acoes.push(`<button class="mini-btn danger" onclick="cancelar('${a.id}')">Cancelar</button>`);
                 }
+
+                // Histórico de comparecimento do cliente (o profissional vê; não é punição, é informação)
+                const hist = isPrestador ? comparecimentoTexto(a.clienteServicosComparecidos, a.clienteServicosRegistrados) : '';
+
                 return `
                     <div class="agendamento-card">
                         <div class="agendamento-info">
-                            <h4>${nomeOutro(a)}</h4>
+                            <h4>${escapeHtml(nomeOutro(a))}</h4>
                             <p>📅 ${fmtData(a.data)} às ${fmtHora(a.horaInicio)} – ${fmtHora(a.horaFim)}</p>
                             <p>Status: <span class="status-badge status-${a.status}">${a.status}</span></p>
+                            ${hist ? `<p class="af-historico">Cliente: ${escapeHtml(hist)}</p>` : ''}
                         </div>
                         <div class="agendamento-actions">${acoes.join('')}</div>
+                        ${linhasAntiFuro(a, ativo)}
                     </div>
                 `;
             }
@@ -118,10 +146,18 @@
         async function carregar() {
             try {
                 const lista = await apiRequest('/agendamentos/me');
+                agendamentosCache = lista;
                 renderAgendamentos(lista);
             } catch (err) {
-                document.getElementById('agendamentosList').innerHTML = '<p style="color:var(--danger)">Erro ao carregar: ' + err.message + '</p>';
+                document.getElementById('agendamentosList').innerHTML = '<p style="color:var(--danger)">Erro ao carregar: ' + escapeHtml(err.message) + '</p>';
             }
+        }
+
+        let agendamentosCache = [];
+
+        function avaliar(id) {
+            const a = agendamentosCache.find(x => x.id === id);
+            if (a) abrirModalAvaliacao(a, () => carregar());
         }
 
         async function mudarStatus(id, status) {
@@ -133,19 +169,184 @@
             }
         }
 
-        async function reagendar(id) {
-            const data = prompt('Nova data (AAAA-MM-DD):');
-            if (!data) return;
-            const hora = prompt('Nova hora (HH:MM):');
-            if (!hora) return;
+        // ---------------- Anti-furo ----------------
+
+        function hojeISO() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function rotuloDia(iso) {
+            const hoje = hojeISO();
+            const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
+            const amanhaISO = amanha.getFullYear() + '-' + String(amanha.getMonth() + 1).padStart(2, '0') + '-' + String(amanha.getDate()).padStart(2, '0');
+            if (iso === hoje) return 'hoje';
+            if (iso === amanhaISO) return 'amanhã';
+            return fmtData(iso);
+        }
+
+        function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+        // "Vou aguardar" some com o aviso só neste navegador, até fechar a aba
+        function aguardando(id) {
+            try { return JSON.parse(sessionStorage.getItem('afAguardar') || '[]').includes(id); } catch (e) { return false; }
+        }
+        function aguardar(id) {
             try {
-                await apiRequest('/agendamentos/' + id, {
-                    method: 'PUT',
-                    body: JSON.stringify({ data, horaInicio: hora + ':00' })
-                });
+                const lista = JSON.parse(sessionStorage.getItem('afAguardar') || '[]');
+                if (!lista.includes(id)) lista.push(id);
+                sessionStorage.setItem('afAguardar', JSON.stringify(lista));
+            } catch (e) { /* sem sessionStorage: o aviso só volta a aparecer */ }
+            renderAgendamentos(agendamentosCache);
+        }
+
+        function linhasAntiFuro(a, ativo) {
+            const outro = escapeHtml(nomeOutro(a));
+            let h = '';
+            if (a.status === 'CANCELADO') {
+                if (a.prestadorCompareceu === false) {
+                    h += `<div class="af-linha af-falta"><p>${isPrestador ? 'Registro: você não compareceu a este serviço.' : outro + ' não compareceu a este serviço.'}</p></div>`;
+                }
+                if (a.clienteCompareceu === false) {
+                    h += `<div class="af-linha af-falta"><p>${isPrestador ? outro + ' não compareceu a este serviço.' : 'Registro: você não compareceu a este serviço.'}</p></div>`;
+                }
+                return h;
+            }
+            if (!ativo) return '';
+
+            if (a.avisoCaminhoEm && a.chegadaPrevista) {
+                h += `<div class="af-linha af-caminho"><p>🚗 ${isPrestador ? 'Você avisou que está a caminho' : outro + ' está a caminho'}: chegada prevista às <strong>${fmtHora(a.chegadaPrevista)}</strong>.</p></div>`;
+            }
+
+            if (a.lembreteEnviado) {
+                const euConfirmei = isPrestador ? a.confirmadoPrestador : a.confirmadoCliente;
+                const outroConfirmou = isPrestador ? a.confirmadoCliente : a.confirmadoPrestador;
+                if (!euConfirmei) {
+                    h += `<div class="af-linha af-aviso"><p><strong>${maiuscula(rotuloDia(a.data))}, ${fmtHora(a.horaInicio)}:</strong> você vai estar lá?</p>
+                        <button class="mini-btn success" onclick="confirmarPresenca('${a.id}')">Confirmo</button>
+                        <button class="mini-btn gray" onclick="abrirRemarcar('${a.id}')">Preciso remarcar</button></div>`;
+                } else {
+                    h += `<div class="af-linha af-ok"><p>✓ Você confirmou · ${outroConfirmou ? outro + ' também confirmou' : 'aguardando ' + outro}</p></div>`;
+                }
+            }
+
+            if (!isPrestador && a.semConfirmacaoDoPrestador && !aguardando(a.id)) {
+                h += `<div class="af-linha af-aviso"><p>${outro} ainda não confirmou o serviço de ${rotuloDia(a.data)}. Quer avisar outros profissionais por garantia?</p>
+                    <button class="mini-btn primary" onclick="procurarOutros('${a.id}')">Sim, ver outros profissionais</button>
+                    <button class="mini-btn gray" onclick="aguardar('${a.id}')">Vou aguardar</button></div>`;
+            }
+
+            if (a.faltaLiberada) {
+                if (!isPrestador) {
+                    h += `<div class="af-linha af-falta"><p>O horário passou e ${outro} não apareceu?</p>
+                        <button class="mini-btn danger" onclick="registrarFalta('${a.id}')">Não compareceu</button></div>`;
+                } else if (a.avisoCaminhoEm) {
+                    h += `<div class="af-linha af-falta"><p>Chegou e o cliente não estava?</p>
+                        <button class="mini-btn danger" onclick="registrarFalta('${a.id}')">Cliente não estava</button></div>`;
+                }
+            }
+            return h;
+        }
+
+        async function confirmarPresenca(id) {
+            try {
+                await apiRequest('/agendamentos/' + id + '/confirmar-presenca', { method: 'POST' });
+                carregar();
+            } catch (err) { alert(err.message); }
+        }
+
+        function procurarOutros(id) {
+            const a = agendamentosCache.find(x => x.id === id);
+            window.location.href = '/pages/explorar.html' + (a && a.categoria ? '?categoria=' + encodeURIComponent(a.categoria) : '');
+        }
+
+        async function registrarFalta(id) {
+            const a = agendamentosCache.find(x => x.id === id);
+            const quem = a ? nomeOutro(a) : 'a outra parte';
+            if (!confirm('Registrar que ' + quem + ' não compareceu? O serviço será encerrado e o registro aparece no histórico de comparecimento dessa pessoa.')) return;
+            try {
+                await apiRequest('/agendamentos/' + id + '/nao-compareceu', { method: 'POST' });
+                carregar();
+            } catch (err) { alert(err.message); }
+        }
+
+        function fecharModalAF() {
+            const el = document.getElementById('afModal');
+            if (el) el.remove();
+        }
+
+        function abrirModalAF(html) {
+            fecharModalAF();
+            const el = document.createElement('div');
+            el.id = 'afModal';
+            el.className = 'remarcar-overlay';
+            el.innerHTML = '<div class="remarcar-card" role="dialog" aria-modal="true">' + html + '</div>';
+            el.addEventListener('click', e => { if (e.target === el) fecharModalAF(); });
+            document.body.appendChild(el);
+        }
+
+        // "Estou a caminho": o profissional escolhe a previsão e o cliente é avisado na hora
+        function escolherPrevisao(id) {
+            abrirModalAF(`
+                <h3>Estou a caminho</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Em quanto tempo você chega? O cliente é avisado agora. Se atrasar, toque de novo e atualize a previsão.</p>
+                <div class="remarcar-slots">
+                    ${[15, 30, 45, 60].map(m => `<button class="remarcar-slot" onclick="avisarACaminho('${id}', ${m})">${m} min</button>`).join('')}
+                </div>
+                <div style="margin-top:16px;text-align:right"><button class="mini-btn gray" onclick="fecharModalAF()">Fechar</button></div>`);
+        }
+
+        async function avisarACaminho(id, minutos) {
+            try {
+                await apiRequest('/agendamentos/' + id + '/a-caminho', { method: 'POST', body: JSON.stringify({ minutos }) });
+                fecharModalAF();
+                carregar();
+            } catch (err) { alert(err.message); }
+        }
+
+        // "Preciso remarcar": abre a agenda do profissional para escolher outro horário, sem cancelar o serviço
+        function abrirRemarcar(id) {
+            const a = agendamentosCache.find(x => x.id === id);
+            if (!a) return;
+            abrirModalAF(`
+                <h3>Escolher outro horário</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem">Agenda de ${escapeHtml(a.prestadorNome || 'profissional')}. O serviço continua marcado até você escolher o novo horário.</p>
+                <input type="date" id="remarcarData" min="${hojeISO()}" aria-label="Nova data">
+                <div id="remarcarSlots" class="remarcar-slots"></div>
+                <div id="remarcarMsg" style="color:var(--danger);font-size:0.85rem;margin-top:8px"></div>
+                <div style="margin-top:16px;text-align:right"><button class="mini-btn gray" onclick="fecharModalAF()">Fechar</button></div>`);
+            document.getElementById('remarcarData').addEventListener('change', e => carregarHorarios(a, e.target.value));
+        }
+
+        async function carregarHorarios(a, data) {
+            const box = document.getElementById('remarcarSlots');
+            const msg = document.getElementById('remarcarMsg');
+            msg.textContent = '';
+            if (!data) { box.innerHTML = ''; return; }
+            box.innerHTML = '<span style="color:var(--gray-400);font-size:0.9rem">Carregando horários...</span>';
+            try {
+                const livres = await apiRequest('/prestadores/' + a.prestadorId + '/disponibilidade?data=' + encodeURIComponent(data));
+                if (!livres.length) {
+                    box.innerHTML = '<span style="color:var(--gray-400);font-size:0.9rem">Nenhum horário livre neste dia.</span>';
+                    return;
+                }
+                box.innerHTML = livres.map(s => `<button class="remarcar-slot" data-hora="${escapeHtml(s.horaInicio)}">${fmtHora(s.horaInicio)}</button>`).join('');
+                box.querySelectorAll('.remarcar-slot').forEach(btn =>
+                    btn.addEventListener('click', () => remarcar(a.id, data, btn.dataset.hora)));
+            } catch (err) {
+                box.innerHTML = '';
+                msg.textContent = err.message;
+            }
+        }
+
+        async function remarcar(id, data, horaInicio) {
+            try {
+                await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ data, horaInicio }) });
+                fecharModalAF();
                 carregar();
             } catch (err) {
-                alert(err.message);
+                const msg = document.getElementById('remarcarMsg');
+                if (msg) msg.textContent = err.message; else alert(err.message);
             }
         }
 

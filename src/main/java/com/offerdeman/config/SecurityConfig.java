@@ -2,6 +2,7 @@ package com.offerdeman.config;
 
 import com.offerdeman.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,24 +21,33 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    // O console do banco só é liberado se foi ligado de propósito (H2_CONSOLE_ENABLED=true, uso local).
+    @Value("${spring.h2.console.enabled:false}")
+    private boolean h2ConsoleLigado;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        if (h2ConsoleLigado) {
+            http.authorizeRequests().antMatchers("/h2-console/**").permitAll();
+        }
         http
             .csrf().disable()
             .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             .and()
             .authorizeRequests()
-            .antMatchers("/h2-console/**").permitAll()
             .antMatchers("/api/auth/**").permitAll()
             .antMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/{id}", "/api/prestadores/{id}/avaliacoes").permitAll()
             .antMatchers(HttpMethod.GET, "/api/prestadores/*/disponibilidade").permitAll()
             .antMatchers(HttpMethod.GET, "/api/prestadores/*/dias-disponiveis").permitAll()
             .antMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/regioes").permitAll()
+            .antMatchers(HttpMethod.GET, "/api/regioes", "/api/unidades-preco").permitAll()
             .antMatchers("/", "/index.html", "/css/**", "/js/**", "/pages/**", "/uploads/**").permitAll()
             .anyRequest().authenticated()
             .and()
-            .headers().frameOptions().sameOrigin()
+            .headers().frameOptions(frame -> {
+                // Só o console do banco precisa aparecer dentro de um quadro do próprio site
+                if (h2ConsoleLigado) frame.sameOrigin(); else frame.deny();
+            })
             .and()
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

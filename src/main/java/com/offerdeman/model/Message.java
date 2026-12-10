@@ -35,4 +35,13 @@ public class Message {
 
     @Column(nullable = false)
     private LocalDateTime timestamp;
+
+    // Tipo de aviso de golpe detectado em ChatSafetyService (null = nada suspeito). Quem recebe vê uma faixa de alerta.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Alerta alerta;
+
+    public enum Alerta {
+        CODIGO, DADOS, PAGAMENTO, LINK, WHATSAPP
+    }
 }

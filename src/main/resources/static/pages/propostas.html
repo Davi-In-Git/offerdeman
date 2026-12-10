@@ -46,7 +46,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/meu-perfil.html">Minha Conta</a>
@@ -127,16 +126,16 @@
             return `
                 <div class="${classe}">
                     ${statusBadge(p.status)}${melhorPreco}${melhorPrazo}
-                    <div class="proposta-avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.prestadorNome.charAt(0).toUpperCase()}</div>
-                    <h3 style="font-size:1.15rem;margin-bottom:4px">${p.prestadorNome}</h3>
+                    <div class="proposta-avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.prestadorNome.charAt(0).toUpperCase())}</div>
+                    <h3 style="font-size:1.15rem;margin-bottom:4px">${escapeHtml(p.prestadorNome)}</h3>
                     <div style="margin-bottom:8px">${nota}</div>
                     <div class="proposta-valor">${fmtMoeda(p.valor)}</div>
                     <div class="proposta-meta">
                         <div class="row"><span>Prazo estimado</span><strong>${fmtPrazo(p.prazoHoras)}</strong></div>
-                        <div class="row"><span>Atende em</span><strong>${p.areasResumo || '—'}</strong></div>
+                        <div class="row"><span>Atende em</span><strong>${escapeHtml(p.areasResumo || '—')}</strong></div>
                         <div class="row"><span>Enviada em</span><strong>${new Date(p.createdAt).toLocaleDateString('pt-BR')}</strong></div>
                     </div>
-                    ${p.mensagem ? '<div class="proposta-mensagem">' + p.mensagem + '</div>' : ''}
+                    ${p.mensagem ? '<div class="proposta-mensagem">' + escapeHtml(p.mensagem) + '</div>' : ''}
                     ${botao}
                 </div>`;
         }

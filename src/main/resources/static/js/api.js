@@ -99,10 +99,13 @@ async function preencherMenuExplorar() {
     try {
         const categorias = await carregarCategorias();
         let html = '<div class="dropdown-header"><span class="dd-name">Serviços</span></div>';
-        categorias.filter(c => c.destaque && c.value !== 'OUTROS').forEach(c => {
+        categorias.filter(c => c.destaque).forEach(c => {
             html += '<a class="dropdown-item" href="/pages/explorar.html?categoria=' + c.value + '">' + c.icone + ' ' + c.label + '</a>';
         });
-        html += '<a class="dropdown-item" href="/pages/explorar.html?todos=1" style="border-top:1px solid var(--gray-100);margin-top:4px;font-weight:600;color:var(--primary)">📋 Ver todos os serviços</a>';
+        // O link para a lista completa só faz sentido quando existe serviço fora dos destaques
+        if (categorias.some(c => !c.destaque)) {
+            html += '<a class="dropdown-item" href="/pages/explorar.html?todos=1" style="border-top:1px solid var(--gray-100);margin-top:4px;font-weight:600;color:var(--primary)">📋 Ver todos os serviços</a>';
+        }
         menu.innerHTML = html;
     } catch (err) { /* mantém a lista fixa do HTML */ }
 }
@@ -313,8 +316,8 @@ function renderDotsMenu() {
             <button class="dots-btn" aria-label="Menu de opções" aria-expanded="false" aria-haspopup="true">⋮</button>
             <div class="dropdown-menu">
                 <div class="dropdown-header">
-                    <div class="dd-name">${user.nome || ''}</div>
-                    <div class="dd-email">${user.email || ''}</div>
+                    <div class="dd-name">${escapeHtml(user.name || user.nome || '')}</div>
+                    <div class="dd-email">${escapeHtml(user.email || '')}</div>
                 </div>
                 <a href="/pages/meu-perfil.html" class="dropdown-item">👤 Minha Conta</a>
                 <a href="/pages/configuracoes.html" class="dropdown-item">⚙️ Configurações</a>
@@ -422,4 +425,178 @@ function showRoleModal() {
     `;
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
     document.body.appendChild(modal);
+}
+
+// ── Avaliação do serviço ──
+// Texto vindo de outros usuários (comentário, nome) precisa passar por aqui antes de entrar em innerHTML.
+function escapeHtml(texto) {
+    return String(texto == null ? '' : texto).replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const NOTAS_AVALIACAO = ['', 'Ruim', 'Regular', 'Bom', 'Muito bom', 'Excelente'];
+
+function fecharModalAvaliacao() {
+    const el = document.getElementById('avaliarModal');
+    if (el) el.remove();
+}
+
+/**
+ * Abre a janela "Como foi o serviço?" para um agendamento concluído (objeto de /agendamentos/me).
+ * aoFinalizar(enviou) roda quando a janela fecha: true se a avaliação foi enviada, false se o cliente adiou.
+ */
+function abrirModalAvaliacao(agendamento, aoFinalizar) {
+    fecharModalAvaliacao();
+    let nota = 0;
+    const partes = (agendamento.data || '').split('-');
+    const dataTxt = partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : '';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'avaliarModal';
+    overlay.className = 'avaliar-overlay';
+    overlay.innerHTML = `
+        <div class="avaliar-card" role="dialog" aria-modal="true" aria-labelledby="avaliarTitulo">
+            <h3 id="avaliarTitulo">Como foi o serviço?</h3>
+            <p class="avaliar-sub">${escapeHtml(agendamento.prestadorNome || 'Profissional')}${dataTxt ? ' · ' + dataTxt : ''}</p>
+            <div class="avaliar-estrelas" role="radiogroup" aria-label="Nota de 1 a 5 estrelas">
+                ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-nota="${n}" role="radio" aria-checked="false" aria-label="${n} ${n === 1 ? 'estrela' : 'estrelas'}">★</button>`).join('')}
+            </div>
+            <div class="avaliar-nota-texto" id="avaliarNotaTexto"></div>
+            <textarea id="avaliarComentario" maxlength="1000" placeholder="Quer contar como foi? (opcional)"></textarea>
+            <div class="avaliar-erro" id="avaliarErro" role="alert"></div>
+            <div class="avaliar-acoes">
+                <button type="button" class="btn btn-primary" id="avaliarEnviar" disabled>Enviar avaliação</button>
+                <button type="button" class="avaliar-pular" id="avaliarPular">Agora não</button>
+            </div>
+        </div>`;
+    document.body.appendChild(overlay);
+
+    const botoes = overlay.querySelectorAll('.avaliar-estrelas button');
+    const enviar = overlay.querySelector('#avaliarEnviar');
+    const erro = overlay.querySelector('#avaliarErro');
+
+    function pintar(ate) {
+        botoes.forEach(b => b.classList.toggle('ativa', Number(b.dataset.nota) <= ate));
+    }
+    botoes.forEach(b => {
+        const n = Number(b.dataset.nota);
+        b.addEventListener('mouseenter', () => pintar(n));
+        b.addEventListener('focus', () => pintar(n));
+        b.addEventListener('click', () => {
+            nota = n;
+            botoes.forEach(x => x.setAttribute('aria-checked', String(Number(x.dataset.nota) === nota)));
+            overlay.querySelector('#avaliarNotaTexto').textContent = NOTAS_AVALIACAO[nota];
+            enviar.disabled = false;
+            pintar(nota);
+        });
+    });
+    overlay.querySelector('.avaliar-estrelas').addEventListener('mouseleave', () => pintar(nota));
+
+    function terminar(enviou) {
+        fecharModalAvaliacao();
+        if (aoFinalizar) aoFinalizar(enviou);
+    }
+    overlay.querySelector('#avaliarPular').addEventListener('click', () => terminar(false));
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) terminar(false); });
+
+    enviar.addEventListener('click', async () => {
+        erro.textContent = '';
+        enviar.disabled = true;
+        enviar.textContent = 'Enviando...';
+        try {
+            await apiRequest('/prestadores/' + agendamento.prestadorId + '/avaliacoes', {
+                method: 'POST',
+                body: JSON.stringify({
+                    agendamentoId: agendamento.id,
+                    rating: nota,
+                    comment: overlay.querySelector('#avaliarComentario').value
+                })
+            });
+            overlay.querySelector('.avaliar-card').innerHTML = `
+                <div style="font-size:2.4rem">🎉</div>
+                <h3 style="margin:8px 0 4px">Obrigado pela avaliação!</h3>
+                <p class="avaliar-sub">Ela ajuda outros clientes a escolher bem.</p>
+                <div class="avaliar-acoes"><button type="button" class="btn btn-primary" id="avaliarFechar">Fechar</button></div>`;
+            overlay.querySelector('#avaliarFechar').addEventListener('click', () => terminar(true));
+        } catch (err) {
+            erro.textContent = err.message;
+            enviar.disabled = false;
+            enviar.textContent = 'Enviar avaliação';
+        }
+    });
+
+    botoes[0].focus();
+}
+
+// Na tela principal: se o cliente tem um serviço concluído sem avaliação, pede a nota (como o app da Uber).
+// "Agora não" esconde o pedido só nesta sessão do navegador; o botão "Avaliar" em Agendamentos continua lá.
+async function verificarAvaliacoesPendentes() {
+    if (!localStorage.getItem('token') || document.getElementById('avaliarModal')) return;
+    let dispensados = [];
+    try { dispensados = JSON.parse(sessionStorage.getItem('avaliacoesDispensadas') || '[]'); } catch (e) {}
+    try {
+        const pendentes = await apiRequest('/agendamentos/avaliacoes-pendentes', { skipAuthRedirect: true });
+        const proximo = pendentes.find(a => !dispensados.includes(a.id));
+        if (!proximo) return;
+        abrirModalAvaliacao(proximo, (enviou) => {
+            if (!enviou) {
+                dispensados.push(proximo.id);
+                try { sessionStorage.setItem('avaliacoesDispensadas', JSON.stringify(dispensados)); } catch (e) {}
+            }
+            verificarAvaliacoesPendentes();
+        });
+    } catch (e) { /* sem sessão ou sem rede: simplesmente não mostra o pedido */ }
+}
+
+// ── Preço de referência do prestador ──
+// Texto "A partir de R$ 180/diária" que o servidor monta (precoResumo) para os cartões; '' se não informou.
+function precoRefHtml(p) {
+    return p && p.precoResumo ? '<div class="preco-ref">' + escapeHtml(p.precoResumo) + '</div>' : '';
+}
+
+// "Compareceu a 18 de 19 serviços": histórico de comparecimento (informação, não punição).
+// Devolve '' enquanto não há nenhum serviço registrado.
+function comparecimentoTexto(comparecidos, registrados) {
+    if (!registrados) return '';
+    return 'Compareceu a ' + comparecidos + ' de ' + registrados + (registrados === 1 ? ' serviço' : ' serviços');
+}
+
+// Monta no container os campos do preço (valor, como cobra e observação). As unidades vêm de GET /api/unidades-preco.
+// "prestador" traz o preço já salvo (ou null). Use lerCampoPreco(container) para pegar o que foi digitado.
+async function montarCampoPreco(container, prestador) {
+    let unidades = [];
+    try { unidades = await apiRequest('/unidades-preco', { skipAuthRedirect: true }); } catch (e) { /* segue sem as opções */ }
+    container.innerHTML = `
+        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:8px">Mostra "A partir de R$ ..." no seu cartão e deixa o cliente comparar preços. O valor final é sempre combinado entre você e o cliente.</p>
+        <div class="preco-linha">
+            <input type="text" class="preco-valor" inputmode="decimal" maxlength="10" placeholder="Valor em R$ (ex.: 180)" aria-label="Valor do preço de referência em reais">
+            <select class="preco-unidade" aria-label="Como você cobra">
+                <option value="">Como você cobra?</option>
+                ${unidades.map(u => '<option value="' + escapeHtml(u.value) + '">' + escapeHtml(u.label) + '</option>').join('')}
+            </select>
+        </div>
+        <input type="text" class="preco-obs" maxlength="200" placeholder="Observação (opcional). Ex.: material de limpeza por conta do cliente" aria-label="Observação sobre o preço" style="margin-top:8px">`;
+    if (prestador && prestador.precoBase != null) {
+        container.querySelector('.preco-valor').value = String(prestador.precoBase).replace('.', ',').replace(/,00$/, '');
+        container.querySelector('.preco-unidade').value = prestador.unidadePreco || '';
+        container.querySelector('.preco-obs').value = prestador.observacaoPreco || '';
+    }
+}
+
+// Lê os campos de montarCampoPreco no formato que a API espera. Tudo vazio = sem preço (apaga o que existia).
+// Lança Error com a mensagem para o usuário se estiver incompleto ou inválido.
+function lerCampoPreco(container) {
+    const texto = container.querySelector('.preco-valor').value.replace(/R\$|\s/g, '');
+    const unidade = container.querySelector('.preco-unidade').value;
+    const obs = container.querySelector('.preco-obs').value.trim();
+
+    if (!texto && !unidade) return { precoBase: null, unidadePreco: '', observacaoPreco: '' };
+    if (!texto) throw new Error('Informe o valor do preço de referência ou deixe "Como você cobra?" em branco');
+
+    // aceita "180", "180,50" e "1.200,50"
+    const numero = Number(texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto);
+    if (!isFinite(numero) || numero <= 0) throw new Error('O preço de referência deve ser um valor maior que zero');
+    if (numero > 100000) throw new Error('O preço de referência deve ser de no máximo R$ 100.000');
+    if (!unidade) throw new Error('Escolha como você cobra o preço (por hora, por diária, por visita ou por serviço)');
+    return { precoBase: Math.round(numero * 100) / 100, unidadePreco: unidade, observacaoPreco: obs };
 }

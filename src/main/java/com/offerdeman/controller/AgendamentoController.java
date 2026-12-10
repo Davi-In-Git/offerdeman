@@ -1,5 +1,6 @@
 package com.offerdeman.controller;
 
+import com.offerdeman.dto.ACaminhoRequestDTO;
 import com.offerdeman.dto.AgendamentoRequestDTO;
 import com.offerdeman.dto.AgendamentoResponseDTO;
 import com.offerdeman.model.User;
@@ -39,6 +40,31 @@ public class AgendamentoController {
                                          @AuthenticationPrincipal User authenticatedUser) {
         agendamentoService.cancelar(id, authenticatedUser);
         return ResponseEntity.noContent().build();
+    }
+
+    // Anti-furo
+    @PostMapping("/{id}/confirmar-presenca")
+    public ResponseEntity<AgendamentoResponseDTO> confirmarPresenca(@PathVariable UUID id,
+                                                                    @AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(agendamentoService.confirmarPresenca(id, authenticatedUser));
+    }
+
+    @PostMapping("/{id}/a-caminho")
+    public ResponseEntity<AgendamentoResponseDTO> aCaminho(@PathVariable UUID id,
+                                                           @RequestBody ACaminhoRequestDTO dto,
+                                                           @AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(agendamentoService.avisarACaminho(id, dto.getMinutos(), authenticatedUser));
+    }
+
+    @PostMapping("/{id}/nao-compareceu")
+    public ResponseEntity<AgendamentoResponseDTO> naoCompareceu(@PathVariable UUID id,
+                                                                @AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(agendamentoService.registrarFalta(id, authenticatedUser));
+    }
+
+    @GetMapping("/avaliacoes-pendentes")
+    public ResponseEntity<List<AgendamentoResponseDTO>> avaliacoesPendentes(@AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(agendamentoService.listarPendentesDeAvaliacao(authenticatedUser));
     }
 
     @GetMapping("/me")

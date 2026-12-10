@@ -20,7 +20,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
             <a href="/pages/register.html" id="navContratar">Quero Contratar</a>
@@ -159,19 +158,20 @@
                 }
                 grid.innerHTML = prestadoresFiltrados.map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
-                        <div class="avatar">${p.fotoPerfil ? '<img src="' + p.fotoPerfil + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : p.usuarioNome.charAt(0).toUpperCase()}</div>
-                        <h3>${p.usuarioNome}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
+                        <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
+                        <h3>${escapeHtml(p.usuarioNome)}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
                             <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
-                            <span class="tag regiao" title="Atende em: ${(p.areasAtendimento || []).join(', ')}">${p.areasResumo || 'Local não informado'}</span>
+                            <span class="tag regiao" title="Atende em: ${escapeHtml((p.areasAtendimento || []).join(', '))}">${escapeHtml(p.areasResumo || 'Local não informado')}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
+                        ${precoRefHtml(p)}
                         ${respostaBadge(p.tempoMedioRespostaMinutos)}
-                        <p class="descricao">${p.descricao || 'Profissional disponível para serviços no DF.'}</p>
+                        <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </div>
                 `).join('');
             } catch (err) {
-                grid.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+                grid.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
             }
         }
 

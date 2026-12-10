@@ -5,6 +5,7 @@ import org.hibernate.annotations.GenericGenerator;
 
 import javax.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.UUID;
 
@@ -44,6 +45,24 @@ public class Agendamento extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private Status status = Status.PENDENTE;
+
+    // ---- Anti-furo: lembrete da véspera, "estou a caminho" e registro de comparecimento ----
+
+    // quando o site avisou os dois (18 h da véspera) e quando avisou o cliente que o profissional não confirmou (21 h)
+    private LocalDateTime lembreteEnviadoEm;
+    private LocalDateTime alertaSemConfirmacaoEm;
+
+    // quem tocou em "Confirmo" depois do lembrete
+    private LocalDateTime confirmadoPrestadorEm;
+    private LocalDateTime confirmadoClienteEm;
+
+    // "Estou a caminho": quando o profissional avisou e a previsão (15, 30, 45 ou 60 min)
+    private LocalDateTime avisoCaminhoEm;
+    private Integer previsaoChegadaMin;
+
+    // null = ainda sem registro; true = compareceu (serviço concluído); false = faltou (a outra parte registrou)
+    private Boolean prestadorCompareceu;
+    private Boolean clienteCompareceu;
 
     public enum Status {
         PENDENTE, CONFIRMADO, CONCLUIDO, CANCELADO

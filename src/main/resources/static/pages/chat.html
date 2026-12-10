@@ -21,6 +21,8 @@
         .message.sent { align-self:flex-end;background:var(--primary);color:var(--white);border-bottom-right-radius:4px }
         .message.received { align-self:flex-start;background:var(--gray-100);color:var(--gray-900);border-bottom-left-radius:4px }
         .message .time { font-size:0.7rem;opacity:0.7;margin-top:4px;text-align:right }
+        .msg-alerta { margin-bottom:8px;padding:8px 10px;border-radius:var(--radius-sm);border-left:3px solid var(--warning);background:rgba(245,158,11,0.15);color:var(--gray-900);font-size:0.8rem;line-height:1.45 }
+        .msg-alerta strong { display:block;margin-bottom:2px }
         .chat-input-area { display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--gray-200);background:var(--gray-50) }
         .chat-input-area input { flex:1;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:0.95rem;outline:none;font-family:inherit;transition:var(--transition) }
         .chat-input-area input:focus { border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.1) }
@@ -44,7 +46,6 @@
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
                     <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
-                    <a class="dropdown-item" href="/pages/explorar.html?categoria=OUTROS">✨ Outros</a>
                 </div>
             </div>
         </nav>
@@ -103,8 +104,8 @@
                 list.innerHTML = conversas.map(c => `
                     <div class="chat-sidebar-item${conversaAtual === c.id ? ' active' : ''}" data-conversa-id="${c.id}">
                         <div style="flex:1;cursor:pointer" onclick="abrirConversa('${c.id}')">
-                            <strong>${user.role === 'Prestador de Serviço' ? c.clienteNome : c.prestadorNome}</strong>
-                            <small>${c.ultimaMensagem || ''}</small>
+                            <strong>${escapeHtml(user.role === 'Prestador de Serviço' ? c.clienteNome : c.prestadorNome)}</strong>
+                            <small>${escapeHtml(c.ultimaMensagem || '')}</small>
                         </div>
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.1rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir conversa">×</span>
                     </div>
@@ -153,13 +154,29 @@
             pollInterval = setInterval(() => carregarMensagens(id, true), 3000);
         }
 
+        // Avisos de golpe (o servidor marca a mensagem em ChatSafetyService; a faixa aparece só para quem recebe)
+        const AVISOS_CHAT = {
+            CODIGO: ['Não passe códigos de verificação', 'Esse pedido é um golpe comum para clonar o WhatsApp. O Offerdeman nunca pede códigos nem senhas por mensagem.'],
+            DADOS: ['Não informe senha nem dados do cartão', 'Ninguém legítimo precisa da senha do seu banco ou do CVV. O Offerdeman nunca pede esses dados.'],
+            PAGAMENTO: ['Cuidado com pagamento antecipado', 'Nunca pague sinal ou adiantamento a quem você não conhece. Confira as avaliações e combine tudo por escrito aqui.'],
+            LINK: ['Link encurtado', 'Esse tipo de link esconde o endereço real e é muito usado em golpes. Só abra se você conhece quem enviou.'],
+            WHATSAPP: ['A conversa está indo para fora do Offerdeman', 'Fora daqui não conseguimos ajudar se algo der errado, e golpes por WhatsApp são comuns. Prefira combinar por aqui e nunca passe códigos nem faça pagamento antecipado.']
+        };
+
+        function faixaDeAviso(m) {
+            const aviso = AVISOS_CHAT[m.alerta];
+            if (!aviso || m.senderId === user.id) return '';
+            return '<div class="msg-alerta" role="note"><strong>⚠ ' + aviso[0] + '</strong>' + aviso[1] + '</div>';
+        }
+
         async function carregarMensagens(id, isPoll = false) {
             try {
                 const msgs = await apiRequest('/conversas/' + id + '/mensagens');
                 const container = document.getElementById('chatMessages');
                 container.innerHTML = msgs.map(m => `
                     <div class="message ${m.senderId === user.id ? 'sent' : 'received'}">
-                        <div>${m.content}</div>
+                        ${faixaDeAviso(m)}
+                        <div>${escapeHtml(m.content)}</div>
                         <div class="time">${new Date(m.timestamp).toLocaleString('pt-BR')}</div>
                     </div>
                 `).join('');

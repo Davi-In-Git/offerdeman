@@ -29,6 +29,11 @@ public class Review extends BaseEntity {
     @JoinColumn(name = "cliente_id", nullable = false)
     private User cliente;
 
+    // Serviço que originou a avaliação (uma avaliação por serviço). Vazio nas notas de teste do seed.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "agendamento_id", unique = true)
+    private Agendamento agendamento;
+
     @Column(nullable = false)
     private int rating;
 

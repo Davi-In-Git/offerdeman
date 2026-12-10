@@ -1,0 +1,27 @@
+# Perfil de produção: SPRING_PROFILES_ACTIVE=prod
+# Variáveis obrigatórias: JWT_SECRET (mín. 32 caracteres), DB_URL, DB_USER, DB_PASSWORD.
+# Sem JWT_SECRET o app não sobe; o DataSeeder (dados de teste) nunca roda neste perfil.
+spring:
+  datasource:
+    url: ${DB_URL}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  h2:
+    console:
+      enabled: false
+
+  jpa:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+
+jwt:
+  secret: ${JWT_SECRET}
+
+logging:
+  level:
+    com.offerdeman: INFO
+    org.springframework.security: WARN

@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import javax.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,7 +23,7 @@ public class PropostaController {
 
     @PostMapping("/pedidos/{pedidoId}/propostas")
     public ResponseEntity<PropostaResponseDTO> criar(@PathVariable UUID pedidoId,
-                                                     @RequestBody PropostaRequestDTO dto,
+                                                     @RequestBody @Valid PropostaRequestDTO dto,
                                                      @AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(propostaService.criar(pedidoId, dto, authenticatedUser));
