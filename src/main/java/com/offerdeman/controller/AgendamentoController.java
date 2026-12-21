@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,7 +23,7 @@ public class AgendamentoController {
     private final AgendamentoService agendamentoService;
 
     @PostMapping
-    public ResponseEntity<AgendamentoResponseDTO> criar(@RequestBody AgendamentoRequestDTO dto,
+    public ResponseEntity<AgendamentoResponseDTO> criar(@RequestBody @Valid AgendamentoRequestDTO dto,
                                                         @AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(agendamentoService.criar(dto, authenticatedUser));
@@ -30,7 +31,7 @@ public class AgendamentoController {
 
     @PutMapping("/{id}")
     public ResponseEntity<AgendamentoResponseDTO> atualizar(@PathVariable UUID id,
-                                                            @RequestBody AgendamentoRequestDTO dto,
+                                                            @RequestBody @Valid AgendamentoRequestDTO dto,
                                                             @AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.ok(agendamentoService.atualizar(id, dto, authenticatedUser));
     }
@@ -51,7 +52,7 @@ public class AgendamentoController {
 
     @PostMapping("/{id}/a-caminho")
     public ResponseEntity<AgendamentoResponseDTO> aCaminho(@PathVariable UUID id,
-                                                           @RequestBody ACaminhoRequestDTO dto,
+                                                           @RequestBody @Valid ACaminhoRequestDTO dto,
                                                            @AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.ok(agendamentoService.avisarACaminho(id, dto.getMinutos(), authenticatedUser));
     }

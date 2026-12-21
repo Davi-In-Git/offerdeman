@@ -1,5 +1,6 @@
 server:
-  port: 8080
+  # Hospedagens (Render etc.) escolhem a porta pela variável PORT; no seu computador continua 8080.
+  port: ${PORT:8080}
 
 spring:
   application:

@@ -1,18 +1,22 @@
 package com.offerdeman.config;
 
 import com.offerdeman.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 @Configuration
 @EnableWebSecurity
@@ -27,28 +31,42 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        if (h2ConsoleLigado) {
-            http.authorizeRequests().antMatchers("/h2-console/**").permitAll();
-        }
         http
-            .csrf().disable()
-            .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            .and()
-            .authorizeRequests()
-            .antMatchers("/api/auth/**").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/{id}", "/api/prestadores/{id}/avaliacoes").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/prestadores/*/disponibilidade").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/prestadores/*/dias-disponiveis").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
-            .antMatchers(HttpMethod.GET, "/api/regioes", "/api/unidades-preco").permitAll()
-            .antMatchers("/", "/index.html", "/css/**", "/js/**", "/pages/**", "/uploads/**").permitAll()
-            .anyRequest().authenticated()
-            .and()
-            .headers().frameOptions(frame -> {
-                // Só o console do banco precisa aparecer dentro de um quadro do próprio site
-                if (h2ConsoleLigado) frame.sameOrigin(); else frame.deny();
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> {
+                // No Spring Security 6 a regra vale também para os "repasses" internos do servidor
+                // ("/" -> index.html e a página /error); eles só mostram o que já foi autorizado antes.
+                auth.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll();
+                if (h2ConsoleLigado) {
+                    auth.requestMatchers(PathRequest.toH2Console()).permitAll();
+                }
+                auth
+                    // Rotas "/me" vêm antes das públicas: "/api/prestadores/{id}" e "*/disponibilidade" também
+                    // casavam com "me", e sem token o código recebia um usuário nulo (erro 500 em vez de pedir login).
+                    .requestMatchers("/api/auth/me").authenticated()
+                    .requestMatchers("/api/prestadores/me", "/api/prestadores/me/**").authenticated()
+                    .requestMatchers("/api/auth/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/{id}", "/api/prestadores/{id}/avaliacoes").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/prestadores/*/disponibilidade").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/prestadores/*/dias-disponiveis").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/regioes", "/api/unidades-preco").permitAll()
+                    .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/pages/**", "/uploads/**").permitAll()
+                    .anyRequest().authenticated();
             })
-            .and()
+            .headers(headers -> headers
+                // Só o console do banco precisa aparecer dentro de um quadro do próprio site
+                .frameOptions(frame -> {
+                    if (h2ConsoleLigado) frame.sameOrigin(); else frame.deny();
+                })
+                // Não manda o endereço completo da página (com ?id=...) para outros sites
+                .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                // Política básica: sem plugins (<object>/<embed>), sem <base> injetado e formulários só para o
+                // próprio site. Scripts ainda não são restringidos porque as páginas usam muito script inline.
+                .contentSecurityPolicy(csp -> csp.policyDirectives(
+                    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors "
+                        + (h2ConsoleLigado ? "'self'" : "'none'"))))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

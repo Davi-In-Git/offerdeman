@@ -13,13 +13,19 @@ spring:
       enabled: false
 
   jpa:
-    database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
     hibernate:
-      ddl-auto: validate
+      # "update" cria/acrescenta tabelas e colunas sozinho (o banco novo começa vazio).
+      # Quando o projeto tiver migrações de verdade (Flyway), troque para validate com DDL_AUTO=validate.
+      ddl-auto: ${DDL_AUTO:update}
 
 jwt:
   secret: ${JWT_SECRET}
+
+server:
+  # Atrás do proxy do Render: lê o IP real do visitante (X-Forwarded-For) e o https (X-Forwarded-Proto).
+  # O limitador de tentativas de login usa esse IP; sem isso, todos pareceriam vir do mesmo endereço.
+  forward-headers-strategy: native
 
 logging:
   level:

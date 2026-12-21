@@ -346,7 +346,7 @@
             try {
                 const prestadores = await apiRequest('/prestadores');
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
-                const filtrados = prestadores.filter(p => p.usuarioEmail !== user.email);
+                const filtrados = prestadores.filter(p => p.usuarioId !== user.id);
                 if (filtrados.length === 0) {
                     grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional cadastrado ainda.</p>';
                     return;

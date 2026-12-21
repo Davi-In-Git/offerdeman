@@ -105,7 +105,7 @@ public class PrestadorService {
 
     @Transactional(readOnly = true)
     public List<UUID> listarDisponiveisHoje(String categoria, User solicitante) {
-        LocalDate hoje = LocalDate.now();
+        LocalDate hoje = AntiFuroRegras.agora().toLocalDate();
         return buscarAtivos(categoria, solicitante).stream()
             .filter(p -> !disponibilidadeService.listarSlotsLivres(p.getId(), hoje).isEmpty())
             .map(Prestador::getId)
@@ -205,7 +205,8 @@ public class PrestadorService {
 
     private Prestador.Categoria parseCategoria(String value) {
         try {
-            return Prestador.Categoria.valueOf(value.toUpperCase());
+            if (value == null) throw new BusinessException("Informe a categoria do serviço");
+            return Prestador.Categoria.valueOf(value.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new BusinessException("Categoria inválida: " + value);
         }
@@ -220,7 +221,6 @@ public class PrestadorService {
             .id(prestador.getId())
             .usuarioId(prestador.getUsuario().getId())
             .usuarioNome(prestador.getUsuario().getName())
-            .usuarioEmail(prestador.getUsuario().getEmail())
             .categoria(prestador.getCategoria() != null ? prestador.getCategoria().name() : null)
             .categoriaLabel(prestador.getCategoria() != null ? prestador.getCategoria().getLabel() : null)
             .atendeTodoDf(prestador.isAtendeTodoDf())

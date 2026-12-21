@@ -79,6 +79,8 @@
             try {
                 const u = new URL(url, window.location.origin);
                 if (u.origin !== window.location.origin) return '';
+                // "/.//site-falso.com" vira o caminho "//site-falso.com", que o navegador lê como outro site
+                if (!u.pathname.startsWith('/') || /^\/[\/\\]/.test(u.pathname)) return '';
                 u.searchParams.set('cadastro', 'ok');
                 return u.pathname + u.search + u.hash;
             } catch (e) { return ''; }

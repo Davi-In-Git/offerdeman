@@ -1,9 +1,8 @@
 package com.offerdeman.model;
 
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -17,9 +16,7 @@ import java.util.UUID;
 public class Message {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -37,7 +34,6 @@ public class Message {
     private LocalDateTime timestamp;
 
     // Tipo de aviso de golpe detectado em ChatSafetyService (null = nada suspeito). Quem recebe vê uma faixa de alerta.
-    @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private Alerta alerta;
 

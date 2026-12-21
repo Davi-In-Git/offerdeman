@@ -1,13 +1,22 @@
 package com.offerdeman.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import jakarta.validation.ConstraintViolationException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +30,7 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = new HashMap<>();
         Map<String, String> errors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
-            String field = ((FieldError) error).getField();
+            String field = error instanceof FieldError ? ((FieldError) error).getField() : error.getObjectName();
             String message = error.getDefaultMessage();
             errors.put(field, message);
         });
@@ -33,29 +42,68 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Map<String, Object>> handleBusinessException(BusinessException ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("message", ex.getMessage());
-        return ResponseEntity.badRequest().body(body);
+        return resposta(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleResourceNotFound(ResourceNotFoundException ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.NOT_FOUND.value());
-        body.put("message", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+        return resposta(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    /** Firewall de tentativas (LimitadorDeTentativas): 429 + Retry-After, com a mensagem para a tela. */
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<Map<String, Object>> handleMuitasTentativas(MuitasTentativasException ex) {
+        Map<String, Object> body = corpo(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSegundosParaTentarDeNovo()))
+            .body(body);
+    }
+
+    @ExceptionHandler(NaoAutenticadoException.class)
+    public ResponseEntity<Map<String, Object>> handleNaoAutenticado(NaoAutenticadoException ex) {
+        return resposta(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    // Pedidos malformados são erro de quem chamou (400), não do servidor (antes viravam 500 e enchiam o log)
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+        MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+        ConstraintViolationException.class})
+    public ResponseEntity<Map<String, Object>> handleRequisicaoInvalida(Exception ex) {
+        return resposta(HttpStatus.BAD_REQUEST, "Dados inválidos na requisição");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleUploadGrande(MaxUploadSizeExceededException ex) {
+        return resposta(HttpStatus.PAYLOAD_TOO_LARGE, "Arquivo grande demais (máximo 5 MB)");
+    }
+
+    // Endereço que não existe. No Spring 6 isso vira NoResourceFoundException, que caía no tratamento
+    // genérico abaixo (erro 500 com a pilha toda no log a cada robô procurando páginas).
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNaoEncontrado(NoResourceFoundException ex) {
+        return resposta(HttpStatus.NOT_FOUND, "Endereço não encontrado");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMetodo(HttpRequestMethodNotSupportedException ex) {
+        return resposta(HttpStatus.METHOD_NOT_ALLOWED, "Método não permitido");
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex) {
         log.error("Erro não tratado", ex);
+        return resposta(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno do servidor");
+    }
+
+    private static ResponseEntity<Map<String, Object>> resposta(HttpStatus status, String mensagem) {
+        return ResponseEntity.status(status).body(corpo(status, mensagem));
+    }
+
+    private static Map<String, Object> corpo(HttpStatus status, String mensagem) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        body.put("message", "Erro interno do servidor");
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+        body.put("status", status.value());
+        body.put("message", mensagem);
+        return body;
     }
 }

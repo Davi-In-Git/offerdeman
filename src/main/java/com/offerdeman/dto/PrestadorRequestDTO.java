@@ -2,11 +2,11 @@ package com.offerdeman.dto;
 
 import lombok.*;
 
-import javax.validation.constraints.DecimalMax;
-import javax.validation.constraints.DecimalMin;
-import javax.validation.constraints.Digits;
-import javax.validation.constraints.Pattern;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -29,7 +29,7 @@ public class PrestadorRequestDTO {
     // Locais específicos (ex.: "SAMAMBAIA_SUL"), vindos de GET /api/regioes (value)
     private List<String> locais;
 
-    @Size(max = 20, message = "CEP deve ter no máximo 20 caracteres")
+    @Size(max = 9, message = "CEP deve ter no máximo 9 caracteres")
     private String cep;
 
     @Size(max = 200, message = "Endereço deve ter no máximo 200 caracteres")

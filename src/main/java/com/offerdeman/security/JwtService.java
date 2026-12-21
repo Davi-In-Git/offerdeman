@@ -64,6 +64,12 @@ public class JwtService {
             .compact();
     }
 
+    /** Momento em que o token foi emitido (claim iat, em segundos). */
+    public java.time.Instant extractEmitidoEm(String token) {
+        Date iat = getClaims(token).getIssuedAt();
+        return iat == null ? null : iat.toInstant();
+    }
+
     public String extractUserId(String token) {
         return getClaims(token).getSubject();
     }

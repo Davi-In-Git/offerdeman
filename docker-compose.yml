@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: offerdeman
       POSTGRES_PASSWORD: offerdeman
     ports:
-      - "5432:5432"
+      # Só este computador acessa o banco (senha de exemplo; não deixe a porta aberta na rede)
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

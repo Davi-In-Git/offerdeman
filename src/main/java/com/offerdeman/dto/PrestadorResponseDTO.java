@@ -16,7 +16,6 @@ public class PrestadorResponseDTO {
     private UUID id;
     private UUID usuarioId;
     private String usuarioNome;
-    private String usuarioEmail;
     private String categoria;
     private String categoriaLabel;
 

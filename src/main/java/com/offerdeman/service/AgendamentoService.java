@@ -28,6 +28,10 @@ import java.util.stream.Collectors;
 public class AgendamentoService {
 
     private static final int DURACAO_SLOT_MINUTOS = 60;
+    // Quantos agendamentos em aberto um cliente pode ter com o mesmo profissional (evita lotar a agenda dele)
+    static final int MAXIMO_RESERVAS_ABERTAS_POR_PROFISSIONAL = 3;
+    private static final List<Agendamento.Status> STATUS_ABERTOS =
+        List.of(Agendamento.Status.PENDENTE, Agendamento.Status.CONFIRMADO);
     // por quanto tempo o site continua pedindo a avaliação de um serviço concluído
     private static final int DIAS_PARA_AVALIAR = 14;
 
@@ -44,6 +48,16 @@ public class AgendamentoService {
         }
         Prestador prestador = prestadorRepository.findByIdWithLock(dto.getPrestadorId())
             .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", dto.getPrestadorId()));
+
+        // Sem isso o profissional agendava consigo mesmo, concluía e se dava uma avaliação "verificada"
+        if (prestador.getUsuario().getId().equals(cliente.getId())) {
+            throw new BusinessException("Você não pode agendar um serviço com você mesmo");
+        }
+        if (agendamentoRepository.countByClienteAndPrestadorAndStatusIn(cliente, prestador, STATUS_ABERTOS)
+                >= MAXIMO_RESERVAS_ABERTAS_POR_PROFISSIONAL) {
+            throw new BusinessException("Você já tem " + MAXIMO_RESERVAS_ABERTAS_POR_PROFISSIONAL
+                + " agendamentos em aberto com este profissional. Conclua ou cancele um antes de marcar outro.");
+        }
 
         validarSlot(prestador, dto.getData(), dto.getHoraInicio(), null);
 
@@ -101,17 +115,7 @@ public class AgendamentoService {
         if (dto.getStatus() != null) {
             Agendamento.Status statusAnterior = agendamento.getStatus();
             Agendamento.Status novoStatus = parseStatus(dto.getStatus());
-
-            // Só o profissional confirma e conclui: é a conclusão dele que libera a avaliação do cliente.
-            if (novoStatus != statusAnterior
-                    && (novoStatus == Agendamento.Status.CONFIRMADO || novoStatus == Agendamento.Status.CONCLUIDO)
-                    && !agendamento.getPrestador().getUsuario().getId().equals(user.getId())) {
-                throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
-            }
-            if (novoStatus == Agendamento.Status.CONCLUIDO && statusAnterior != Agendamento.Status.CONFIRMADO
-                    && statusAnterior != Agendamento.Status.CONCLUIDO) {
-                throw new BusinessException("Só é possível concluir um agendamento já confirmado");
-            }
+            validarMudancaDeStatus(agendamento, statusAnterior, novoStatus, user);
             agendamento.setStatus(novoStatus);
 
             if (novoStatus != statusAnterior) {
@@ -144,8 +148,44 @@ public class AgendamentoService {
     public void cancelar(UUID id, User user) {
         Agendamento agendamento = findAgendamento(id);
         verificarParticipante(agendamento, user);
+        // Serviço concluído (talvez já avaliado) ou já cancelado não pode ser "cancelado" de novo
+        verificarAberto(agendamento);
         agendamento.setStatus(Agendamento.Status.CANCELADO);
         agendamentoRepository.save(agendamento);
+        notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
+            user.getName() + " cancelou o agendamento de "
+                + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio()) + ".",
+            "/pages/agendamentos.html");
+    }
+
+    /**
+     * Caminhos permitidos: PENDENTE -> CONFIRMADO (profissional), CONFIRMADO -> CONCLUIDO (profissional) e
+     * PENDENTE/CONFIRMADO -> CANCELADO (qualquer um dos dois). CONCLUIDO e CANCELADO são finais: um serviço
+     * concluído e avaliado não volta a ficar pendente, e um cancelado não "ressuscita".
+     */
+    private void validarMudancaDeStatus(Agendamento agendamento, Agendamento.Status anterior,
+                                        Agendamento.Status novo, User user) {
+        if (novo == anterior) return;
+        if (!AntiFuroRegras.estaAtivo(agendamento)) {
+            throw new BusinessException("Este agendamento já foi encerrado e não pode mudar de situação");
+        }
+        boolean profissional = ehPrestador(agendamento, user);
+        switch (novo) {
+            case CONFIRMADO:
+                // Só o profissional confirma e conclui: é a conclusão dele que libera a avaliação do cliente.
+                if (!profissional) throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
+                break;
+            case CONCLUIDO:
+                if (!profissional) throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
+                if (anterior != Agendamento.Status.CONFIRMADO) {
+                    throw new BusinessException("Só é possível concluir um agendamento já confirmado");
+                }
+                break;
+            case CANCELADO:
+                break;
+            default:
+                throw new BusinessException("Não é possível voltar o agendamento para pendente");
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -281,19 +321,21 @@ public class AgendamentoService {
         if (data == null || horaInicio == null) {
             throw new BusinessException("Data e hora são obrigatórias");
         }
-        if (data.isBefore(LocalDate.now())) {
+        // "Hoje" e "agora" no horário de Brasília (o servidor pode estar em outro fuso)
+        LocalDateTime agora = AntiFuroRegras.agora();
+        if (data.isBefore(agora.toLocalDate())) {
             throw new BusinessException("Não é possível agendar em uma data passada");
         }
-        if (data.equals(LocalDate.now()) && !horaInicio.isAfter(LocalTime.now())) {
+        if (data.equals(agora.toLocalDate()) && !horaInicio.isAfter(agora.toLocalTime())) {
             throw new BusinessException("Não é possível agendar em um horário que já passou");
         }
 
-        LocalTime fim = horaInicio.plusMinutes(DURACAO_SLOT_MINUTOS);
+        // O horário precisa ser um dos que a agenda oferece (08:00, 09:00...): assim não dá para marcar
+        // 08:30 em cima de dois atendimentos, e a conta em minutos não "dá a volta" na meia-noite.
         boolean dentroDaDisponibilidade = disponibilidadeRepository
             .findByPrestadorOrderByDiaSemanaAscHoraInicioAsc(prestador).stream()
             .anyMatch(d -> d.getDiaSemana().equals(data.getDayOfWeek().getValue())
-                && !horaInicio.isBefore(d.getHoraInicio())
-                && fim.compareTo(d.getHoraFim()) <= 0);
+                && DisponibilidadeService.iniciosDeAtendimento(d.getHoraInicio(), d.getHoraFim()).contains(horaInicio));
 
         if (!dentroDaDisponibilidade) {
             throw new BusinessException("O prestador não está disponível nesse horário");

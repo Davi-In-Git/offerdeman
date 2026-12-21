@@ -1,9 +1,8 @@
 package com.offerdeman.model;
 
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -23,9 +22,7 @@ import java.util.UUID;
 public class Prestador extends BaseEntity {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @OneToOne(fetch = FetchType.LAZY)
@@ -33,7 +30,6 @@ public class Prestador extends BaseEntity {
     private User usuario;
 
     @Column(length = 50)
-    @Enumerated(EnumType.STRING)
     private Categoria categoria;
 
     // Onde o prestador atende. Ele pode combinar: "todo o DF", regiões inteiras (ex.: toda
@@ -51,7 +47,6 @@ public class Prestador extends BaseEntity {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "prestador_locais", joinColumns = @JoinColumn(name = "prestador_id"))
     @Column(name = "local_atendimento", length = 50)
-    @Enumerated(EnumType.STRING)
     @Builder.Default
     private Set<RegiaoAtendimento> locais = new LinkedHashSet<>();
 
@@ -72,7 +67,6 @@ public class Prestador extends BaseEntity {
     private BigDecimal precoBase;
 
     @Column(length = 20)
-    @Enumerated(EnumType.STRING)
     private UnidadePreco unidadePreco;
 
     @Column(length = 200)
@@ -127,7 +121,7 @@ public class Prestador extends BaseEntity {
     /** Preço de referência em texto para os cards (ex.: "A partir de R$ 180/diária"); null se não informou. */
     public String resumirPreco() {
         if (precoBase == null || unidadePreco == null) return null;
-        Locale ptBr = new Locale("pt", "BR");
+        Locale ptBr = Locale.of("pt", "BR");
         boolean inteiro = precoBase.stripTrailingZeros().scale() <= 0;
         String valor = inteiro
             ? String.format(ptBr, "%,.0f", precoBase)

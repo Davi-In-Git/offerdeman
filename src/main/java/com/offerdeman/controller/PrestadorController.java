@@ -5,7 +5,7 @@ import com.offerdeman.dto.PrestadorResponseDTO;
 import com.offerdeman.dto.VerificarRequestDTO;
 import com.offerdeman.model.User;
 import com.offerdeman.service.PrestadorService;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

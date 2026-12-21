@@ -60,6 +60,10 @@ public class ReviewService {
         if (!agendamento.getPrestador().getId().equals(prestadorId)) {
             throw new BusinessException("Este serviço não é deste profissional");
         }
+        // Agendamentos antigos (de antes da trava em AgendamentoService.criar) não podem virar auto-avaliação
+        if (agendamento.getPrestador().getUsuario().getId().equals(cliente.getId())) {
+            throw new BusinessException("Você não pode avaliar o seu próprio serviço");
+        }
         if (agendamento.getStatus() != Agendamento.Status.CONCLUIDO) {
             throw new BusinessException("Você poderá avaliar depois que o profissional concluir o serviço");
         }

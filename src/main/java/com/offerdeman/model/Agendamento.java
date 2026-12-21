@@ -1,9 +1,8 @@
 package com.offerdeman.model;
 
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -19,9 +18,7 @@ import java.util.UUID;
 public class Agendamento extends BaseEntity {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -42,7 +39,6 @@ public class Agendamento extends BaseEntity {
     private LocalTime horaFim;
 
     @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     @Builder.Default
     private Status status = Status.PENDENTE;
 

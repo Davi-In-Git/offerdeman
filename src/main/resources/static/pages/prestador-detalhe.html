@@ -433,7 +433,7 @@
                 document.getElementById('logradouro').textContent = p.logradouro || '—';
 
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
-                const isOwner = user.email && user.email === p.usuarioEmail;
+                const isOwner = !!user.id && user.id === p.usuarioId;
                 const actionArea = document.getElementById('actionArea');
 
                 if (isOwner) {

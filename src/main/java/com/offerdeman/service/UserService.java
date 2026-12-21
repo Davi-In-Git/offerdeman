@@ -62,16 +62,31 @@ public class UserService {
     public UserResponseDTO update(UUID id, UserRequestDTO dto) {
         User user = findUserById(id);
 
-        if (dto.getName() != null) user.setName(dto.getName());
-        if (dto.getEmail() != null) {
-            if (!user.getEmail().equals(dto.getEmail()) &&
-                    userRepository.existsByEmail(dto.getEmail())) {
-                throw new BusinessException("Email já cadastrado");
-            }
-            user.setEmail(dto.getEmail());
+        if (dto.getName() != null) {
+            if (dto.getName().isBlank()) throw new BusinessException("Informe o seu nome");
+            user.setName(dto.getName().trim());
         }
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            user.setPassword(passwordEncoder.encode(dto.getPassword()));
+
+        // Trocar e-mail ou senha exige a senha atual: sem isso, quem pegasse um token (ou um celular
+        // desbloqueado) trocava a senha e tomava a conta de vez.
+        String novoEmail = dto.getEmail() == null ? null : dto.getEmail().trim().toLowerCase();
+        boolean mudaEmail = novoEmail != null && !novoEmail.equalsIgnoreCase(user.getEmail());
+        boolean mudaSenha = dto.getPassword() != null && !dto.getPassword().isBlank();
+        if (mudaEmail || mudaSenha) {
+            if (dto.getSenhaAtual() == null || !passwordEncoder.matches(dto.getSenhaAtual(), user.getPassword())) {
+                throw new BusinessException("Para trocar o e-mail ou a senha, informe a sua senha atual correta");
+            }
+            if (mudaEmail) {
+                if (userRepository.existsByEmailIgnoreCase(novoEmail)) {
+                    throw new BusinessException("Email já cadastrado");
+                }
+                user.setEmail(novoEmail);
+            }
+            if (mudaSenha) {
+                user.setPassword(passwordEncoder.encode(dto.getPassword()));
+            }
+            // Derruba as sessões abertas em outros aparelhos (o JwtAuthenticationFilter recusa tokens antigos)
+            user.setSenhaAlteradaEm(java.time.Instant.now());
         }
         if (dto.getFotoPerfil() != null) {
             user.setFotoPerfil(dto.getFotoPerfil());

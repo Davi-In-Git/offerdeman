@@ -151,7 +151,7 @@
             try {
                 const prestadores = await apiRequest(`/prestadores${query}`);
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
-                const prestadoresFiltrados = prestadores.filter(p => p.usuarioEmail !== user.email);
+                const prestadoresFiltrados = prestadores.filter(p => p.usuarioId !== user.id);
                 if (prestadoresFiltrados.length === 0) {
                     grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional encontrado para este serviço no seu local.</p>';
                     return;

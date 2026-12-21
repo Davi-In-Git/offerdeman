@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,7 +22,7 @@ public class VideoCallController {
     private final VideoCallService videoCallService;
 
     @PostMapping
-    public ResponseEntity<VideoCallResponseDTO> criar(@RequestBody VideoCallRequestDTO dto,
+    public ResponseEntity<VideoCallResponseDTO> criar(@RequestBody @Valid VideoCallRequestDTO dto,
                                                       @AuthenticationPrincipal User authenticatedUser) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(videoCallService.criar(dto.getAgendamentoId(), authenticatedUser));

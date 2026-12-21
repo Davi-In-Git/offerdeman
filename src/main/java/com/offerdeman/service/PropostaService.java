@@ -38,6 +38,9 @@ public class PropostaService {
 
         Pedido pedido = findPedido(pedidoId);
 
+        if (pedido.getCliente().getId().equals(prestadorUser.getId())) {
+            throw new BusinessException("Você não pode enviar proposta para o seu próprio pedido");
+        }
         if (pedido.getStatus() != Pedido.Status.ABERTO) {
             throw new BusinessException("Este pedido não está mais aberto para propostas");
         }
@@ -110,6 +113,8 @@ public class PropostaService {
         }
         pedido.setPrestador(proposta.getPrestador());
         pedido.setStatus(Pedido.Status.EM_ANDAMENTO);
+        // O valor combinado é o da proposta (é ele que entra na estimativa de preço da categoria)
+        pedido.setValor(proposta.getValor());
         pedidoRepository.save(pedido);
 
         notificationService.criar(proposta.getPrestador().getUsuario(), "PROPOSTA",

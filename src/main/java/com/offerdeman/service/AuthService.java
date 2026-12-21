@@ -9,34 +9,33 @@ import com.offerdeman.model.User;
 import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.UserRepository;
 import com.offerdeman.security.JwtService;
+import com.offerdeman.security.LimitadorDeTentativas;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.Map;
+import jakarta.annotation.PostConstruct;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
-    private static final int MAX_TENTATIVAS_LOGIN = 5;
-    private static final Duration DURACAO_BLOQUEIO = Duration.ofMinutes(15);
-
     private final UserRepository userRepository;
     private final PrestadorRepository prestadorRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
+    private final LimitadorDeTentativas limitador;
 
-    private final Map<String, TentativasLogin> tentativasPorEmail = new ConcurrentHashMap<>();
+    // Hash de uma senha qualquer, usado quando o e-mail não existe: assim o login demora o mesmo tempo com
+    // ou sem conta, e ninguém descobre quais e-mails estão cadastrados medindo a resposta.
+    private String hashFalso;
 
     @Transactional
     public AuthResponseDTO register(RegisterRequestDTO dto) {
-        if (userRepository.existsByEmail(dto.getEmail())) {
+        String email = normalizarEmail(dto.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("Email já cadastrado");
         }
 
@@ -58,8 +57,8 @@ public class AuthService {
         }
 
         User user = User.builder()
-            .name(dto.getName())
-            .email(dto.getEmail())
+            .name(dto.getName().trim())
+            .email(email)
             .password(passwordEncoder.encode(dto.getPassword()))
             .role(role)
             .regiao(regiao)
@@ -81,13 +80,27 @@ public class AuthService {
         return toAuthResponse(token, user);
     }
 
-    public AuthResponseDTO login(LoginRequestDTO dto) {
-        String email = dto.getEmail().toLowerCase();
-        verificarBloqueio(email);
+    /**
+     * Login com o "firewall" de tentativas: e-mail ou IP bloqueado é recusado com 429 antes de olhar a senha;
+     * cada senha errada conta (5 erros no mesmo e-mail = bloqueio de 15 min, que dobra se repetir).
+     */
+    public AuthResponseDTO login(LoginRequestDTO dto, String ip) {
+        String email = normalizarEmail(dto.getEmail());
+        limitador.verificarLogin(email, ip);
 
-        Optional<User> userOpt = userRepository.findByEmail(dto.getEmail());
-        if (userOpt.isEmpty() || !passwordEncoder.matches(dto.getPassword(), userOpt.get().getPassword())) {
-            registrarTentativaFalha(email);
+        // Contas antigas podem ter sido gravadas com maiúsculas: tenta como digitado e depois em minúsculas
+        Optional<User> userOpt = userRepository.findByEmail(dto.getEmail().trim());
+        if (userOpt.isEmpty()) userOpt = userRepository.findByEmail(email);
+
+        boolean senhaCerta;
+        if (userOpt.isPresent()) {
+            senhaCerta = passwordEncoder.matches(dto.getPassword(), userOpt.get().getPassword());
+        } else {
+            passwordEncoder.matches(dto.getPassword(), hashFalso); // só para gastar o mesmo tempo
+            senhaCerta = false;
+        }
+        if (!senhaCerta) {
+            limitador.registrarFalhaLogin(email, ip);
             throw new BusinessException("Email ou senha inválidos");
         }
 
@@ -96,31 +109,19 @@ public class AuthService {
             throw new BusinessException("Usuário inativo");
         }
 
-        tentativasPorEmail.remove(email);
+        limitador.registrarSucessoLogin(email);
         String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
 
         return toAuthResponse(token, user);
     }
 
-    private void verificarBloqueio(String email) {
-        TentativasLogin tentativas = tentativasPorEmail.get(email);
-        if (tentativas != null && tentativas.bloqueadoAte != null
-                && tentativas.bloqueadoAte.isAfter(LocalDateTime.now())) {
-            throw new BusinessException("Muitas tentativas de login. Tente novamente mais tarde.");
-        }
+    @PostConstruct
+    void prepararHashFalso() {
+        hashFalso = passwordEncoder.encode("senha-que-ninguem-usa-" + System.nanoTime());
     }
 
-    private void registrarTentativaFalha(String email) {
-        TentativasLogin tentativas = tentativasPorEmail.computeIfAbsent(email, k -> new TentativasLogin());
-        tentativas.quantidade++;
-        if (tentativas.quantidade >= MAX_TENTATIVAS_LOGIN) {
-            tentativas.bloqueadoAte = LocalDateTime.now().plus(DURACAO_BLOQUEIO);
-        }
-    }
-
-    private static class TentativasLogin {
-        int quantidade = 0;
-        LocalDateTime bloqueadoAte;
+    static String normalizarEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase();
     }
 
     private AuthResponseDTO toAuthResponse(String token, User user) {

@@ -363,7 +363,7 @@
             try {
                 const prestadores = await apiRequest(`/prestadores${params.toString() ? '?' + params.toString() : ''}`);
                 const user = JSON.parse(localStorage.getItem('user') || '{}');
-                todosPrestadores = prestadores.filter(p => p.usuarioEmail !== user.email);
+                todosPrestadores = prestadores.filter(p => p.usuarioId !== user.id);
 
                 if (document.getElementById('filtroDisponibilidade').value === 'hoje') {
                     await carregarDisponiveisHoje(categoria);

@@ -1,0 +1,7 @@
+target
+.git
+.vscode
+.claude
+uploads
+*.log
+java_pid.txt

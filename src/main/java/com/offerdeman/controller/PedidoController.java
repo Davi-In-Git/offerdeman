@@ -4,7 +4,7 @@ import com.offerdeman.dto.PedidoRequestDTO;
 import com.offerdeman.dto.PedidoResponseDTO;
 import com.offerdeman.model.User;
 import com.offerdeman.service.PedidoService;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

@@ -1,9 +1,8 @@
 package com.offerdeman.model;
 
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.util.UUID;
 
 @Entity
@@ -16,9 +15,7 @@ import java.util.UUID;
 public class User extends BaseEntity {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Column(nullable = false, unique = true, length = 100)
@@ -31,7 +28,6 @@ public class User extends BaseEntity {
     private String name;
 
     @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     private Role role;
 
     private boolean active;
@@ -44,8 +40,12 @@ public class User extends BaseEntity {
 
     // Onde o cliente mora: a busca mostra só os prestadores que atendem esse local.
     @Column(length = 50)
-    @Enumerated(EnumType.STRING)
     private Prestador.RegiaoAtendimento regiao;
+
+    // Quando a senha ou o e-mail mudou pela última vez: tokens emitidos antes disso deixam de valer
+    // (JwtAuthenticationFilter). Nulo = nunca mudou. Em Postgres com ddl-auto validate, criar a coluna
+    // users.senha_alterada_em à mão.
+    private java.time.Instant senhaAlteradaEm;
 
     public enum Role {
         ROLE_ADMIN,

@@ -5,7 +5,7 @@ import com.offerdeman.dto.UserResponseDTO;
 import com.offerdeman.exception.BusinessException;
 import com.offerdeman.model.User;
 import com.offerdeman.service.UserService;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

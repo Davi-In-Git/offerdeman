@@ -1,9 +1,8 @@
 package com.offerdeman.model;
 
 import lombok.*;
-import org.hibernate.annotations.GenericGenerator;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -17,9 +16,7 @@ import java.util.UUID;
 public class Pedido extends BaseEntity {
 
     @Id
-    @GeneratedValue(generator = "uuid2")
-    @GenericGenerator(name = "uuid2", strategy = "uuid2")
-    @Column(columnDefinition = "BINARY(16)")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -31,18 +28,15 @@ public class Pedido extends BaseEntity {
     private Prestador prestador;
 
     @Column(length = 50)
-    @Enumerated(EnumType.STRING)
     private Prestador.Categoria categoria;
 
     @Column(length = 50)
-    @Enumerated(EnumType.STRING)
     private Prestador.RegiaoAtendimento regiao;
 
     @Column(columnDefinition = "TEXT")
     private String descricao;
 
     @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
     @Builder.Default
     private Status status = Status.ABERTO;
 
