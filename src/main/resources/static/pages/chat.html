@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat - Offerdeman DF</title>
+    <title>Chat - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .chat-layout { display:grid;grid-template-columns:320px 1fr;gap:0;background:var(--white);border-radius:var(--radius-md);border:1px solid var(--gray-200);box-shadow:var(--shadow-sm);min-height:500px;overflow:hidden }
@@ -89,12 +89,21 @@
             if (e.key === 'Enter') enviarMensagem();
         });
 
+        function chatVazio(titulo, texto) {
+            conversaAtual = null;
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('chatLayout').style.display = 'grid';
+            document.getElementById('chatInputArea').style.display = 'none';
+            document.getElementById('chatHeader').textContent = titulo;
+            document.getElementById('chatMessages').innerHTML = '<div class="no-conversation">' + texto + '</div>';
+        }
         async function carregarConversas() {
             const endpoint = user.role === 'Prestador de Serviço' ? '/conversas/prestador' : '/conversas/cliente';
             try {
                 conversas = await apiRequest(endpoint);
                 const list = document.getElementById('conversasList');
                 if (conversas.length === 0 && !conversaInicial) {
+                    chatVazio('Nenhuma conversa por enquanto', user.role === 'Prestador de Serviço' ? 'Quando um cliente chamar, a conversa aparece aqui.' : 'Escolha um profissional em <a href="explorar.html">Buscar</a> para começar.');
                     list.innerHTML = '<p style="padding:16px;color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda.</p>';
                     return;
                 }
@@ -129,6 +138,7 @@
                 }
             } catch (err) {
                 document.getElementById('conversasList').innerHTML = '<p style="padding:16px;color:var(--danger);font-size:0.9rem">Erro ao carregar conversas.</p>';
+                chatVazio('Não foi possível carregar', 'Verifique a conexão e recarregue a página.');
             }
         }
 
@@ -211,8 +221,8 @@
             try {
                 await apiRequest('/conversas/' + id, { method: 'DELETE' });
                 if (conversaAtual === id) {
-                    conversaAtual = null;
-                    document.getElementById('chatLayout').style.display = 'none';
+                    chatVazio('Conversa excluída', 'Escolha outra conversa ao lado.');
+                    if (pollInterval) clearInterval(pollInterval);
                 }
                 carregarConversas();
             } catch (err) {

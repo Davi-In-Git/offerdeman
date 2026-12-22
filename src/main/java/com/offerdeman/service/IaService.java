@@ -149,6 +149,21 @@ public class IaService {
             case "diarista":
                 return "Serviços de limpeza e organização com flexibilidade de horários, atenção aos detalhes "
                     + "e atendimento personalizado para cada cliente.";
+            case "pedreiro":
+                return "Pequenas obras e reformas: alvenaria, reboco, contrapiso, assentamento de piso e azulejo, "
+                    + "com acabamento caprichado e obra limpa.";
+            case "marido de aluguel":
+                return "Pequenos consertos e instalações do dia a dia: prateleiras, cortinas, chuveiros, suportes de TV "
+                    + "e ajustes gerais na casa, com agilidade e cuidado.";
+            case "dedetizador":
+                return "Controle de baratas, formigas, cupins, ratos e outras pragas, com produtos adequados "
+                    + "e orientação de segurança para família e animais.";
+            case "piscineiro":
+                return "Limpeza, aspiração e tratamento da água da piscina, com controle de cloro e pH "
+                    + "e manutenção periódica.";
+            case "técnico de eletrodomésticos":
+                return "Conserto e manutenção de geladeiras, máquinas de lavar, micro-ondas e outros eletrodomésticos, "
+                    + "com diagnóstico claro antes do serviço.";
             default:
                 return "Serviço realizado com qualidade, pontualidade e preço justo, sempre priorizando a satisfação do cliente.";
         }

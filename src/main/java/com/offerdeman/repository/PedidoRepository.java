@@ -14,6 +14,9 @@ public interface PedidoRepository extends JpaRepository<Pedido, UUID> {
 
     List<Pedido> findByClienteOrderByCreatedAtDesc(User cliente);
 
+    // histórico de "Minha equipe": pedidos concluídos (com o valor da proposta aceita)
+    List<Pedido> findByClienteAndStatusOrderByUpdatedAtDesc(User cliente, Pedido.Status status);
+
     List<Pedido> findByPrestadorOrderByCreatedAtDesc(Prestador prestador);
 
     List<Pedido> findByStatus(Pedido.Status status);

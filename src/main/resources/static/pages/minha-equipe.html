@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha equipe - OfferDeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+    <style>
+        .equipe-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; margin-top:16px }
+        .equipe-card { position:relative; border:1px solid var(--gray-200); border-radius:var(--radius-md); padding:20px; background:var(--white); display:flex; flex-direction:column; gap:8px }
+        .equipe-topo { display:flex; align-items:center; gap:12px; padding-right:44px }
+        .equipe-avatar { width:52px; height:52px; border-radius:50%; background:var(--primary-light); color:var(--primary); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.2rem; flex-shrink:0; overflow:hidden }
+        .equipe-avatar img { width:100%; height:100%; object-fit:cover }
+        .equipe-papel { font-size:0.82rem; color:var(--gray-500) }
+        .equipe-nome { font-size:1.05rem; font-weight:700; color:var(--black); text-decoration:none }
+        .equipe-nome:hover { text-decoration:underline }
+        .equipe-ultimo { font-size:0.88rem; color:var(--gray-600) }
+        .equipe-aviso { font-size:0.88rem; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; border-radius:var(--radius-sm); padding:8px 10px }
+        .equipe-acoes { display:flex; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:4px }
+        .historico-lista { display:flex; flex-direction:column; gap:10px; margin-top:12px }
+        .historico-item { display:grid; grid-template-columns:110px 1fr auto; gap:12px; align-items:center; border:1px solid var(--gray-200); border-radius:var(--radius-sm); padding:12px 14px; background:var(--white) }
+        .historico-data { font-weight:600; color:var(--black); font-size:0.92rem }
+        .historico-quem { font-size:0.92rem; color:var(--gray-700) }
+        .historico-quem small { display:block; color:var(--gray-500) }
+        .historico-fim { text-align:right; font-size:0.88rem; color:var(--gray-600) }
+        .historico-estrelas { color:var(--warning); letter-spacing:1px }
+        .vazio { color:var(--gray-500); line-height:1.5 }
+        @media (max-width:600px) {
+            .historico-item { grid-template-columns:1fr; gap:4px }
+            .historico-fim { text-align:left }
+        }
+        [data-theme="dark"] .equipe-aviso { background:rgba(245,158,11,.15); color:#fcd34d; border-color:rgba(245,158,11,.4) }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h2>❤️ Minha equipe</h2>
+            <p style="color:var(--gray-500);margin-bottom:4px">Os profissionais que você salvou, prontos para agendar de novo.</p>
+            <div id="equipeConteudo" aria-live="polite"><p class="vazio">Carregando...</p></div>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+            <h2>Histórico</h2>
+            <p style="color:var(--gray-500);margin-bottom:4px">Serviços concluídos, com o valor combinado e a nota que você deu.</p>
+            <div id="historicoConteudo"><p class="vazio">Carregando...</p></div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+
+        const usuario = JSON.parse(localStorage.getItem('user') || '{}');
+
+        function fmtData(iso) {
+            if (!iso) return '—';
+            const [a, m, d] = iso.split('-');
+            return d + '/' + m + '/' + a;
+        }
+
+        function fmtReais(v) {
+            return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        // "Minha diarista", "Meu eletricista"...
+        function papel(m) {
+            const servico = (m.categoriaLabel || 'Profissional').toLowerCase();
+            return (m.categoria === 'DIARISTA' ? 'Minha ' : 'Meu ') + servico;
+        }
+
+        function avatarHtml(m) {
+            if (m.fotoPerfil) return '<img src="' + escapeHtml(m.fotoPerfil) + '" alt="">';
+            return escapeHtml((m.nome || '?').charAt(0).toUpperCase());
+        }
+
+        function cartao(m) {
+            const perfil = '/pages/prestador-detalhe.html?id=' + encodeURIComponent(m.prestadorId);
+            const ultimo = m.ultimoServico
+                ? 'Último serviço: ' + fmtData(m.ultimoServico)
+                : 'Ainda sem serviço concluído com você';
+            // Se não dá mais para agendar (parou de atender ou não atende seu local), o cartão avisa em vez de abrir a agenda
+            const acao = m.aviso
+                ? '<a class="btn btn-outline" href="/pages/explorar.html' + (m.categoria ? '?categoria=' + encodeURIComponent(m.categoria) : '') + '">Ver outros profissionais</a>'
+                : '<a class="btn btn-primary" href="' + perfil + '#agendarSection">Agendar de novo</a>';
+            return `
+                <div class="equipe-card">
+                    ${coracaoEquipeHtml({ id: m.prestadorId })}
+                    <div class="equipe-topo">
+                        <div class="equipe-avatar">${avatarHtml(m)}</div>
+                        <div>
+                            <div class="equipe-papel">${escapeHtml(m.categoriaIcone || '')} ${escapeHtml(papel(m))}</div>
+                            <a class="equipe-nome" href="${perfil}">${escapeHtml(m.nomeCurto || m.nome)}</a>
+                        </div>
+                    </div>
+                    <div class="equipe-ultimo">📅 ${escapeHtml(ultimo)}</div>
+                    ${m.aviso ? '<div class="equipe-aviso" role="note">⚠️ ' + escapeHtml(m.avisoTexto) + '</div>' : ''}
+                    <div class="equipe-acoes">${acao}</div>
+                </div>`;
+        }
+
+        async function carregarEquipe() {
+            const box = document.getElementById('equipeConteudo');
+            if (usuario.role !== 'Cliente') {
+                box.innerHTML = '<p class="vazio">A equipe é para clientes guardarem os profissionais de confiança.</p>';
+                return;
+            }
+            try {
+                const equipe = await apiRequest('/equipe');
+                if (!equipe.length) {
+                    box.innerHTML = '<p class="vazio">Você ainda não salvou ninguém. Toque no ♡ no cartão ou no perfil de um profissional para guardá-lo aqui.</p>'
+                        + '<p style="margin-top:12px"><a class="btn btn-primary" href="/pages/explorar.html">Encontrar profissionais</a></p>';
+                    return;
+                }
+                box.innerHTML = '<div class="equipe-grid">' + equipe.map(cartao).join('') + '</div>';
+                marcarCoracoesEquipe();
+            } catch (err) {
+                box.innerHTML = '<p style="color:var(--danger)">' + escapeHtml(err.message) + '</p>';
+            }
+        }
+
+        function estrelas(n) {
+            return '<span class="historico-estrelas" aria-label="' + n + ' de 5 estrelas">' + '★'.repeat(n) + '☆'.repeat(5 - n) + '</span>';
+        }
+
+        async function carregarHistorico() {
+            const box = document.getElementById('historicoConteudo');
+            if (usuario.role !== 'Cliente') { box.innerHTML = ''; return; }
+            try {
+                const itens = await apiRequest('/equipe/historico');
+                if (!itens.length) {
+                    box.innerHTML = '<p class="vazio">Quando um serviço for concluído, ele aparece aqui.</p>';
+                    return;
+                }
+                box.innerHTML = '<div class="historico-lista">' + itens.map(h => {
+                    const nota = h.nota != null
+                        ? estrelas(h.nota)
+                        : (h.podeAvaliar ? '<a href="/pages/agendamentos.html">Avaliar</a>' : '<span style="color:var(--gray-400)">Sem nota</span>');
+                    const valor = h.valor != null ? fmtReais(h.valor) : 'Valor não informado';
+                    return `
+                        <div class="historico-item">
+                            <div class="historico-data">${fmtData(h.data)}</div>
+                            <div class="historico-quem">
+                                <a href="/pages/prestador-detalhe.html?id=${encodeURIComponent(h.prestadorId)}">${escapeHtml(h.prestadorNome)}</a>
+                                <small>${escapeHtml(h.categoriaLabel || '')}</small>
+                            </div>
+                            <div class="historico-fim">${escapeHtml(valor)}<br>${nota}</div>
+                        </div>`;
+                }).join('') + '</div>';
+            } catch (err) {
+                box.innerHTML = '<p style="color:var(--danger)">' + escapeHtml(err.message) + '</p>';
+            }
+        }
+
+        // Tirou alguém da equipe com o coração: some o cartão (fica no histórico)
+        document.addEventListener('equipe-alterada', (e) => { if (!e.detail.salvo) carregarEquipe(); });
+
+        carregarEquipe();
+        carregarHistorico();
+    </script>
+</body>
+</html>

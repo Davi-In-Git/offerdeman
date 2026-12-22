@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profissionais DF - Offerdeman</title>
+    <title>Profissionais DF - OfferDeman</title>
     <link rel="stylesheet" href="/css/style.css">
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -158,6 +158,7 @@
                 }
                 grid.innerHTML = prestadoresFiltrados.map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
+                        ${coracaoEquipeHtml(p)}
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
                         <h3>${escapeHtml(p.usuarioNome)}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
@@ -170,6 +171,7 @@
                         <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </div>
                 `).join('');
+                marcarCoracoesEquipe();
             } catch (err) {
                 grid.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
             }

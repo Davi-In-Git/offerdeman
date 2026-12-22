@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Explorar Serviços - Offerdeman</title>
+    <title>Explorar Serviços - OfferDeman</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
         /* Rótulo só para leitor de tela, usado onde um label visível quebraria o desenho da barra de busca */
@@ -464,6 +464,7 @@
 
             grid.innerHTML = lista.map(p => `
                 <div class="prestador-card" role="listitem">
+                    ${coracaoEquipeHtml(p)}
                     <a class="card-link" href="/pages/prestador-detalhe.html?id=${p.id}">
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
                         <h3>${escapeHtml(p.usuarioNome)}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
@@ -479,6 +480,7 @@
                     </a>
                 </div>
             `).join('');
+            marcarCoracoesEquipe();
         }
 
         // Chips e cards de serviço são <button> reais: Tab + Enter/Espaço funcionam sem nenhum código extra

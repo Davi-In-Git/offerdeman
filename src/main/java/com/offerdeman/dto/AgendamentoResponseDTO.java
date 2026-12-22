@@ -47,4 +47,7 @@ public class AgendamentoResponseDTO {
     // histórico do cliente ("Compareceu a 5 de 5 serviços"), visível ao profissional
     private long clienteServicosComparecidos;
     private long clienteServicosRegistrados;
+
+    // valor combinado informado pelo profissional ao concluir (null = não informado)
+    private java.math.BigDecimal valorCombinado;
 }

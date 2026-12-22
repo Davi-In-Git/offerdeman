@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -24,6 +25,12 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, UUID> 
     List<Agendamento> findByPrestadorOrderByDataAscHoraInicioAsc(Prestador prestador);
 
     List<Agendamento> findByPrestadorAndDataBetweenAndStatusNot(Prestador prestador, LocalDate inicio, LocalDate fim, Agendamento.Status status);
+
+    // "Minha equipe": serviços concluídos do cliente (histórico) e o último com um profissional
+    List<Agendamento> findByClienteAndStatusOrderByDataDescHoraInicioDesc(User cliente, Agendamento.Status status);
+
+    Optional<Agendamento> findFirstByClienteAndPrestadorAndStatusOrderByDataDescHoraInicioDesc(
+        User cliente, Prestador prestador, Agendamento.Status status);
 
     // candidatos ao lembrete da véspera
     List<Agendamento> findByDataBetweenAndStatusIn(LocalDate inicio, LocalDate fim, Collection<Agendamento.Status> status);

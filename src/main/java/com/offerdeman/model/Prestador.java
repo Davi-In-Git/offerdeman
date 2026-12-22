@@ -160,19 +160,37 @@ public class Prestador extends BaseEntity {
      * a lista de serviços de todas as telas vem de GET /api/categorias.
      */
     public enum Categoria {
-        DIARISTA("Diarista", "🧹", true),
+        // O último número (quando existe) é de quantos em quantos dias o serviço costuma se repetir:
+        // "Minha equipe" lembra o cliente de agendar de novo com o profissional salvo depois desse tempo.
+        DIARISTA("Diarista", "🧹", true, 30),
         ELETRICISTA("Eletricista", "⚡", true),
         ENCANADOR("Encanador", "🔧", true),
-        PINTOR("Pintor", "🎨", true);
+        PINTOR("Pintor", "🎨", true),
+        PEDREIRO("Pedreiro", "🧱", true),
+        MARIDO_DE_ALUGUEL("Marido de aluguel", "🛠️", true),
+        DEDETIZADOR("Dedetizador", "🐜", true, 180),
+        PISCINEIRO("Piscineiro", "🏊", true, 30),
+        TECNICO_ELETRODOMESTICOS("Técnico de eletrodomésticos", "🧊", true);
 
         private final String label;
         private final String icone;
         private final boolean destaque;
+        // 0 = serviço que não se repete por rotina (sem lembrete)
+        private final int diasParaRepetir;
 
         Categoria(String label, String icone, boolean destaque) {
+            this(label, icone, destaque, 0);
+        }
+
+        Categoria(String label, String icone, boolean destaque, int diasParaRepetir) {
             this.label = label;
             this.icone = icone;
             this.destaque = destaque;
+            this.diasParaRepetir = diasParaRepetir;
+        }
+
+        public int getDiasParaRepetir() {
+            return diasParaRepetir;
         }
 
         public String getLabel() {

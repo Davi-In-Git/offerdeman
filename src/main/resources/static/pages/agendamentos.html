@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Meus Agendamentos - Offerdeman DF</title>
+    <title>Meus Agendamentos - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .agendamento-card { display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:20px 24px;background:var(--white);border:1px solid var(--gray-200);border-radius:var(--radius-md);box-shadow:var(--shadow-sm);margin-bottom:12px }
@@ -108,7 +108,7 @@
                 const ativo = a.status === 'PENDENTE' || a.status === 'CONFIRMADO';
                 if (isPrestador) {
                     if (a.status === 'PENDENTE') acoes.push(`<button class="mini-btn primary" onclick="mudarStatus('${a.id}', 'CONFIRMADO')">Confirmar</button>`);
-                    if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn success" onclick="mudarStatus('${a.id}', 'CONCLUIDO')">Concluir</button>`);
+                    if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn success" onclick="abrirConcluir('${a.id}')">Concluir</button>`);
                     if (ativo && a.data === hojeISO()) acoes.push(`<button class="mini-btn primary" onclick="escolherPrevisao('${a.id}')">🚗 Estou a caminho</button>`);
                 } else {
                     if (a.status === 'CONCLUIDO' && !a.avaliado) acoes.push(`<button class="mini-btn primary" onclick="avaliar('${a.id}')">⭐ Avaliar</button>`);
@@ -130,6 +130,7 @@
                             <p>📅 ${fmtData(a.data)} às ${fmtHora(a.horaInicio)} – ${fmtHora(a.horaFim)}</p>
                             <p>Status: <span class="status-badge status-${a.status}">${a.status}</span></p>
                             ${hist ? `<p class="af-historico">Cliente: ${escapeHtml(hist)}</p>` : ''}
+                            ${a.valorCombinado != null ? `<p>💰 Valor combinado: ${fmtReais(a.valorCombinado)}</p>` : ''}
                         </div>
                         <div class="agendamento-actions">${acoes.join('')}</div>
                         ${linhasAntiFuro(a, ativo)}
@@ -283,6 +284,47 @@
             el.innerHTML = '<div class="remarcar-card" role="dialog" aria-modal="true">' + html + '</div>';
             el.addEventListener('click', e => { if (e.target === el) fecharModalAF(); });
             document.body.appendChild(el);
+        }
+
+        function fmtReais(v) {
+            return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        // Concluir: o profissional pode informar o valor combinado (vai para o histórico do cliente)
+        function abrirConcluir(id) {
+            abrirModalAF(`
+                <h3>Concluir serviço</h3>
+                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Quanto ficou o serviço? O valor aparece no histórico do cliente. Se preferir, deixe em branco.</p>
+                <label for="valorCombinado" style="font-weight:600;font-size:0.9rem">Valor combinado (R$)</label>
+                <input type="text" id="valorCombinado" inputmode="decimal" maxlength="10" placeholder="Ex.: 150 ou 150,50"
+                       style="width:100%;padding:10px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);margin:6px 0 4px;font-size:1rem">
+                <div id="concluirErro" role="alert" style="color:var(--danger);font-size:0.85rem;min-height:1.2em"></div>
+                <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+                    <button class="mini-btn gray" onclick="fecharModalAF()">Voltar</button>
+                    <button class="mini-btn success" id="concluirOk">Concluir</button>
+                </div>`);
+            const campo = document.getElementById('valorCombinado');
+            campo.focus();
+            document.getElementById('concluirOk').addEventListener('click', async (e) => {
+                const erro = document.getElementById('concluirErro');
+                erro.textContent = '';
+                const texto = campo.value.trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+                const corpo = { status: 'CONCLUIDO' };
+                if (texto) {
+                    const valor = Number(texto);
+                    if (!isFinite(valor) || valor <= 0) { erro.textContent = 'Digite um valor válido, como 150 ou 150,50.'; return; }
+                    corpo.valorCombinado = Math.round(valor * 100) / 100;
+                }
+                e.target.disabled = true;
+                try {
+                    await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify(corpo) });
+                    fecharModalAF();
+                    carregar();
+                } catch (err) {
+                    erro.textContent = err.message;
+                    e.target.disabled = false;
+                }
+            });
         }
 
         // "Estou a caminho": o profissional escolhe a previsão e o cliente é avisado na hora

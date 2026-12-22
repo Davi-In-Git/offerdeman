@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Entrar - Offerdeman DF</title>
+    <title>Entrar - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -49,7 +49,7 @@
                     <button type="submit" class="btn btn-primary" style="width:100%;padding:14px;font-size:1.1rem">Entrar</button>
                 </form>
                 <div class="auth-link" style="margin-top:20px">
-                    Não tem conta? <a href="#" onclick="event.preventDefault();showRoleModal()">Cadastre-se</a>
+                    Não tem conta? <a href="register.html">Contratar</a> ou <a href="register.html?role=prestador">trabalhar</a>
                 </div>
             </div>
         </div>
@@ -81,7 +81,17 @@
                 });
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
-                window.location.href = '/?welcome=true';
+                let destino = '/?welcome=true';
+                if (data.role === 'Prestador de Serviço') {
+                    try { if (!(await apiRequest('/prestadores/me/disponibilidade')).length) destino = '/pages/disponibilidade.html'; }
+                    catch (e) { destino = '/pages/disponibilidade.html'; }
+                }
+                const volta = new URLSearchParams(location.search).get('redirect');
+                if (volta) {
+                    const u = new URL(volta, location.origin);
+                    if (u.origin === location.origin && !/^\/[\/\\]/.test(u.pathname)) destino = u.pathname + u.search + u.hash;
+                }
+                window.location.href = destino;
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';

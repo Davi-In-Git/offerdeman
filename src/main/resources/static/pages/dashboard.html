@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel - Offerdeman DF</title>
+    <title>Painel - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .status-badge { display:inline-block;padding:4px 12px;border-radius:var(--radius-full);font-size:0.8rem;font-weight:600 }
@@ -126,7 +126,7 @@
                     <input type="text" id="clienteSearchInput" placeholder="O que você precisa? Ex: Eletricista, Diarista..." style="flex:1;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem">
                     <button type="submit" class="btn btn-primary" style="white-space:nowrap">Buscar</button>
                 </form>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" data-atalhos-servicos data-com-icone>
                     <a href="/pages/prestadores.html?categoria=DIARISTA" class="categoria-btn" style="font-size:0.8rem">🧹 Diarista</a>
                     <a href="/pages/prestadores.html?categoria=ELETRICISTA" class="categoria-btn" style="font-size:0.8rem">⚡ Eletricista</a>
                     <a href="/pages/prestadores.html?categoria=ENCANADOR" class="categoria-btn" style="font-size:0.8rem">🔧 Encanador</a>
@@ -349,6 +349,7 @@
                 const filtrados = prestadores.filter(p => p.usuarioId !== user.id);
                 if (filtrados.length === 0) {
                     grid.innerHTML = '<p style="color:var(--gray-400)">Nenhum profissional cadastrado ainda.</p>';
+                    carregarConversasCliente();
                     return;
                 }
                 grid.innerHTML = filtrados.slice(0, 3).map(p => `

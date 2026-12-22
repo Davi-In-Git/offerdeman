@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configurações - Offerdeman DF</title>
+    <title>Configurações - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -36,7 +36,12 @@
                 <button id="becomePrestadorBtn" class="btn btn-success" style="padding:10px 28px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Começar</button>
             </div>
 
-            <div style="margin-bottom:32px">
+            <div id="visitanteAviso" style="display:none;margin-bottom:32px;padding:20px;background:var(--primary-light);border-radius:var(--radius-md);border:1px solid var(--primary)">
+                <p style="color:var(--gray-600);margin-bottom:16px;line-height:1.5">Você não está logado. Aqui dá para mudar a aparência do site; para as configurações da sua conta, entre ou crie uma conta.</p>
+                <a href="/pages/login.html?redirect=%2Fpages%2Fconfiguracoes.html" class="btn btn-primary">Entrar</a>
+            </div>
+
+            <div id="notifSection" style="margin-bottom:32px">
                 <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Notificações</h3>
                 <div class="form-group">
                     <label class="toggle-label">
@@ -85,7 +90,7 @@
                 </div>
             </div>
 
-            <button class="btn btn-success" style="padding:12px 32px">Salvar Alterações</button>
+            <button id="salvarBtn" class="btn btn-success" style="padding:12px 32px">Salvar Alterações</button>
 
             <div id="confirmModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:center;justify-content:center">
                 <div style="background:var(--white);border-radius:var(--radius-md);padding:28px 32px;max-width:400px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.15);text-align:center">
@@ -104,8 +109,7 @@
     <script src="/js/api.js"></script>
     <script>
         renderDotsMenu();
-        const user = JSON.parse(localStorage.getItem('user'));
-        if (!user) { window.location.href = '/'; }
+        const user = localStorage.getItem('token') ? JSON.parse(localStorage.getItem('user') || 'null') : null;
 
         const themeSelect = document.querySelector('select');
         themeSelect.value = localStorage.getItem('theme') || 'light';
@@ -113,7 +117,11 @@
             applyTheme(themeSelect.value);
         });
 
-        if (user.role === 'Cliente') {
+        // Visitante (sem login): só a aparência; as partes da conta ficam escondidas
+        if (!user) {
+            document.getElementById('visitanteAviso').style.display = 'block';
+            ['notifSection', 'privacySection', 'salvarBtn'].forEach(id => document.getElementById(id).style.display = 'none');
+        } else if (user.role === 'Cliente') {
             document.getElementById('becomePrestadorSection').style.display = 'block';
             document.getElementById('privacySection').style.display = 'none';
         }

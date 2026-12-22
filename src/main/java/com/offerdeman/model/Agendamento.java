@@ -3,6 +3,7 @@ package com.offerdeman.model;
 import lombok.*;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -59,6 +60,13 @@ public class Agendamento extends BaseEntity {
     // null = ainda sem registro; true = compareceu (serviço concluído); false = faltou (a outra parte registrou)
     private Boolean prestadorCompareceu;
     private Boolean clienteCompareceu;
+
+    // Valor que os dois combinaram, informado pelo profissional ao concluir (opcional). Aparece no histórico.
+    @Column(precision = 10, scale = 2)
+    private BigDecimal valorCombinado;
+
+    // "Minha equipe": quando o site lembrou o cliente de agendar de novo depois deste serviço (uma vez só)
+    private LocalDateTime lembreteRepetirEm;
 
     public enum Status {
         PENDENTE, CONFIRMADO, CONCLUIDO, CANCELADO

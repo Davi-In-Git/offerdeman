@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perfil do Profissional - Offerdeman DF</title>
+    <title>Perfil do Profissional - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .profile-header { display:flex;align-items:center;gap:24px;padding:32px;background:var(--white);border-radius:var(--radius-md);border:1px solid var(--gray-200);box-shadow:var(--shadow-sm);margin-bottom:24px }
@@ -447,6 +447,18 @@
                     actionArea.innerHTML = '<div style="color:var(--gray-400);font-size:0.9rem">Apenas clientes podem iniciar conversas.</div>';
                 } else {
                     actionArea.innerHTML = '<a href="/pages/register.html?redirect=' + encodeURIComponent(window.location.href) + '" class="btn btn-primary" style="border-radius:var(--radius-full);padding:14px 32px;font-size:1.05rem">Converse com o profissional</a>';
+                }
+                // "Salvar na minha equipe" (clientes e visitantes; o visitante vai para o login)
+                const coracao = coracaoEquipeHtml(p, true);
+                if (coracao) {
+                    actionArea.insertAdjacentHTML('beforeend', '<div style="margin-top:12px">' + coracao + '</div>');
+                    marcarCoracoesEquipe();
+                }
+                // Veio de "Agendar de novo" (Minha equipe) ou do lembrete: rola até a agenda
+                if (location.hash === '#agendarSection' && document.getElementById('agendarSection').style.display === 'block') {
+                    const agenda = document.getElementById('agendarSection');
+                    agenda.style.scrollMarginTop = '96px'; // não esconder o título atrás do topo fixo
+                    setTimeout(() => agenda.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
                 }
 
                 document.title = p.usuarioNome + ' - Offerdeman DF';

@@ -110,6 +110,28 @@ async function preencherMenuExplorar() {
     } catch (err) { /* mantém a lista fixa do HTML */ }
 }
 
+// Atalhos de serviço da página inicial e do painel (elementos com data-atalhos-servicos): troca os
+// botões fixos do HTML pelos serviços em destaque atuais. Se o pedido falhar, ficam os botões fixos.
+document.addEventListener('DOMContentLoaded', async () => {
+    const caixas = document.querySelectorAll('[data-atalhos-servicos]');
+    if (!caixas.length) return;
+    try {
+        const categorias = (await carregarCategorias()).filter(c => c.destaque);
+        caixas.forEach(caixa => {
+            const modelo = caixa.querySelector('a');
+            caixa.innerHTML = '';
+            categorias.forEach(c => {
+                const a = document.createElement('a');
+                a.href = '/pages/prestadores.html?categoria=' + encodeURIComponent(c.value);
+                a.className = 'categoria-btn';
+                if (modelo && modelo.getAttribute('style')) a.setAttribute('style', modelo.getAttribute('style'));
+                a.textContent = (caixa.hasAttribute('data-com-icone') ? c.icone + ' ' : '') + c.label;
+                caixa.appendChild(a);
+            });
+        });
+    } catch (err) { /* mantém os botões fixos do HTML */ }
+});
+
 // Preenche um <select> com todos os locais do DF (GET /api/regioes), agrupados por Região Administrativa
 // (ex.: Taguatinga > Norte / Sul / Centro). Mantém as <option> que já existirem no select (como
 // "Todas as regiões"). Devolve uma Promise: quem precisa selecionar um valor depois
@@ -320,6 +342,7 @@ function renderDotsMenu() {
                     <div class="dd-email">${escapeHtml(user.email || '')}</div>
                 </div>
                 <a href="/pages/meu-perfil.html" class="dropdown-item">👤 Minha Conta</a>
+                ${user.role === 'Cliente' ? '<a href="/pages/minha-equipe.html" class="dropdown-item">❤️ Minha equipe</a>' : ''}
                 <a href="/pages/configuracoes.html" class="dropdown-item">⚙️ Configurações</a>
                 <a href="/pages/notificacoes.html" class="dropdown-item">🔔 Notificações</a>
                 <a href="/pages/ajuda.html" class="dropdown-item">❓ Ajuda e Suporte</a>
@@ -337,6 +360,7 @@ function renderDotsMenu() {
                 </div>
                 <a href="/pages/login.html" class="dropdown-item">🔑 Entrar</a>
                 <a href="#" class="dropdown-item" id="criarContaBtn">📝 Criar Conta</a>
+                <a href="/pages/configuracoes.html" class="dropdown-item">⚙️ Configurações</a>
                 <a href="/pages/ajuda.html" class="dropdown-item">❓ Ajuda e Suporte</a>
                 <a href="/pages/termos.html" class="dropdown-item">📄 Termos e Privacidade</a>
             </div>
@@ -512,12 +536,43 @@ function abrirModalAvaliacao(agendamento, aoFinalizar) {
                     comment: overlay.querySelector('#avaliarComentario').value
                 })
             });
-            overlay.querySelector('.avaliar-card').innerHTML = `
+            // Gostou (4 ou 5 estrelas) e ainda não salvou: oferece guardar o profissional na equipe
+            let oferecerEquipe = false;
+            if (nota >= 4 && ehClienteLogado()) {
+                const ids = await carregarIdsEquipe();
+                oferecerEquipe = !ids.has(agendamento.prestadorId);
+            }
+            const primeiroNome = (agendamento.prestadorNome || 'o profissional').trim().split(/\s+/)[0];
+            overlay.querySelector('.avaliar-card').innerHTML = oferecerEquipe ? `
+                <div style="font-size:2.4rem">❤️</div>
+                <h3 style="margin:8px 0 4px">Obrigado pela avaliação!</h3>
+                <p class="avaliar-sub">Salvar ${escapeHtml(primeiroNome)} na sua equipe? Assim fica fácil agendar de novo.</p>
+                <div class="avaliar-erro" id="avaliarErroEquipe" role="alert"></div>
+                <div class="avaliar-acoes">
+                    <button type="button" class="btn btn-primary" id="avaliarSalvarEquipe">Salvar na minha equipe</button>
+                    <button type="button" class="avaliar-pular" id="avaliarFechar">Agora não</button>
+                </div>` : `
                 <div style="font-size:2.4rem">🎉</div>
                 <h3 style="margin:8px 0 4px">Obrigado pela avaliação!</h3>
                 <p class="avaliar-sub">Ela ajuda outros clientes a escolher bem.</p>
                 <div class="avaliar-acoes"><button type="button" class="btn btn-primary" id="avaliarFechar">Fechar</button></div>`;
             overlay.querySelector('#avaliarFechar').addEventListener('click', () => terminar(true));
+            const salvarEquipe = overlay.querySelector('#avaliarSalvarEquipe');
+            if (salvarEquipe) salvarEquipe.addEventListener('click', async () => {
+                salvarEquipe.disabled = true;
+                try {
+                    await alternarEquipe(agendamento.prestadorId, true);
+                    overlay.querySelector('.avaliar-card').innerHTML = `
+                        <div style="font-size:2.4rem">✅</div>
+                        <h3 style="margin:8px 0 4px">${escapeHtml(primeiroNome)} está na sua equipe</h3>
+                        <p class="avaliar-sub">Veja e agende de novo em <a href="/pages/minha-equipe.html">Minha equipe</a>.</p>
+                        <div class="avaliar-acoes"><button type="button" class="btn btn-primary" id="avaliarFechar">Fechar</button></div>`;
+                    overlay.querySelector('#avaliarFechar').addEventListener('click', () => terminar(true));
+                } catch (err) {
+                    overlay.querySelector('#avaliarErroEquipe').textContent = err.message;
+                    salvarEquipe.disabled = false;
+                }
+            });
         } catch (err) {
             erro.textContent = err.message;
             enviar.disabled = false;
@@ -600,3 +655,340 @@ function lerCampoPreco(container) {
     if (!unidade) throw new Error('Escolha como você cobra o preço (por hora, por diária, por visita ou por serviço)');
     return { precoBase: Math.round(numero * 100) / 100, unidadePreco: unidade, observacaoPreco: obs };
 }
+
+/* Liquid glass: barra inferior e atalhos de login/cadastro */
+document.addEventListener('DOMContentLoaded', () => {
+    const pagina = location.pathname.split('/').pop() || 'index.html';
+    const logado = !!localStorage.getItem('token');
+    if (pagina !== 'video.html') {
+        const itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/explorar.html', 'explorar.html', '🔎', 'Buscar']];
+        if (logado) itens.push(['/pages/agendamentos.html', 'agendamentos.html', '📅', 'Agenda'], ['/pages/chat.html', 'chat.html', '💬', 'Chat'], ['/pages/meu-perfil.html', 'meu-perfil.html', '👤', 'Conta']);
+        else itens.push(['/pages/login.html', 'login.html', '👤', 'Entrar']);
+        const nav = document.createElement('nav');
+        nav.className = 'dock';
+        nav.innerHTML = itens.map(([h, p, i, t]) => `<a href="${h}"${p === pagina ? ' aria-current="page"' : ''}><i>${i}</i>${t}</a>`).join('');
+        document.body.appendChild(nav);
+    }
+    const senha = document.getElementById('password');
+    if (senha) {
+        const ver = document.createElement('button');
+        ver.type = 'button'; ver.className = 'btn'; ver.textContent = 'Mostrar senha';
+        ver.onclick = () => { const o = senha.type === 'password'; senha.type = o ? 'text' : 'password'; ver.textContent = o ? 'Ocultar senha' : 'Mostrar senha'; };
+        senha.after(ver);
+        senha.autocomplete = pagina === 'login.html' ? 'current-password' : 'new-password';
+        document.getElementById('email').autocomplete = 'email';
+    }
+    const cadastro = document.getElementById('registerForm');
+    if (cadastro) {
+        const q = new URLSearchParams(location.search), pro = q.get('role') === 'prestador';
+        const link = (papel) => { const n = new URLSearchParams(q); n.set('role', papel); return '?' + n.toString().replace(/&/g, '&amp;'); };
+        cadastro.insertAdjacentHTML('afterbegin', `<div class="papel"><a href="${link('consumidor')}"${pro ? '' : ' aria-current="true"'}>Quero contratar</a><a href="${link('prestador')}"${pro ? ' aria-current="true"' : ''}>Quero trabalhar</a></div>`);
+    }
+    // Completar cadastro: o que não é obrigatório fica recolhido
+    const completar = document.getElementById('completarForm');
+    if (completar) {
+        const extra = document.createElement('details');
+        extra.className = 'opcional';
+        extra.innerHTML = '<summary>Adicionar foto, endereço, descrição (opcional)</summary>';
+        const grupos = new Set(['photoInput', 'cep', 'logradouro', 'descricao']
+            .map(id => document.getElementById(id)?.closest('#completarForm > *')).filter(g => g && !g.querySelector('[required]')));
+        grupos.forEach(g => extra.appendChild(g));
+        if (grupos.size) completar.querySelector('[type=submit]')?.before(extra);
+    }
+});
+
+/* v4: avatares no chat, agenda rápida e atalho do prestador */
+document.addEventListener('DOMContentLoaded', () => {
+    const pro = (JSON.parse(localStorage.getItem('user') || 'null') || {}).role === 'Prestador de Serviço';
+    if (pro && localStorage.getItem('token')) document.querySelector('.dock a[href$="chat.html"]')?.insertAdjacentHTML('beforebegin', '<a href="/pages/disponibilidade.html"><i>🕒</i>Horários</a>');
+
+    const lista = document.getElementById('conversasList');
+    if (lista) {
+        const fotos = {};
+        new MutationObserver(() => lista.querySelectorAll('.chat-sidebar-item').forEach(item => {
+            if (item.querySelector('.chat-avatar')) return;
+            const av = document.createElement('span');
+            av.className = 'chat-avatar';
+            av.textContent = (item.querySelector('strong')?.textContent || '?').split(' ').map(n => n[0]).slice(0, 2).join('');
+            item.prepend(av);
+            const c = !pro && conversas.find(x => String(x.id) === item.dataset.conversaId);
+            if (!c) return;
+            fotos[c.prestadorId] ||= apiRequest('/prestadores/' + c.prestadorId).catch(() => null);
+            fotos[c.prestadorId].then(p => {
+                if (p?.fotoPerfil) { av.textContent = ''; av.style.backgroundImage = `url("${encodeURI(p.fotoPerfil)}")`; }
+            });
+        })).observe(lista, { childList: true, subtree: true });
+    }
+
+    const antigo = document.getElementById('diasContainer');
+    if (antigo) montarAgendaRapida(antigo.closest('.card'));
+});
+
+async function montarAgendaRapida(cardAntigo) {
+    let atual;
+    try { atual = await apiRequest('/prestadores/me/disponibilidade'); } catch (e) { return; }
+    const turnos = [['Manhã', '08:00', '12:00'], ['Tarde', '13:00', '18:00'], ['Noite', '18:00', '22:00']];
+    // diaSemana segue o que a tela antiga usa: 1 = segunda ... 7 = domingo
+    const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = '<h2>Quando você atende?</h2><p>Toque nos turnos. Salvar substitui os horários atuais.</p><div class="semana"><span></span>' +
+        turnos.map(t => `<span>${t[0]}<br><small>${t[1].slice(0, 2)}–${t[2].slice(0, 2)}h</small></span>`).join('') +
+        dias.map((d, i) => `<span>${d}</span>` + turnos.map((t, j) => {
+            const on = atual.some(a => a.diaSemana === i + 1 && a.horaInicio.slice(0, 5) <= t[1] && a.horaFim.slice(0, 5) >= t[2]);
+            return `<button type="button" class="slot" data-d="${i + 1}" data-t="${j}" aria-pressed="${on}" aria-label="${d} ${t[0]}">✓</button>`;
+        }).join('')).join('') +
+        '</div><button type="button" class="btn btn-outline" data-uteis>Seg a sex, manhã e tarde</button> <button type="button" class="btn btn-primary" data-salvar>Salvar agenda</button>';
+    const fino = document.createElement('details');
+    fino.innerHTML = '<summary style="cursor:pointer;padding:16px;font-weight:700">Ajustar horários exatos</summary>';
+    cardAntigo.before(card, fino);
+    fino.appendChild(cardAntigo);
+    const exato = atual.every(a => turnos.some(t => a.horaInicio.slice(0, 5) === t[1]) && turnos.some(t => a.horaFim.slice(0, 5) === t[2]));
+    card.addEventListener('click', async (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.classList.contains('slot')) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+        if ('uteis' in b.dataset) card.querySelectorAll('.slot').forEach(s => s.setAttribute('aria-pressed', s.dataset.d <= 5 && s.dataset.t < 2));
+        if (!('salvar' in b.dataset)) return;
+        const faixas = [];
+        card.querySelectorAll('.slot[aria-pressed=true]').forEach(s => {
+            const t = turnos[s.dataset.t], dia = Number(s.dataset.d), ult = faixas[faixas.length - 1];
+            if (ult && ult.diaSemana === dia && ult.horaFim === t[1] + ':00') ult.horaFim = t[2] + ':00';
+            else faixas.push({ diaSemana: dia, horaInicio: t[1] + ':00', horaFim: t[2] + ':00' });
+        });
+        if (!exato && !confirm('Você tem horários personalizados. Substituir pelos turnos marcados?')) return;
+        b.disabled = true;
+        try { await apiRequest('/prestadores/me/disponibilidade', { method: 'PUT', body: JSON.stringify(faixas) }); location.reload(); }
+        catch (err) { alert(err.message); b.disabled = false; }
+    });
+}
+
+/* Auditoria: páginas privadas exigem login e voltam ao destino depois */
+(() => {
+    // configuracoes fica aberta: o visitante pode trocar o tema (a página esconde as partes da conta)
+    const privadas = ['agendamentos', 'chat', 'dashboard', 'minha-equipe', 'meu-perfil', 'disponibilidade', 'completar-perfil', 'notificacoes', 'propostas'];
+    const pagina = location.pathname.split('/').pop().replace('.html', '');
+    if (privadas.includes(pagina) && !(localStorage.getItem('token') && localStorage.getItem('user')))
+        location.replace('/pages/login.html?redirect=' + encodeURIComponent(location.pathname + location.search));
+})();
+
+/* Auditoria: encerrar chamada de vídeo (a rota existia no backend, sem botão) */
+document.addEventListener('DOMContentLoaded', () => {
+    const sala = new URLSearchParams(location.search).get('room');
+    const topo = document.querySelector('.video-header');
+    if (!sala || !topo || !localStorage.getItem('token')) return;
+    const b = document.createElement('button');
+    b.className = 'btn btn-danger'; b.textContent = 'Encerrar chamada';
+    b.onclick = async () => {
+        if (!confirm('Encerrar a chamada para os dois?')) return;
+        try { await apiRequest('/video-calls/' + encodeURIComponent(sala) + '/encerrar', { method: 'PUT' }); history.back(); }
+        catch (e) { alert(e.message); }
+    };
+    topo.appendChild(b);
+});
+
+/* ===== V5: marca, seletor de horário e bloco de notas ===== */
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.logo').forEach(l => l.innerHTML = '<img src="/css/logo.png" alt=""><b><span>Offer</span>Deman</b>');
+    document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="/css/logo.png">');
+    montarBloco();
+    verificarAvisos();
+    setInterval(verificarAvisos, 30000);
+});
+
+/* Seletor de horário: o campo inteiro abre; roda do mouse, arrastar, setas ou clique */
+function abrirRelogio(campo) {
+    if (document.querySelector('.relogio')) return;
+    const [h, m] = (campo.value || '08:00').split(':').map(Number);
+    const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), m])].sort((a, b) => a - b);
+    const cols = [{ v: [...Array(24).keys()], i: h }, { v: mins, i: mins.indexOf(m) }];
+    const fundo = document.createElement('div');
+    fundo.className = 'relogio';
+    fundo.innerHTML = '<div role="dialog" aria-label="Escolher horário"><h3>Escolha o horário</h3><div class="rodas"><div class="roda" tabindex="0"></div><b>:</b><div class="roda" tabindex="0"></div></div><button type="button" class="btn btn-primary" data-ok>Confirmar</button> <button type="button" class="btn btn-outline" data-x>Cancelar</button></div>';
+    document.body.appendChild(fundo);
+    const dois = n => String(n).padStart(2, '0');
+    fundo.querySelectorAll('.roda').forEach((el, k) => {
+        const c = cols[k];
+        const pintar = () => el.innerHTML = '<span data-p="-1">▲</span>' + [-2, -1, 0, 1, 2].map(p => `<span data-p="${p}"${p ? '' : ' class="sel"'}>${dois(c.v[(c.i + p + c.v.length) % c.v.length])}</span>`).join('') + '<span data-p="1">▼</span>';
+        const andar = p => { c.i = (c.i + p + c.v.length) % c.v.length; pintar(); };
+        let soma = 0, y = null, arrastou = false;
+        el.onwheel = e => { e.preventDefault(); soma += e.deltaMode ? e.deltaY * 40 : e.deltaY; if (Math.abs(soma) >= 40) { andar(Math.sign(soma)); soma = 0; } };
+        el.onpointerdown = e => { y = e.clientY; arrastou = false; };
+        el.onpointermove = e => { if (y !== null && e.buttons && Math.abs(e.clientY - y) > 24) { andar(e.clientY < y ? 1 : -1); y = e.clientY; arrastou = true; } };
+        el.onpointerup = e => { const p = e.target.dataset.p; if (!arrastou && p) andar(Number(p)); y = null; };
+        el.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); andar(e.key === 'ArrowUp' ? -1 : 1); } };
+        pintar();
+    });
+    fundo.onclick = e => {
+        if ('ok' in e.target.dataset) {
+            campo.value = cols.map(c => dois(c.v[c.i])).join(':');
+            ['input', 'change'].forEach(t => campo.dispatchEvent(new Event(t, { bubbles: true })));
+        }
+        if (e.target === fundo || 'ok' in e.target.dataset || 'x' in e.target.dataset) fundo.remove();
+    };
+}
+['pointerdown', 'mousedown', 'click', 'keydown'].forEach(tipo => document.addEventListener(tipo, e => {
+    const c = e.target;
+    if (c.matches?.('input[type=date]') && tipo === 'click') { try { c.showPicker(); } catch (_) {} return; }
+    if (!c.matches?.('input[type=time]') || (tipo === 'keydown' && !['Enter', ' '].includes(e.key))) return;
+    c.readOnly = true;
+    e.preventDefault();
+    if (tipo === 'click' || tipo === 'keydown') abrirRelogio(c);
+}, true));
+
+/* Bloco de notas do prestador (guardado neste navegador) */
+function usuarioAtual() { return JSON.parse(localStorage.getItem('user') || 'null') || {}; }
+function chaveNotas() { const u = usuarioAtual(); return 'od-notas-' + (u.email || u.userId || u.id); }
+function lerNotas() { try { return JSON.parse(localStorage.getItem(chaveNotas())) || []; } catch (e) { return []; } }
+function gravarNotas(n) { localStorage.setItem(chaveNotas(), JSON.stringify(n)); }
+
+function montarBloco() {
+    const alvo = document.querySelector('.container');
+    if (!location.pathname.endsWith('agendamentos.html') || usuarioAtual().role !== 'Prestador de Serviço' || !alvo) return;
+    const card = document.createElement('div');
+    card.className = 'card bloco';
+    card.innerHTML = `<h2>Bloco de serviços</h2><p>Anote o serviço e o app avisa a hora de sair.</p>
+    <form><input name="nome" placeholder="Nome do cliente" required><input name="fone" type="tel" placeholder="WhatsApp com DDD">
+    <input name="servico" placeholder="Serviço" required><input name="local" placeholder="Endereço">
+    <label>Dia<input name="dia" type="date" required></label><label>Horário<input name="hora" type="time" value="08:00" required></label>
+    <label>Avisar para sair<select name="antes"><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60" selected>1 hora antes</option><option value="120">2 horas antes</option></select></label>
+    <button class="btn btn-primary">Anotar serviço</button></form><div></div>`;
+    alvo.prepend(card);
+    const form = card.querySelector('form'), lista = card.lastElementChild;
+    const pintar = () => {
+        const notas = lerNotas().sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
+        lista.innerHTML = notas.map(n => {
+            const fone = (n.fone || '').replace(/\D/g, '');
+            return `<div class="nota" data-id="${n.id}"><b>${n.dia.split('-').reverse().join('/')} às ${n.hora}</b><br>${escapeHtml(n.nome)}: ${escapeHtml(n.servico)}<br><small>${escapeHtml(n.local || '')} ${escapeHtml(n.fone || '')}</small><br>
+            ${fone ? `<a class="btn btn-success" target="_blank" rel="noopener" href="https://wa.me/${fone.length > 11 ? fone : '55' + fone}">WhatsApp</a>` : ''}
+            <button type="button" class="btn btn-outline" data-a="ics">Alarme no celular</button> <button type="button" class="btn btn-outline" data-a="fim">Concluir</button></div>`;
+        }).join('') || '<p>Nenhum serviço anotado.</p>';
+    };
+    form.onsubmit = e => {
+        e.preventDefault();
+        window.Notification?.requestPermission();
+        gravarNotas([...lerNotas(), { ...Object.fromEntries(new FormData(form)), id: String(Date.now()) }]);
+        form.reset(); pintar(); verificarAvisos();
+    };
+    lista.onclick = e => {
+        const acao = e.target.dataset.a, id = e.target.closest('.nota')?.dataset.id;
+        if (!acao) return;
+        const n = lerNotas().find(x => x.id === id);
+        if (acao === 'ics') baixarAlarme(n);
+        else if (confirm('Concluir e remover esta anotação?')) { gravarNotas(lerNotas().filter(x => x.id !== id)); pintar(); }
+    };
+    pintar();
+}
+
+function baixarAlarme(n) {
+    const limpo = s => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ');
+    const quando = n.dia.replace(/-/g, '') + 'T' + n.hora.replace(':', '') + '00';
+    const alarme = (t, texto) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + t, 'DESCRIPTION:' + texto, 'END:VALARM'];
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OfferDeman//PT', 'BEGIN:VEVENT', 'UID:' + n.id + '@offerdeman',
+        'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + quando, 'DURATION:PT1H',
+        'SUMMARY:' + limpo(n.servico + ' - ' + n.nome), 'LOCATION:' + limpo(n.local), 'DESCRIPTION:' + limpo(n.fone),
+        ...alarme('-P1D', 'Serviço amanhã'), ...alarme('-PT' + n.antes + 'M', 'Hora de sair'), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    a.download = 'servico.ics';
+    a.click();
+}
+
+function verificarAvisos() {
+    if (!localStorage.getItem('token')) return;
+    const notas = lerNotas(), agora = Date.now();
+    let mudou = false;
+    notas.forEach(n => {
+        const quando = new Date(n.dia + 'T' + n.hora).getTime();
+        if (agora > quando) return;
+        const sair = agora >= quando - n.antes * 60000;
+        const vespera = !sair && agora >= quando - 86400000;
+        if (!(sair && !n.avisoSair) && !(vespera && !n.avisoDia)) return;
+        if (sair) n.avisoSair = true; else n.avisoDia = true;
+        mudou = true;
+        const texto = `${sair ? 'Hora de sair' : 'Serviço nas próximas 24 h'}: ${n.servico} com ${n.nome}, ${n.dia.split('-').reverse().join('/')} às ${n.hora}`;
+        const t = document.createElement('button');
+        t.className = 'aviso-toast'; t.textContent = '🔔 ' + texto; t.onclick = () => t.remove();
+        document.body.appendChild(t);
+        try { if (window.Notification?.permission === 'granted') new Notification('OfferDeman', { body: texto, icon: '/css/logo.png' }); } catch (e) {}
+        navigator.vibrate?.(300);
+    });
+    if (mudou) gravarNotas(notas);
+}
+
+/* Configurações: versão e data da última atualização */
+document.addEventListener('DOMContentLoaded', () => {
+    if (!location.pathname.endsWith('configuracoes.html')) return;
+    document.querySelector('.container')?.insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:20px"><h2>Atualização</h2><p>Versão 0.02</p><p>Modificado em 21/12/2026 às 03:03 (horário de Brasília)</p></div>');
+});
+
+/* ===== Minha equipe: coração "Salvar na minha equipe" ===== */
+// Regras: só clientes salvam; o prestador não vê o coração; no próprio perfil ele não aparece;
+// o visitante que toca no coração vai para o login e volta para a mesma página.
+function ehClienteLogado() {
+    return !!localStorage.getItem('token') && usuarioAtual().role === 'Cliente';
+}
+
+let equipeIdsCache = null;
+function carregarIdsEquipe() {
+    if (!ehClienteLogado()) return Promise.resolve(new Set());
+    if (!equipeIdsCache) {
+        equipeIdsCache = apiRequest('/equipe/ids', { skipAuthRedirect: true })
+            .then(ids => new Set(ids))
+            .catch(() => { equipeIdsCache = null; return new Set(); });
+    }
+    return equipeIdsCache;
+}
+
+// HTML do coração para um prestador (objeto com id e usuarioId). comTexto = botão grande do perfil.
+function coracaoEquipeHtml(p, comTexto) {
+    const u = usuarioAtual();
+    const logado = !!localStorage.getItem('token');
+    if (!p || (logado && u.role !== 'Cliente') || (u.id && u.id === p.usuarioId)) return '';
+    return '<button type="button" class="coracao-equipe' + (comTexto ? ' com-texto' : '') + '" data-equipe="' + escapeHtml(p.id)
+        + '" aria-pressed="false" aria-label="Salvar na minha equipe" title="Salvar na minha equipe">'
+        + '<span class="coracao-icone">♡</span>' + (comTexto ? '<span class="coracao-texto">Salvar na minha equipe</span>' : '') + '</button>';
+}
+
+function pintarCoracao(btn, salvo) {
+    btn.setAttribute('aria-pressed', String(salvo));
+    const rotulo = salvo ? 'Remover da minha equipe' : 'Salvar na minha equipe';
+    btn.setAttribute('aria-label', rotulo);
+    btn.title = rotulo;
+    const icone = btn.querySelector('.coracao-icone');
+    if (icone) icone.textContent = salvo ? '♥' : '♡';
+    const texto = btn.querySelector('.coracao-texto');
+    if (texto) texto.textContent = salvo ? 'Na minha equipe' : 'Salvar na minha equipe';
+}
+
+// Pinta os corações já desenhados na página conforme a equipe do cliente. Chamar depois de montar os cartões.
+async function marcarCoracoesEquipe() {
+    const ids = await carregarIdsEquipe();
+    document.querySelectorAll('[data-equipe]').forEach(b => pintarCoracao(b, ids.has(b.dataset.equipe)));
+}
+
+async function alternarEquipe(prestadorId, salvar) {
+    await apiRequest('/equipe/' + encodeURIComponent(prestadorId), { method: salvar ? 'PUT' : 'DELETE' });
+    const ids = await carregarIdsEquipe();
+    if (salvar) ids.add(prestadorId); else ids.delete(prestadorId);
+    document.querySelectorAll('[data-equipe="' + CSS.escape(prestadorId) + '"]').forEach(b => pintarCoracao(b, salvar));
+    // a página "Minha equipe" escuta para tirar o cartão de quem foi removido
+    document.dispatchEvent(new CustomEvent('equipe-alterada', { detail: { prestadorId, salvo: salvar } }));
+}
+
+// Clique no coração (fase de captura: não deixa o clique abrir o cartão que está por baixo)
+document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('[data-equipe]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!localStorage.getItem('token')) {
+        location.href = '/pages/login.html?redirect=' + encodeURIComponent(location.pathname + location.search);
+        return;
+    }
+    const salvar = btn.getAttribute('aria-pressed') !== 'true';
+    btn.disabled = true;
+    try { await alternarEquipe(btn.dataset.equipe, salvar); }
+    catch (err) { alert(err.message); }
+    finally { btn.disabled = false; }
+}, true);

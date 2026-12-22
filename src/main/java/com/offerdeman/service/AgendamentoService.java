@@ -123,6 +123,8 @@ public class AgendamentoService {
                     // Serviço feito: os dois compareceram (entra no "Compareceu a X de Y serviços" de cada um).
                     agendamento.setPrestadorCompareceu(true);
                     agendamento.setClienteCompareceu(true);
+                    // O profissional pode informar o valor combinado ao concluir (vai para o histórico do cliente)
+                    if (dto.getValorCombinado() != null) agendamento.setValorCombinado(dto.getValorCombinado());
                     notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
                         agendamento.getPrestador().getUsuario().getName()
                             + " concluiu o serviço. Que tal avaliar o trabalho?",
@@ -428,6 +430,7 @@ public class AgendamentoService {
             .clienteCompareceu(a.getClienteCompareceu())
             .clienteServicosComparecidos(agendamentoRepository.countByClienteAndClienteCompareceuTrue(a.getCliente()))
             .clienteServicosRegistrados(agendamentoRepository.countByClienteAndClienteCompareceuNotNull(a.getCliente()))
+            .valorCombinado(a.getValorCombinado())
             .build();
     }
 }
