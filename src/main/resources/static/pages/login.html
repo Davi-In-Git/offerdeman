@@ -82,10 +82,7 @@
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
                 let destino = '/?welcome=true';
-                if (data.role === 'Prestador de Serviço') {
-                    try { if (!(await apiRequest('/prestadores/me/disponibilidade')).length) destino = '/pages/disponibilidade.html'; }
-                    catch (e) { destino = '/pages/disponibilidade.html'; }
-                }
+                if (!data.cadastroCompleto) destino = linkConcluirCadastro(data);
                 const volta = new URLSearchParams(location.search).get('redirect');
                 if (volta) {
                     const u = new URL(volta, location.origin);

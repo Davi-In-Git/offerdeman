@@ -211,7 +211,7 @@
         function respostaBadge(min) {
             if (min == null) return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-500);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Sem dados de resposta</span>';
             if (min <= 60) {
-                return '<span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span>';
+                return '<span class="selo-rapido">⚡ Responde rápido</span>';
             }
             return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Responde em ~' + formatarTempoResposta(min) + '</span>';
         }
@@ -224,11 +224,12 @@
         }
 
         async function iniciarChat() {
+            if (!cadastroLiberado()) return;
             try {
                 const res = await apiRequest('/conversas/' + prestadorId, { method: 'POST' });
                 window.location.href = '/pages/chat.html?conversa=' + res.id;
             } catch (err) {
-                alert(err.message);
+                mostrarErroDeAcao(err);
             }
         }
 
@@ -372,6 +373,7 @@
         }
 
         async function agendar(horaInicio) {
+            if (!cadastroLiberado()) return;
             const dataStr = calAno + '-' + String(calMes).padStart(2, '0') + '-' + String(diaSelecionado.dia).padStart(2, '0');
             const msg = document.getElementById('agendarMsg');
             const nomeDia = DIAS_SEM_FULL[new Date(calAno, calMes - 1, diaSelecionado.dia).getDay()];
@@ -436,8 +438,12 @@
                 const isOwner = !!user.id && user.id === p.usuarioId;
                 const actionArea = document.getElementById('actionArea');
 
+                const atendendo = p.ativo && p.cadastroCompleto;
                 if (isOwner) {
-                    actionArea.innerHTML = '<div style="color:var(--gray-400);font-size:0.9rem">Este é o seu perfil.</div>';
+                    actionArea.innerHTML = '<div style="color:var(--gray-500);font-size:0.9rem">Este é o seu perfil.'
+                        + (atendendo ? '' : ' Ele não aparece nas buscas no momento.') + '</div>';
+                } else if (!atendendo) {
+                    actionArea.innerHTML = '<div style="color:var(--gray-500);font-size:0.9rem">Este profissional não está atendendo pelo site no momento. <a href="/pages/explorar.html">Ver outros profissionais</a></div>';
                 } else if (localStorage.getItem('token') && user.role === 'Cliente') {
                     actionArea.innerHTML = '<button class="chat-btn" onclick="iniciarChat()">💬 Conversar com ' + escapeHtml(p.usuarioNome.split(' ')[0]) + '</button>';
                     document.getElementById('agendarSection').style.display = 'block';
@@ -449,7 +455,7 @@
                     actionArea.innerHTML = '<a href="/pages/register.html?redirect=' + encodeURIComponent(window.location.href) + '" class="btn btn-primary" style="border-radius:var(--radius-full);padding:14px 32px;font-size:1.05rem">Converse com o profissional</a>';
                 }
                 // "Salvar na minha equipe" (clientes e visitantes; o visitante vai para o login)
-                const coracao = coracaoEquipeHtml(p, true);
+                const coracao = atendendo ? coracaoEquipeHtml(p, true) : '';
                 if (coracao) {
                     actionArea.insertAdjacentHTML('beforeend', '<div style="margin-top:12px">' + coracao + '</div>');
                     marcarCoracoesEquipe();

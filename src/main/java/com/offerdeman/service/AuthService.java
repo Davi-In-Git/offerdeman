@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.PostConstruct;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -27,6 +28,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
     private final LimitadorDeTentativas limitador;
+    private final CadastroService cadastroService;
 
     // Hash de uma senha qualquer, usado quando o e-mail não existe: assim o login demora o mesmo tempo com
     // ou sem conta, e ninguém descobre quais e-mails estão cadastrados medindo a resposta.
@@ -125,6 +127,7 @@ public class AuthService {
     }
 
     private AuthResponseDTO toAuthResponse(String token, User user) {
+        List<String> pendencias = cadastroService.pendencias(user);
         return AuthResponseDTO.builder()
             .token(token)
             .id(user.getId())
@@ -135,6 +138,8 @@ public class AuthService {
             .cep(user.getCep())
             .regiao(user.getRegiao() != null ? user.getRegiao().name() : null)
             .regiaoLabel(user.getRegiao() != null ? user.getRegiao().getLabel() : null)
+            .cadastroCompleto(pendencias.isEmpty())
+            .pendencias(pendencias)
             .build();
     }
 }

@@ -34,7 +34,10 @@ async function apiRequest(endpoint, options = {}) {
             const msgs = Object.values(error.errors).join('; ');
             throw new Error(msgs || `Erro ${res.status}`);
         }
-        throw new Error(error.message || `Erro ${res.status}`);
+        const falha = new Error(error.message || `Erro ${res.status}`);
+        falha.codigo = error.codigo;           // ex.: CADASTRO_INCOMPLETO (HTTP 409)
+        falha.pendencias = error.pendencias;
+        throw falha;
     }
 
     if (res.status === 204) return null;
@@ -700,7 +703,12 @@ document.addEventListener('DOMContentLoaded', () => {
 /* v4: avatares no chat, agenda rápida e atalho do prestador */
 document.addEventListener('DOMContentLoaded', () => {
     const pro = (JSON.parse(localStorage.getItem('user') || 'null') || {}).role === 'Prestador de Serviço';
-    if (pro && localStorage.getItem('token')) document.querySelector('.dock a[href$="chat.html"]')?.insertAdjacentHTML('beforebegin', '<a href="/pages/disponibilidade.html"><i>🕒</i>Horários</a>');
+    if (pro && localStorage.getItem('token')) {
+        // mesma marcação dos outros itens da barra: na página de horários ele fica com a bolinha azul
+        const aqui = location.pathname.endsWith('/disponibilidade.html') ? ' aria-current="page"' : '';
+        document.querySelector('.dock a[href$="chat.html"]')?.insertAdjacentHTML('beforebegin',
+            '<a href="/pages/disponibilidade.html"' + aqui + '><i>🕒</i>Horários</a>');
+    }
 
     const lista = document.getElementById('conversasList');
     if (lista) {
@@ -756,6 +764,7 @@ async function montarAgendaRapida(cardAntigo) {
             if (ult && ult.diaSemana === dia && ult.horaFim === t[1] + ':00') ult.horaFim = t[2] + ':00';
             else faixas.push({ diaSemana: dia, horaInicio: t[1] + ':00', horaFim: t[2] + ':00' });
         });
+        if (!faixas.length && !confirm(AVISO_SEM_HORARIOS)) return;
         if (!exato && !confirm('Você tem horários personalizados. Substituir pelos turnos marcados?')) return;
         b.disabled = true;
         try { await apiRequest('/prestadores/me/disponibilidade', { method: 'PUT', body: JSON.stringify(faixas) }); location.reload(); }
@@ -766,7 +775,7 @@ async function montarAgendaRapida(cardAntigo) {
 /* Auditoria: páginas privadas exigem login e voltam ao destino depois */
 (() => {
     // configuracoes fica aberta: o visitante pode trocar o tema (a página esconde as partes da conta)
-    const privadas = ['agendamentos', 'chat', 'dashboard', 'minha-equipe', 'meu-perfil', 'disponibilidade', 'completar-perfil', 'notificacoes', 'propostas'];
+    const privadas = ['agendamentos', 'chat', 'dashboard', 'minha-equipe', 'meu-perfil', 'disponibilidade', 'completar-perfil', 'notificacoes', 'propostas', 'video'];
     const pagina = location.pathname.split('/').pop().replace('.html', '');
     if (privadas.includes(pagina) && !(localStorage.getItem('token') && localStorage.getItem('user')))
         location.replace('/pages/login.html?redirect=' + encodeURIComponent(location.pathname + location.search));
@@ -916,10 +925,14 @@ function verificarAvisos() {
     if (mudou) gravarNotas(notas);
 }
 
-/* Configurações: versão e data da última atualização */
+/* Configurações: versão e data da última atualização (mude só aqui a cada versão) */
+const VERSAO_SITE = { numero: '0.03', modificadoEm: '23/12/2026 às 02:48' };
 document.addEventListener('DOMContentLoaded', () => {
     if (!location.pathname.endsWith('configuracoes.html')) return;
-    document.querySelector('.container')?.insertAdjacentHTML('beforeend', '<div class="card" style="margin-top:20px"><h2>Atualização</h2><p>Versão 0.02</p><p>Modificado em 21/12/2026 às 03:03 (horário de Brasília)</p></div>');
+    document.querySelector('.container')?.insertAdjacentHTML('beforeend',
+        '<div class="card" style="margin-top:20px"><h2>Atualização</h2>' +
+        '<p>Versão ' + VERSAO_SITE.numero + '</p>' +
+        '<p>Modificado em ' + VERSAO_SITE.modificadoEm + ' (horário de Brasília)</p></div>');
 });
 
 /* ===== Minha equipe: coração "Salvar na minha equipe" ===== */
@@ -992,3 +1005,256 @@ document.addEventListener('click', async (e) => {
     catch (err) { alert(err.message); }
     finally { btn.disabled = false; }
 }, true);
+
+/* ===== Popup temporário de confirmação (some sozinho em 5 s) =====
+   mostrarPopup('Conta criada!', 'Agora complete seu perfil.')          -> aparece agora
+   popupNaProximaPagina('Conta criada!', '...')                          -> aparece na página para onde o site vai em seguida
+   Texto sempre via textContent (nunca innerHTML): pode conter o nome que a pessoa digitou. */
+const POPUP_DURACAO_MS = 5000;
+
+function mostrarPopup(titulo, mensagem, opcoes = {}) {
+    const tipo = opcoes.tipo === 'erro' ? 'erro' : 'sucesso';
+    const duracao = opcoes.duracao || POPUP_DURACAO_MS;
+    document.querySelector('.popup-aviso')?.remove(); // um de cada vez
+
+    const caixa = document.createElement('div');
+    caixa.className = 'popup-aviso popup-' + tipo;
+    caixa.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+    caixa.setAttribute('aria-live', tipo === 'erro' ? 'assertive' : 'polite');
+    caixa.style.setProperty('--popup-duracao', duracao + 'ms');
+
+    const icone = document.createElement('span');
+    icone.className = 'popup-icone';
+    icone.setAttribute('aria-hidden', 'true');
+    icone.textContent = tipo === 'erro' ? '!' : '✓';
+
+    const textos = document.createElement('div');
+    textos.className = 'popup-textos';
+    const t = document.createElement('strong');
+    t.textContent = titulo;
+    textos.appendChild(t);
+    if (mensagem) {
+        const m = document.createElement('p');
+        m.textContent = mensagem;
+        textos.appendChild(m);
+    }
+
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'popup-fechar';
+    fechar.setAttribute('aria-label', 'Fechar aviso');
+    fechar.textContent = '×';
+
+    const barra = document.createElement('span');
+    barra.className = 'popup-barra';
+    barra.setAttribute('aria-hidden', 'true');
+
+    caixa.append(icone, textos, fechar, barra);
+    document.body.appendChild(caixa);
+
+    // Conta o tempo só enquanto ninguém está com o mouse/dedo em cima (dá tempo de ler)
+    let restante = duracao, inicio = Date.now(), timer = null;
+    const sair = () => {
+        clearTimeout(timer);
+        caixa.classList.add('saindo');
+        setTimeout(() => caixa.remove(), 250);
+    };
+    const contar = () => { inicio = Date.now(); timer = setTimeout(sair, restante); caixa.classList.remove('pausado'); };
+    const pausar = () => { clearTimeout(timer); restante -= Date.now() - inicio; caixa.classList.add('pausado'); };
+    caixa.addEventListener('mouseenter', pausar);
+    caixa.addEventListener('mouseleave', contar);
+    fechar.addEventListener('click', sair);
+    contar();
+    return caixa;
+}
+
+function popupNaProximaPagina(titulo, mensagem, opcoes = {}) {
+    sessionStorage.setItem('popupPendente', JSON.stringify({ titulo, mensagem, opcoes }));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const pendente = sessionStorage.getItem('popupPendente');
+    if (!pendente) return;
+    sessionStorage.removeItem('popupPendente');
+    try {
+        const p = JSON.parse(pendente);
+        mostrarPopup(String(p.titulo || ''), String(p.mensagem || ''), p.opcoes || {});
+    } catch (e) { /* aviso velho ou corrompido: ignora */ }
+});
+
+/* ===== Cadastro completo: aviso, atalho e trava dos botões =====
+   Quem decide é o servidor (CadastroService): ele recusa a ação com 409 + codigo CADASTRO_INCOMPLETO.
+   Aqui as telas de serviço (TELAS_BLOQUEADAS) nem abrem até concluir. O que está no localStorage é uma cópia,
+   refeita a cada página com GET /auth/me: mexer nela não libera nada, porque a resposta do servidor corrige. */
+const AVISO_SEM_HORARIOS = 'Sem nenhum horário, seu cadastro fica incompleto: você sai das buscas e a agenda, o chat e os serviços já marcados ficam bloqueados até você marcar um horário. Para só parar de receber clientes, desligue o anúncio no Painel. Salvar sem horários mesmo assim?';
+
+function contaLocal() {
+    if (!localStorage.getItem('token')) return null;
+    try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch (e) { return null; }
+}
+
+// Busca o estado real da conta. Devolve a conta, ou null se a sessão não vale mais (e então limpa o login).
+// Sem rede ou com o servidor acordando, mantém o que já havia: falha de conexão não desloga ninguém.
+async function sincronizarConta() {
+    const token = localStorage.getItem('token');
+    if (!token) return null;
+    const antes = contaLocal();
+    let atual;
+    try {
+        atual = await apiRequest('/auth/me', { skipAuthRedirect: true });
+    } catch (err) {
+        if (err.message !== 'Sessão expirada') return antes;
+        if (localStorage.getItem('token') === token) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+        }
+        return null;
+    }
+    // Entrou com outra conta enquanto a resposta vinha: ela não vale para a conta nova
+    if (localStorage.getItem('token') !== token) return contaLocal();
+
+    const conta = { ...antes, ...atual };
+    localStorage.setItem('user', JSON.stringify(conta));
+    // O papel guardado estava errado (mudou em outro aparelho ou foi editado à mão): monta a tela de novo
+    if (antes && antes.role !== conta.role) location.reload();
+    renderAvisoCadastro(conta);
+    esconderTelasBloqueadas(conta);
+    conferirAcessoDaPagina(conta);
+    return conta;
+}
+
+function linkConcluirCadastro(conta) {
+    return conta && conta.role === 'Cliente' ? '/pages/meu-perfil.html' : '/pages/completar-perfil.html';
+}
+
+function juntarPendencias(lista) {
+    const l = lista || [];
+    return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || 'alguns dados');
+}
+
+// Faixa discreta no topo das páginas enquanto faltar algo. Some sozinha quando o servidor diz que está completo.
+function renderAvisoCadastro(conta) {
+    document.querySelector('.aviso-cadastro')?.remove();
+    const pagina = location.pathname.split('/').pop();
+    if (!conta || conta.cadastroCompleto !== false) return;
+    if (['completar-perfil.html', 'login.html', 'register.html', 'video.html'].includes(pagina)) return;
+
+    const faixa = document.createElement('aside');
+    faixa.className = 'aviso-cadastro';
+    faixa.setAttribute('role', 'status');
+    const textos = document.createElement('div');
+    const titulo = document.createElement('strong');
+    titulo.textContent = 'Seu cadastro está incompleto';
+    const texto = document.createElement('p');
+    texto.textContent = 'Falta informar ' + juntarPendencias(conta.pendencias) + '. '
+        + (conta.role === 'Cliente'
+            ? 'Agenda, chat, painel e equipe são liberados quando você concluir.'
+            : 'Agenda, horários, chat e painel são liberados quando você concluir, e aí seu anúncio aparece nas buscas.');
+    textos.append(titulo, texto);
+    const botao = document.createElement('a');
+    botao.className = 'btn btn-primary';
+    botao.href = linkConcluirCadastro(conta);
+    botao.textContent = 'Concluir cadastro';
+    faixa.append(textos, botao);
+    document.querySelector('body > header')?.after(faixa);
+}
+
+function abrirAvisoCadastro(pendencias) {
+    document.getElementById('cadastroModal')?.remove();
+    const conta = contaLocal();
+    const fundo = document.createElement('div');
+    fundo.id = 'cadastroModal';
+    fundo.className = 'avaliar-overlay';
+    fundo.innerHTML = `
+        <div class="avaliar-card" role="dialog" aria-modal="true" aria-labelledby="cadastroTitulo">
+            <h3 id="cadastroTitulo">Conclua seu cadastro para continuar</h3>
+            <p class="avaliar-sub">Falta informar:</p>
+            <ul class="cadastro-faltas">${(pendencias || []).map(p => '<li>' + escapeHtml(p) + '</li>').join('')}</ul>
+            <div class="avaliar-acoes">
+                <a class="btn btn-primary" href="${linkConcluirCadastro(conta)}">Concluir cadastro</a>
+                <button type="button" class="avaliar-pular">Agora não</button>
+            </div>
+        </div>`;
+    const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc); };
+    const esc = e => { if (e.key === 'Escape') fechar(); };
+    fundo.addEventListener('click', e => { if (e.target === fundo) fechar(); });
+    fundo.querySelector('.avaliar-pular').addEventListener('click', fechar);
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(fundo);
+    fundo.querySelector('a').focus();
+}
+
+// Antes de uma ação que exige cadastro completo: true = pode seguir; false = já mostrou o que falta.
+function cadastroLiberado() {
+    const conta = contaLocal();
+    if (!conta || conta.cadastroCompleto !== false) return true;
+    abrirAvisoCadastro(conta.pendencias);
+    return false;
+}
+
+// Erro de uma ação: cadastro incompleto ganha a janela com o atalho; o resto continua como alerta.
+function mostrarErroDeAcao(err) {
+    if (err.codigo === 'CADASTRO_INCOMPLETO') abrirAvisoCadastro(err.pendencias);
+    else alert(err.message);
+}
+
+// Telas que só abrem com o cadastro completo. Ficam livres: início, busca, conta, configurações, notificações e ajuda.
+const TELAS_BLOQUEADAS = {
+    'agendamentos.html': 'a Agenda', 'disponibilidade.html': 'os Horários', 'chat.html': 'o Chat', 'dashboard.html': 'o Painel',
+    'propostas.html': 'as Propostas', 'minha-equipe.html': 'a Minha equipe', 'video.html': 'a chamada de vídeo'
+};
+
+function telaBloqueada(conta, caminho) {
+    return conta?.cadastroCompleto === false ? TELAS_BLOQUEADAS[caminho.split('/').pop()] : undefined;
+}
+
+function mostrarMotivoDoBloqueio(tela, conta) {
+    document.querySelector('.motivo-bloqueio')?.remove();
+    const aviso = document.createElement('div');
+    aviso.className = 'motivo-bloqueio';
+    aviso.setAttribute('role', 'alert');
+    aviso.textContent = '🔒 Termine o cadastro para abrir ' + tela + '. Falta informar ' + juntarPendencias(conta?.pendencias) + '.';
+    document.querySelector('.container')?.prepend(aviso);
+}
+
+// Endereço digitado, favorito, link de notificação, botão voltar...: a tela nem chega a aparecer
+function conferirAcessoDaPagina(conta) {
+    const tela = telaBloqueada(conta, location.pathname);
+    if (!tela) return;
+    document.documentElement.style.visibility = 'hidden';
+    sessionStorage.setItem('telaBloqueada', tela); // a próxima página explica por que veio parar nela
+    location.replace(linkConcluirCadastro(conta));
+}
+
+// Os links da dock e dos menus para telas bloqueadas somem; voltam quando o cadastro fica completo
+function esconderTelasBloqueadas(conta) {
+    document.querySelectorAll('a[href^="/pages/"]').forEach(a =>
+        a.classList.toggle('tela-bloqueada', !!telaBloqueada(conta, a.pathname)));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const conta = contaLocal();
+    esconderTelasBloqueadas(conta);
+    const tela = sessionStorage.getItem('telaBloqueada');
+    if (!tela || location.pathname !== linkConcluirCadastro(conta)) return;
+    sessionStorage.removeItem('telaBloqueada');
+    if (conta?.cadastroCompleto === false) mostrarMotivoDoBloqueio(tela, conta);
+});
+
+// Voltar do navegador pode devolver a página guardada na memória, sem rodar nada de novo
+window.addEventListener('pageshow', e => { if (e.persisted) conferirAcessoDaPagina(contaLocal()); });
+
+// Páginas que só existem para um dos papéis
+function conferirPapelDaPagina(conta) {
+    const pagina = location.pathname.split('/').pop();
+    if (conta?.role === 'Cliente' && ['completar-perfil.html', 'disponibilidade.html'].includes(pagina)) {
+        location.replace('/pages/configuracoes.html'); // é lá que o cliente pede para virar profissional
+    } else if (conta?.role === 'Prestador de Serviço' && pagina === 'minha-equipe.html') {
+        location.replace('/pages/meu-perfil.html');
+    }
+}
+conferirPapelDaPagina(contaLocal());
+conferirAcessoDaPagina(contaLocal());
+
+// Uma consulta por página; as telas que dependem do estado real esperam por ela (contaPronta.then(...)).
+const contaPronta = sincronizarConta();

@@ -76,7 +76,8 @@
         renderDotsMenu();
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
-        const isPrestador = user.role === 'Prestador de Serviço';
+        // O lado vale por agendamento: quem era cliente e virou profissional ainda tem serviços que contratou.
+        const souPrestador = a => a.clienteId !== user.id;
 
         function fmtData(d) {
             if (!d) return '';
@@ -90,7 +91,7 @@
         }
 
         function nomeOutro(a) {
-            return isPrestador ? (a.clienteNome || 'Cliente') : (a.prestadorNome || 'Profissional');
+            return souPrestador(a) ? (a.clienteNome || 'Cliente') : (a.prestadorNome || 'Profissional');
         }
 
         function renderAgendamentos(lista) {
@@ -104,11 +105,12 @@
             const cancelados = lista.filter(a => a.status === 'CANCELADO');
 
             function card(a) {
+                const isPrestador = souPrestador(a);
                 const acoes = [];
                 const ativo = a.status === 'PENDENTE' || a.status === 'CONFIRMADO';
                 if (isPrestador) {
                     if (a.status === 'PENDENTE') acoes.push(`<button class="mini-btn primary" onclick="mudarStatus('${a.id}', 'CONFIRMADO')">Confirmar</button>`);
-                    if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn success" onclick="abrirConcluir('${a.id}')">Concluir</button>`);
+                    if (a.status === 'CONFIRMADO' && a.data <= hojeISO()) acoes.push(`<button class="mini-btn success" onclick="abrirConcluir('${a.id}')">Concluir</button>`);
                     if (ativo && a.data === hojeISO()) acoes.push(`<button class="mini-btn primary" onclick="escolherPrevisao('${a.id}')">🚗 Estou a caminho</button>`);
                 } else {
                     if (a.status === 'CONCLUIDO' && !a.avaliado) acoes.push(`<button class="mini-btn primary" onclick="avaliar('${a.id}')">⭐ Avaliar</button>`);
@@ -162,11 +164,12 @@
         }
 
         async function mudarStatus(id, status) {
+            if (!cadastroLiberado()) return;
             try {
                 await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ status }) });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                mostrarErroDeAcao(err);
             }
         }
 
@@ -202,6 +205,7 @@
         }
 
         function linhasAntiFuro(a, ativo) {
+            const isPrestador = souPrestador(a);
             const outro = escapeHtml(nomeOutro(a));
             let h = '';
             if (a.status === 'CANCELADO') {
@@ -253,7 +257,7 @@
             try {
                 await apiRequest('/agendamentos/' + id + '/confirmar-presenca', { method: 'POST' });
                 carregar();
-            } catch (err) { alert(err.message); }
+            } catch (err) { mostrarErroDeAcao(err); }
         }
 
         function procurarOutros(id) {
@@ -343,16 +347,16 @@
                 await apiRequest('/agendamentos/' + id + '/a-caminho', { method: 'POST', body: JSON.stringify({ minutos }) });
                 fecharModalAF();
                 carregar();
-            } catch (err) { alert(err.message); }
+            } catch (err) { mostrarErroDeAcao(err); }
         }
 
         // "Preciso remarcar": abre a agenda do profissional para escolher outro horário, sem cancelar o serviço
         function abrirRemarcar(id) {
             const a = agendamentosCache.find(x => x.id === id);
-            if (!a) return;
+            if (!a || !cadastroLiberado()) return;
             abrirModalAF(`
                 <h3>Escolher outro horário</h3>
-                <p style="color:var(--gray-500);font-size:0.9rem">Agenda de ${escapeHtml(a.prestadorNome || 'profissional')}. O serviço continua marcado até você escolher o novo horário.</p>
+                <p style="color:var(--gray-500);font-size:0.9rem">Agenda de ${escapeHtml(a.prestadorNome || 'profissional')}. O serviço continua marcado até você escolher o novo horário.${!souPrestador(a) && a.status === 'CONFIRMADO' ? ' Depois, o profissional confirma se pode no novo horário.' : ''}</p>
                 <input type="date" id="remarcarData" min="${hojeISO()}" aria-label="Nova data">
                 <div id="remarcarSlots" class="remarcar-slots"></div>
                 <div id="remarcarMsg" style="color:var(--danger);font-size:0.85rem;margin-top:8px"></div>
@@ -410,7 +414,7 @@
                 });
                 window.location.href = '/pages/video.html?room=' + call.roomId;
             } catch (err) {
-                alert(err.message);
+                mostrarErroDeAcao(err);
             }
         }
 

@@ -31,13 +31,15 @@ public class PedidoService {
 
     private final PedidoRepository pedidoRepository;
     private final PrestadorRepository prestadorRepository;
+    private final CadastroService cadastroService;
 
     @Transactional
     public PedidoResponseDTO criar(PedidoRequestDTO dto, User cliente) {
-        // O pedido nasce no local informado no cadastro do cliente (ele não escolhe a região de novo).
-        if (cliente.getRegiao() == null) {
-            throw new BusinessException("Informe onde você mora no seu perfil antes de abrir um pedido");
+        if (cliente.getRole() != User.Role.CONSUMIDOR) {
+            throw new BusinessException("Apenas clientes podem abrir pedidos");
         }
+        // O pedido nasce no local informado no cadastro do cliente (ele não escolhe a região de novo).
+        cadastroService.exigirCompleto(cliente);
 
         Pedido pedido = Pedido.builder()
             .cliente(cliente)

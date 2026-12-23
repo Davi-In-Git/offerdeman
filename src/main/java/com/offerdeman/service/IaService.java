@@ -15,8 +15,10 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -32,37 +34,77 @@ public class IaService {
     @Value("${app.anthropic.api-key:}")
     private String apiKey;
 
+    // Frases fixas que o próprio gerador escreve. A página manda o que está na caixa de descrição como
+    // "observação"; se a pessoa clicar de novo, essa caixa já tem um texto gerado. Sem tirar essas frases,
+    // cada clique embrulhava o texto anterior e a descrição crescia repetida.
+    private static final String FECHO_PRESTADOR =
+        "Solicite um orçamento sem compromisso e garanta um serviço bem executado no prazo combinado.";
+    private static final String FECHO_PEDIDO = "Aguardo orçamentos com valor e prazo estimado.";
+
     public IaResponseDTO descricaoPrestador(IaRequestDTO dto) {
         String categoria = nomeDaCategoria(dto.getCategoria());
-        String regiao = formatarNome(dto.getRegiao());
+        String regiao = nomeDaRegiao(dto.getRegiao());
+        String observacao = somenteOQueAPessoaEscreveu(dto.getObservacao());
         String prompt = "Escreva uma descrição profissional curta (3 a 4 frases, máximo 350 caracteres) para um "
             + "prestador de serviços no Distrito Federal que trabalha como " + categoria
-            + (regiao != null && !regiao.isBlank() ? " e atende na região de " + regiao : "")
-            + ". " + (dto.getObservacao() != null && !dto.getObservacao().isBlank()
-                ? "Destaque o seguinte: " + dto.getObservacao().trim() : "")
+            + (!regiao.isBlank() ? " e atende na região de " + regiao : "")
+            + ". " + (!observacao.isBlank() ? "Destaque o seguinte: " + observacao : "")
             + " Escreva em português, sem emojis e sem quebras de linha. Responda apenas com a descrição.";
 
         String texto = chamarAnthropic(prompt);
         if (texto == null) {
-            texto = fallbackPrestador(categoria, regiao, dto.getObservacao());
+            texto = fallbackPrestador(categoria, regiao, observacao);
         }
         return new IaResponseDTO(texto);
     }
 
     public IaResponseDTO descricaoPedido(IaRequestDTO dto) {
         String categoria = nomeDaCategoria(dto.getCategoria());
-        String regiao = formatarNome(dto.getRegiao());
+        String regiao = nomeDaRegiao(dto.getRegiao());
+        String observacao = somenteOQueAPessoaEscreveu(dto.getObservacao());
         String prompt = "Escreva uma descrição curta e objetiva (2 a 3 frases, máximo 250 caracteres) de um pedido "
             + "de serviço de " + categoria + " na região de " + regiao + "."
-            + (dto.getObservacao() != null && !dto.getObservacao().isBlank()
-                ? " Detalhes do serviço: " + dto.getObservacao().trim() + "." : "")
+            + (!observacao.isBlank() ? " Detalhes do serviço: " + observacao : "")
             + " Escreva em português, sem emojis e sem quebras de linha. Responda apenas com a descrição.";
 
         String texto = chamarAnthropic(prompt);
         if (texto == null) {
-            texto = fallbackPedido(categoria, regiao, dto.getObservacao());
+            texto = fallbackPedido(categoria, regiao, observacao);
         }
         return new IaResponseDTO(texto);
+    }
+
+    /**
+     * Tira da observação as frases que o gerador escreve sozinho (abertura, texto do serviço, fechamento)
+     * e as frases repetidas, deixando só o que a pessoa escreveu. Assim gerar de novo dá o mesmo texto,
+     * em vez de repetir o anterior dentro do novo.
+     */
+    static String somenteOQueAPessoaEscreveu(String observacao) {
+        if (observacao == null || observacao.isBlank()) return "";
+        Set<String> frasesDoGerador = new HashSet<>();
+        frasesDoGerador.add(normalizar(FECHO_PRESTADOR));
+        frasesDoGerador.add(normalizar(FECHO_PEDIDO));
+        frasesDoGerador.add(normalizar(descricaoEspecifica("")));
+        for (Prestador.Categoria c : Prestador.Categoria.values()) {
+            frasesDoGerador.add(normalizar(descricaoEspecifica(c.getLabel())));
+        }
+
+        Set<String> vistas = new HashSet<>();
+        List<String> sobram = new ArrayList<>();
+        for (String frase : observacao.trim().replaceAll("\\s+", " ").split("(?<=[.!?])\\s+")) {
+            String chave = normalizar(frase);
+            if (chave.isEmpty() || frasesDoGerador.contains(chave)) continue;
+            if (chave.startsWith("profissional de ") && chave.contains(" com atendimento em ")) continue;
+            if (chave.startsWith("preciso de um profissional de ")) continue;
+            if (chave.startsWith("serviço de ") && chave.endsWith("com material e mão de obra a combinar.")) continue;
+            if (!vistas.add(chave)) continue; // frase repetida
+            sobram.add(frase.trim());
+        }
+        return String.join(" ", sobram);
+    }
+
+    private static String normalizar(String frase) {
+        return frase == null ? "" : frase.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 
     private String chamarAnthropic(String prompt) {
@@ -115,27 +157,27 @@ public class IaService {
         return new RestTemplate(factory);
     }
 
+    // "observacao" já chega limpa por somenteOQueAPessoaEscreveu
     private String fallbackPrestador(String categoria, String regiao, String observacao) {
         List<String> base = new ArrayList<>();
         base.add("Profissional de " + categoria + " com atendimento em " + regiao + " e região.");
         base.add(descricaoEspecifica(categoria));
-        if (observacao != null && !observacao.isBlank()) {
-            base.add(observacao.trim().replaceAll("\\s+", " "));
+        if (!observacao.isBlank()) {
+            base.add(observacao);
         }
-        base.add("Solicite um orçamento sem compromisso e garanta um serviço bem executado no prazo combinado.");
+        base.add(FECHO_PRESTADOR);
         return String.join(" ", base);
     }
 
     private String fallbackPedido(String categoria, String regiao, String observacao) {
-        String detalhe = (observacao != null && !observacao.isBlank())
-            ? observacao.trim().replaceAll("\\s+", " ")
+        String detalhe = !observacao.isBlank()
+            ? observacao
             : "Serviço de " + categoria + " em domicílio, com material e mão de obra a combinar.";
         return "Preciso de um profissional de " + categoria + " na região de " + regiao
-            + ". " + detalhe
-            + " Aguardo orçamentos com valor e prazo estimado.";
+            + ". " + detalhe + " " + FECHO_PEDIDO;
     }
 
-    private String descricaoEspecifica(String categoria) {
+    private static String descricaoEspecifica(String categoria) {
         switch (categoria == null ? "" : categoria.toLowerCase()) {
             case "eletricista":
                 return "Experiência em instalações, reparos e manutenção de sistemas elétricos residenciais e comerciais, "
@@ -176,6 +218,19 @@ public class IaService {
             return Prestador.Categoria.valueOf(valor.trim().toUpperCase()).getLabel();
         } catch (IllegalArgumentException e) {
             return formatarNome(valor);
+        }
+    }
+
+    // A página manda o nome já pronto ("Todo o Distrito Federal", "Taguatinga (toda a região), Águas Claras"):
+    // fica como veio. Só um nome técnico (ex.: AGUAS_CLARAS) vira nome de verdade.
+    private String nomeDaRegiao(String valor) {
+        if (valor == null || valor.isBlank()) return "";
+        String v = valor.trim().replaceAll("\\s+", " ");
+        if (!v.matches("[A-Z0-9_]+")) return v;
+        try {
+            return Prestador.RegiaoAtendimento.valueOf(v).getLabel();
+        } catch (IllegalArgumentException e) {
+            return formatarNome(v);
         }
     }
 

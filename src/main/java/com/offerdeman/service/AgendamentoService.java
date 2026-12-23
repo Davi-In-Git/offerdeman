@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,6 +42,7 @@ public class AgendamentoService {
     private final PrestadorRepository prestadorRepository;
     private final DisponibilidadePrestadorRepository disponibilidadeRepository;
     private final NotificationService notificationService;
+    private final CadastroService cadastroService;
 
     @Transactional
     public AgendamentoResponseDTO criar(AgendamentoRequestDTO dto, User cliente) {
@@ -53,6 +56,13 @@ public class AgendamentoService {
         if (prestador.getUsuario().getId().equals(cliente.getId())) {
             throw new BusinessException("Você não pode agendar um serviço com você mesmo");
         }
+        // A mesma regra do chat e da equipe: quem contrata é a conta de cliente. (Um profissional agendando
+        // com outro criava um agendamento que nem aparecia na agenda dele.)
+        if (cliente.getRole() != User.Role.CONSUMIDOR) {
+            throw new BusinessException("Apenas clientes podem agendar serviços");
+        }
+        cadastroService.exigirCompleto(cliente);
+        cadastroService.exigirAtendendo(prestador);
         if (agendamentoRepository.countByClienteAndPrestadorAndStatusIn(cliente, prestador, STATUS_ABERTOS)
                 >= MAXIMO_RESERVAS_ABERTAS_POR_PROFISSIONAL) {
             throw new BusinessException("Você já tem " + MAXIMO_RESERVAS_ABERTAS_POR_PROFISSIONAL
@@ -97,6 +107,7 @@ public class AgendamentoService {
                 if (!AntiFuroRegras.estaAtivo(agendamento)) {
                     throw new BusinessException("Só é possível remarcar um agendamento pendente ou confirmado");
                 }
+                cadastroService.exigirCompleto(user);
                 Prestador prestador = prestadorRepository.findByIdWithLock(agendamento.getPrestador().getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", agendamento.getPrestador().getId()));
                 validarSlot(prestador, dto.getData(), dto.getHoraInicio(), id);
@@ -105,9 +116,14 @@ public class AgendamentoService {
                 agendamento.setHoraFim(dto.getHoraInicio().plusMinutes(DURACAO_SLOT_MINUTOS));
                 // Novo horário, nova rodada de lembrete e confirmação.
                 zerarAvisos(agendamento);
+                // O aceite do profissional valia para o horário antigo: se foi o cliente que mudou, ele aceita de novo.
+                boolean precisaAceitar = !ehPrestador(agendamento, user)
+                    && agendamento.getStatus() == Agendamento.Status.CONFIRMADO;
+                if (precisaAceitar) agendamento.setStatus(Agendamento.Status.PENDENTE);
                 notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
                     user.getName() + " remarcou o serviço para "
-                        + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio()) + ".",
+                        + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio()) + "."
+                        + (precisaAceitar ? " Confirme se o novo horário serve para você." : ""),
                     "/pages/agendamentos.html");
             }
         }
@@ -176,11 +192,16 @@ public class AgendamentoService {
             case CONFIRMADO:
                 // Só o profissional confirma e conclui: é a conclusão dele que libera a avaliação do cliente.
                 if (!profissional) throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
+                cadastroService.exigirCompleto(user);
                 break;
             case CONCLUIDO:
                 if (!profissional) throw new BusinessException("Só o profissional pode confirmar ou concluir o serviço");
                 if (anterior != Agendamento.Status.CONFIRMADO) {
                     throw new BusinessException("Só é possível concluir um agendamento já confirmado");
+                }
+                // Concluir libera a avaliação e conta como comparecimento: não vale para um serviço que ainda vai acontecer
+                if (agendamento.getData().isAfter(AntiFuroRegras.agora().toLocalDate())) {
+                    throw new BusinessException("Só é possível concluir a partir do dia do serviço");
                 }
                 break;
             case CANCELADO:
@@ -208,8 +229,9 @@ public class AgendamentoService {
         String quando = quando(agendamento, agora);
         if (ehPrestador(agendamento, user)) {
             if (agendamento.getConfirmadoPrestadorEm() == null) {
-                agendamento.setConfirmadoPrestadorEm(agora);
                 boolean aceitouReserva = agendamento.getStatus() == Agendamento.Status.PENDENTE;
+                if (aceitouReserva) cadastroService.exigirCompleto(user);
+                agendamento.setConfirmadoPrestadorEm(agora);
                 if (aceitouReserva) agendamento.setStatus(Agendamento.Status.CONFIRMADO);
                 notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
                     aceitouReserva
@@ -243,6 +265,9 @@ public class AgendamentoService {
             throw new BusinessException("O aviso \"Estou a caminho\" só vale no dia do serviço");
         }
 
+        // Avisar que está a caminho também aceita uma reserva pendente
+        if (agendamento.getStatus() == Agendamento.Status.PENDENTE) cadastroService.exigirCompleto(user);
+
         boolean atualizando = agendamento.getAvisoCaminhoEm() != null;
         agendamento.setAvisoCaminhoEm(agora);
         agendamento.setPrevisaoChegadaMin(minutos);
@@ -269,6 +294,11 @@ public class AgendamentoService {
         verificarParticipante(agendamento, user);
         verificarAberto(agendamento);
 
+        // Sem aceite não houve compromisso: marcar, esperar e registrar "falta" sujava o histórico público do profissional
+        if (agendamento.getStatus() != Agendamento.Status.CONFIRMADO) {
+            throw new BusinessException("O profissional ainda não tinha confirmado este agendamento. Você pode cancelá-lo.");
+        }
+
         boolean prestadorRegistra = ehPrestador(agendamento, user);
         if (prestadorRegistra && agendamento.getAvisoCaminhoEm() == null) {
             throw new BusinessException("Para registrar que o cliente não estava, avise antes que está a caminho");
@@ -294,15 +324,17 @@ public class AgendamentoService {
 
     @Transactional(readOnly = true)
     public List<AgendamentoResponseDTO> listarMeus(User user) {
+        // Quem era cliente e virou profissional continua vendo (e podendo cancelar) o que contratou antes.
+        // A tela sabe o lado da pessoa em cada item comparando clienteId com o id dela.
+        List<Agendamento> meus = new ArrayList<>(agendamentoRepository.findByClienteOrderByDataAscHoraInicioAsc(user));
         if (user.getRole() == User.Role.PRESTADOR) {
-            return prestadorRepository.findByUsuario(user)
+            prestadorRepository.findByUsuario(user)
                 .map(agendamentoRepository::findByPrestadorOrderByDataAscHoraInicioAsc)
-                .orElse(List.of())
-                .stream()
-                .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+                .ifPresent(meus::addAll);
         }
-        return agendamentoRepository.findByClienteOrderByDataAscHoraInicioAsc(user).stream()
+        return meus.stream()
+            .distinct()
+            .sorted(Comparator.comparing(Agendamento::getData).thenComparing(Agendamento::getHoraInicio))
             .map(this::toResponseDTO)
             .collect(Collectors.toList());
     }

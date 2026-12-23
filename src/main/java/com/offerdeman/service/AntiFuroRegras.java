@@ -75,9 +75,10 @@ public final class AntiFuroRegras {
      * Já dá para registrar que a outra parte não compareceu? Só depois do horário marcado mais 30 minutos.
      * Se o profissional avisou que estava a caminho, vale a previsão dele: atraso por chuva ou trânsito com
      * aviso não é falta.
+     * Só vale para agendamento CONFIRMADO: enquanto o profissional não aceitou, não há compromisso a cobrar.
      */
     public static boolean faltaLiberada(Agendamento a, LocalDateTime agora) {
-        if (!estaAtivo(a) || a.getPrestadorCompareceu() != null || a.getClienteCompareceu() != null) return false;
+        if (a.getStatus() != Agendamento.Status.CONFIRMADO || a.getPrestadorCompareceu() != null || a.getClienteCompareceu() != null) return false;
         LocalDateTime referencia = inicio(a);
         if (a.getAvisoCaminhoEm() != null && a.getPrevisaoChegadaMin() != null) {
             LocalDateTime previsto = a.getAvisoCaminhoEm().plusMinutes(a.getPrevisaoChegadaMin());

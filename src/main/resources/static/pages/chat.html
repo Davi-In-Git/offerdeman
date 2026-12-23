@@ -81,6 +81,14 @@
         const params = new URLSearchParams(window.location.search);
         const conversaInicial = params.get('conversa');
 
+        // Quem já foi cliente e virou profissional tem conversas dos dois lados: o lado vale por conversa
+        const souCliente = c => c.clienteId === user.id;
+        const outroNome = c => souCliente(c) ? c.prestadorNome : c.clienteNome;
+
+        function mostrarCampoDeEscrever(mostrar) {
+            document.getElementById('chatInputArea').style.display = mostrar ? 'flex' : 'none';
+        }
+
         let conversas = [];
         let conversaAtual = null;
         let pollInterval = null;
@@ -93,14 +101,17 @@
             conversaAtual = null;
             document.getElementById('loading').style.display = 'none';
             document.getElementById('chatLayout').style.display = 'grid';
-            document.getElementById('chatInputArea').style.display = 'none';
+            mostrarCampoDeEscrever(false);
             document.getElementById('chatHeader').textContent = titulo;
             document.getElementById('chatMessages').innerHTML = '<div class="no-conversation">' + texto + '</div>';
         }
         async function carregarConversas() {
-            const endpoint = user.role === 'Prestador de Serviço' ? '/conversas/prestador' : '/conversas/cliente';
             try {
-                conversas = await apiRequest(endpoint);
+                conversas = await apiRequest('/conversas/cliente');
+                if (user.role === 'Prestador de Serviço') {
+                    conversas = conversas.concat(await apiRequest('/conversas/prestador'))
+                        .sort((a, b) => String(b.ultimaAtualizacao).localeCompare(String(a.ultimaAtualizacao)));
+                }
                 const list = document.getElementById('conversasList');
                 if (conversas.length === 0 && !conversaInicial) {
                     chatVazio('Nenhuma conversa por enquanto', user.role === 'Prestador de Serviço' ? 'Quando um cliente chamar, a conversa aparece aqui.' : 'Escolha um profissional em <a href="explorar.html">Buscar</a> para começar.');
@@ -113,7 +124,7 @@
                 list.innerHTML = conversas.map(c => `
                     <div class="chat-sidebar-item${conversaAtual === c.id ? ' active' : ''}" data-conversa-id="${c.id}">
                         <div style="flex:1;cursor:pointer" onclick="abrirConversa('${c.id}')">
-                            <strong>${escapeHtml(user.role === 'Prestador de Serviço' ? c.clienteNome : c.prestadorNome)}</strong>
+                            <strong>${escapeHtml(outroNome(c))}</strong>
                             <small>${escapeHtml(c.ultimaMensagem || '')}</small>
                         </div>
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.1rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir conversa">×</span>
@@ -129,7 +140,7 @@
                         conversaAtual = conversaInicial;
                         document.getElementById('loading').style.display = 'none';
                         document.getElementById('chatLayout').style.display = 'grid';
-                        document.getElementById('chatInputArea').style.display = 'flex';
+                        mostrarCampoDeEscrever(true);
                         document.getElementById('chatHeader').textContent = 'Nova conversa';
                         document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:var(--gray-400);padding:40px;font-size:0.95rem">Envie a primeira mensagem para iniciar.</div>';
                     }
@@ -146,10 +157,10 @@
             conversaAtual = id;
             document.getElementById('loading').style.display = 'none';
             document.getElementById('chatLayout').style.display = 'grid';
-            document.getElementById('chatInputArea').style.display = 'flex';
+            mostrarCampoDeEscrever(true);
 
             const c = conversas.find(c => c.id === id);
-            const nome = c ? (user.role === 'Prestador de Serviço' ? c.clienteNome : c.prestadorNome) : null;
+            const nome = c ? outroNome(c) : null;
             if (nome) {
                 document.getElementById('chatHeader').textContent = 'Conversando com ' + nome;
             }
@@ -201,7 +212,7 @@
         async function enviarMensagem() {
             const input = document.getElementById('msgInput');
             const content = input.value.trim();
-            if (!content || !conversaAtual) return;
+            if (!content || !conversaAtual || !cadastroLiberado()) return;
 
             input.value = '';
             try {
@@ -212,7 +223,8 @@
                 await carregarMensagens(conversaAtual);
                 carregarConversas();
             } catch (err) {
-                alert('Erro ao enviar: ' + err.message);
+                input.value = content; // não perde o que a pessoa escreveu
+                mostrarErroDeAcao(err);
             }
         }
 

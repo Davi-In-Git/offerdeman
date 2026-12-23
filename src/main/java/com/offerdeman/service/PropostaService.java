@@ -30,11 +30,16 @@ public class PropostaService {
     private final PrestadorRepository prestadorRepository;
     private final ReviewRepository reviewRepository;
     private final NotificationService notificationService;
+    private final CadastroService cadastroService;
 
     @Transactional
     public PropostaResponseDTO criar(UUID pedidoId, PropostaRequestDTO dto, User prestadorUser) {
         Prestador prestador = prestadorRepository.findByUsuario(prestadorUser)
             .orElseThrow(() -> new BusinessException("Você não é um prestador de serviços"));
+        cadastroService.exigirCompleto(prestadorUser);
+        if (!prestador.isAtivo()) {
+            throw new BusinessException("Seu anúncio está desativado. Ative-o em Minha Conta para enviar propostas.");
+        }
 
         Pedido pedido = findPedido(pedidoId);
 
@@ -104,6 +109,10 @@ public class PropostaService {
         if (pedido.getStatus() != Pedido.Status.ABERTO) {
             throw new BusinessException("Este pedido não está mais aberto");
         }
+        if (proposta.getStatus() != Proposta.Status.ENVIADA) {
+            throw new BusinessException("Esta proposta não está mais disponível");
+        }
+        cadastroService.exigirAtendendo(proposta.getPrestador());
 
         proposta.setStatus(Proposta.Status.ACEITA);
         for (Proposta outra : propostaRepository.findByPedidoAndStatus(pedido, Proposta.Status.ENVIADA)) {

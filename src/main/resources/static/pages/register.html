@@ -136,12 +136,16 @@
                 });
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
+                const primeiroNome = (data.name || '').trim().split(/\s+/)[0];
                 if (data.role === 'Prestador de Serviço') {
+                    // Sem aviso aqui: o cadastro do prestador só termina em completar-perfil.html,
+                    // e o "Conta criada!" aparece lá no fim (meu-perfil.html?cadastro=ok).
+                    sessionStorage.setItem('contaNovaDePrestador', '1');
                     window.location.href = '/pages/completar-perfil.html';
-                } else if (redirectUrl) {
-                    window.location.href = redirectUrl;
                 } else {
-                    window.location.href = '/?welcome=true';
+                    popupNaProximaPagina('Conta criada!',
+                        'Bem-vindo, ' + primeiroNome + '! Já dá para procurar profissionais perto de você.');
+                    window.location.href = redirectUrl || '/';
                 }
             } catch (err) {
                 errorEl.textContent = err.message;

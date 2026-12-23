@@ -139,29 +139,23 @@
         if (isCliente) carregarRegiaoDoCliente();
 
         const params = new URLSearchParams(window.location.search);
-        if (params.get('cadastro') === 'ok') {
-            const toast = document.createElement('div');
-            toast.textContent = 'Seu cadastro de profissional foi concluído com sucesso!';
-            Object.assign(toast.style, {
-                position: 'fixed', top: '20px', right: '20px', zIndex: '2000',
-                background: 'var(--success)', color: 'white', padding: '14px 24px',
-                borderRadius: 'var(--radius-sm)', fontWeight: '600', fontSize: '0.95rem',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.15)', transition: 'opacity 0.5s'
-            });
-            document.body.appendChild(toast);
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
-        }
+        // Só comemora se o servidor confirmar: abrir "?cadastro=ok" na mão não conclui nada
+        if (params.get('cadastro') === 'ok') contaPronta.then(conta => {
+            if (!conta || !conta.cadastroCompleto) return;
+            // Conta nova (veio do cadastro) x cliente que virou prestador em Configurações
+            if (sessionStorage.getItem('contaNovaDePrestador')) {
+                sessionStorage.removeItem('contaNovaDePrestador');
+                mostrarPopup('Conta criada!', 'Bem-vindo, ' + (user.name || '').trim().split(/\s+/)[0]
+                    + '! Seu cadastro de profissional está completo e seu anúncio já aparece nas buscas.');
+            } else {
+                mostrarPopup('Cadastro de profissional concluído!', 'Seu anúncio já aparece nas buscas para os clientes.');
+            }
+        });
         if (params.get('bemvindo') === 'ok') {
-            const toast = document.createElement('div');
-            toast.textContent = 'Bem-vindo de volta, ' + (user.name || '') + '!';
-            Object.assign(toast.style, {
-                position: 'fixed', top: '20px', right: '20px', zIndex: '2000',
-                background: 'var(--primary)', color: 'white', padding: '14px 24px',
-                borderRadius: 'var(--radius-sm)', fontWeight: '600', fontSize: '0.95rem',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.15)', transition: 'opacity 0.5s'
-            });
-            document.body.appendChild(toast);
-            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 4000);
+            mostrarPopup('Bem-vindo de volta, ' + (user.name || '').trim().split(/\s+/)[0] + '!', '');
+        }
+        if (params.get('cadastro') || params.get('bemvindo')) {
+            history.replaceState({}, document.title, location.pathname); // atualizar a página não repete o aviso
         }
 
         let prestadorAtual = null;
@@ -259,7 +253,8 @@
             try {
                 prestadorAtual = await apiRequest('/prestadores/me');
                 const temAreas = prestadorAtual.areasAtendimento && prestadorAtual.areasAtendimento.length > 0;
-                const isCompleto = temAreas && prestadorAtual.cep;
+                // Faltando só os horários, os campos continuam editáveis (o aviso do topo leva à agenda)
+                const isCompleto = temAreas && prestadorAtual.cep && prestadorAtual.categoria;
 
                 if (!isCompleto) {
                     document.getElementById('prestadorFields').innerHTML = `
@@ -268,6 +263,7 @@
                             <a href="/pages/completar-perfil.html" class="btn btn-success" style="padding:10px 28px;border-radius:var(--radius-sm);text-decoration:none">Completar Cadastro</a>
                         </div>
                     `;
+                    togglePrestadorFields(true); // o aviso ficava dentro de um bloco escondido e ninguém via
                     return;
                 }
 
@@ -354,11 +350,15 @@
                 });
                 localStorage.setItem('user', JSON.stringify(current));
 
-                successEl.textContent = 'Dados atualizados com sucesso!';
-                successEl.style.display = 'block';
+                const conta = await sincronizarConta();
+                mostrarPopup('Dados salvos!', areas && conta?.cadastroCompleto && document.getElementById('toggleAtivo').checked
+                    ? 'Seu perfil foi atualizado e já aparece assim nas buscas.'
+                    : 'Suas alterações já estão valendo.');
             } catch (err) {
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';
+                // o botão Salvar fica no fim da página e o aviso de erro no topo: leva a pessoa até ele
+                errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         });
 

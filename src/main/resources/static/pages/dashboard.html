@@ -138,7 +138,7 @@
                 <h3>Abrir Pedido</h3>
                 <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Descreva o que você precisa e receba propostas dos profissionais.</p>
                 <form id="pedidoForm">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin-bottom:8px">
                         <select id="pedidoCategoria" style="padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;background:var(--white)">
                         </select>
                         <div id="pedidoLocal" style="padding:10px 14px;border:2px dashed var(--gray-200);border-radius:var(--radius-sm);font-size:0.9rem;color:var(--gray-700);background:var(--gray-50);display:flex;align-items:center">📍 Carregando seu local...</div>
@@ -229,7 +229,7 @@
         function respostaBadge(min) {
             if (min == null) return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-500);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Sem dados de resposta</span>';
             if (min <= 60) {
-                return '<span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span>';
+                return '<span class="selo-rapido">⚡ Responde rápido</span>';
             }
             return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Responde em ~' + formatarTempoResposta(min) + '</span>';
         }
@@ -239,7 +239,7 @@
                 const p = await apiRequest('/prestadores/me');
                 document.getElementById('prestadorPanel').style.display = 'block';
 
-                if (!(p.areasAtendimento && p.areasAtendimento.length > 0) || !p.cep) {
+                if (!(p.areasAtendimento && p.areasAtendimento.length > 0) || !p.cep || !p.categoria) {
                     document.getElementById('prestadorPanel').innerHTML = `
                         <div class="card" style="text-align:center;padding:40px">
                             <div style="font-size:3rem;margin-bottom:12px">🚀</div>
@@ -255,12 +255,13 @@
                 const ativo = p.ativo;
                 document.getElementById('toggleAtivo').checked = ativo;
                 document.getElementById('statusInfo').innerHTML = `
-                    <p><strong>Status:</strong> <span class="status-badge ${ativo ? 'active' : 'inactive'}">${ativo ? 'Ativo — você aparece nas buscas' : 'Inativo — você não aparece nas buscas'}</span></p>
+                    <p><strong>Status:</strong> <span class="status-badge ${ativo && p.cadastroCompleto ? 'active' : 'inactive'}">${ativo && !p.cadastroCompleto ? 'Fora das buscas até você marcar seus horários' : ativo ? 'Ativo — você aparece nas buscas' : 'Inativo — você não aparece nas buscas'}</span></p>
                 `;
 
                 const fields = [
                     { name: 'CEP', value: p.cep },
                     { name: 'Região', value: p.areasResumo },
+                    { name: 'Horário de atendimento', value: p.cadastroCompleto },
                     { name: 'Descrição', value: p.descricao }
                 ];
                 const filled = fields.filter(f => f.value);
@@ -296,7 +297,10 @@
         async function carregarConversasPrestador() {
             const container = document.getElementById('conversasPrestador');
             try {
-                const conversas = await apiRequest('/conversas/prestador');
+                // Quem já foi cliente continua vendo as conversas daquela época (igual ao chat)
+                const eu = contaLocal();
+                const conversas = (await apiRequest('/conversas/prestador')).concat(await apiRequest('/conversas/cliente'))
+                    .sort((a, b) => String(b.ultimaAtualizacao).localeCompare(String(a.ultimaAtualizacao)));
                 if (conversas.length === 0) {
                 container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda. Quando um cliente enviar uma mensagem, ela aparecerá aqui.</p>';
                     return;
@@ -305,7 +309,7 @@
                     <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--gray-100)">
                         <div style="flex:1;cursor:pointer" onclick="window.location.href='/pages/chat.html?conversa=${c.id}'">
                             <div style="display:flex;justify-content:space-between;align-items:center">
-                                <strong>${escapeHtml(c.clienteNome)}</strong>
+                                <strong>${escapeHtml(c.clienteId === eu.id ? c.prestadorNome : c.clienteNome)}</strong>
                                 <span style="font-size:0.8rem;color:var(--gray-400)">${c.ultimaAtualizacao ? new Date(c.ultimaAtualizacao).toLocaleString('pt-BR') : ''}</span>
                             </div>
                             <div style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">${escapeHtml(c.ultimaMensagem || 'Nenhuma mensagem ainda')}</div>
@@ -445,6 +449,7 @@
 
         document.getElementById('pedidoForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            if (!cadastroLiberado()) return;
             const msg = document.getElementById('pedidoMsg');
             try {
                 await apiRequest('/pedidos', {

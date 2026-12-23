@@ -45,6 +45,15 @@ public class GlobalExceptionHandler {
         return resposta(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /** Falta dado obrigatório no cadastro: 409 + codigo, para a tela mostrar o atalho de concluir. */
+    @ExceptionHandler(CadastroIncompletoException.class)
+    public ResponseEntity<Map<String, Object>> handleCadastroIncompleto(CadastroIncompletoException ex) {
+        Map<String, Object> body = corpo(HttpStatus.CONFLICT, ex.getMessage());
+        body.put("codigo", CadastroIncompletoException.CODIGO);
+        body.put("pendencias", ex.getPendencias());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleResourceNotFound(ResourceNotFoundException ex) {
         return resposta(HttpStatus.NOT_FOUND, ex.getMessage());

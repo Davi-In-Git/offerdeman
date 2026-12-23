@@ -102,10 +102,10 @@
 
                     <div class="agenda-section">
                         <div class="agenda-toggle" onclick="toggleAgenda()">
-                            <h3>📅 Sua Agenda Semanal</h3>
+                            <h3>📅 Sua Agenda Semanal <span style="color:var(--danger)">*</span></h3>
                             <span class="arrow" id="agendaArrow">▼</span>
                         </div>
-                        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:12px">Configure os dias e horários em que você está disponível para atender. Você pode alterar depois em "Minha Disponibilidade".</p>
+                        <p style="color:var(--gray-500);font-size:0.85rem;margin-bottom:12px">Escolha pelo menos um dia e horário em que você atende: é o que os clientes veem para agendar. Você pode alterar depois em "Minha Disponibilidade".</p>
                         <div class="agenda-quick">
                             <button type="button" onclick="aplicarPadrao('semana')">Seg-Sex 8h-18h</button>
                             <button type="button" onclick="aplicarPadrao('segunda')">Seg-Sex 9h-17h</button>
@@ -125,10 +125,7 @@
     <script>
         renderDotsMenu();
         const areasContainer = document.getElementById('areasAtendimento');
-        montarSeletorAreas(areasContainer);
         const precoContainer = document.getElementById('precoReferencia');
-        montarCampoPreco(precoContainer, null);
-        preencherCategorias(document.getElementById('categoria'));
         const user = JSON.parse(localStorage.getItem('user'));
         if (!user) { window.location.href = '/'; }
 
@@ -258,24 +255,59 @@
             return String(t).slice(0, 5);
         }
 
+        // Se falhar, o erro aparece na tela: os horários fazem parte do cadastro obrigatório
         async function salvarAgenda() {
-            if (agendaDisponibilidades.length === 0) return;
-            try {
-                const atualizadas = agendaDisponibilidades.map(x => ({
-                    diaSemana: x.diaSemana,
-                    horaInicio: String(x.horaInicio).slice(0, 5) + ':00',
-                    horaFim: String(x.horaFim).slice(0, 5) + ':00'
-                }));
-                await apiRequest('/prestadores/me/disponibilidade', {
-                    method: 'PUT',
-                    body: JSON.stringify(atualizadas)
-                });
-            } catch (err) {
-                console.error('Erro ao salvar agenda:', err);
-            }
+            const atualizadas = agendaDisponibilidades.map(x => ({
+                diaSemana: x.diaSemana,
+                horaInicio: String(x.horaInicio).slice(0, 5) + ':00',
+                horaFim: String(x.horaFim).slice(0, 5) + ':00'
+            }));
+            await apiRequest('/prestadores/me/disponibilidade', {
+                method: 'PUT',
+                body: JSON.stringify(atualizadas)
+            });
         }
 
         let fotoPerfilUrl = '';
+
+        // Quem saiu no meio e voltou encontra o que já tinha salvo (antes o formulário abria vazio e,
+        // ao salvar de novo, apagava endereço e descrição)
+        async function carregarFormulario() {
+            const botao = document.querySelector('#completarForm [type=submit]');
+            botao.disabled = true;
+            const conta = await contaPronta;
+            if (!conta || conta.role !== 'Prestador de Serviço') return; // api.js leva para a página certa
+            if (conta.cadastroCompleto) { location.replace('/pages/meu-perfil.html'); return; }
+            let p = null;
+            try {
+                p = await apiRequest('/prestadores/me');
+                agendaDisponibilidades = await apiRequest('/prestadores/me/disponibilidade');
+            } catch (err) {
+                const errorEl = document.getElementById('errorMsg');
+                errorEl.textContent = 'Não foi possível carregar seu cadastro. Recarregue a página.';
+                errorEl.style.display = 'block';
+                return;
+            }
+            await Promise.all([
+                montarSeletorAreas(areasContainer, p),
+                montarCampoPreco(precoContainer, p),
+                preencherCategorias(document.getElementById('categoria'))
+            ]);
+            document.getElementById('categoria').value = p.categoria || '';
+            document.getElementById('cep').value = p.cep || conta.cep || '';
+            document.getElementById('logradouro').value = p.logradouro || '';
+            document.getElementById('descricao').value = p.descricao || '';
+            const foto = p.fotoPerfil || conta.fotoPerfil;
+            if (foto) {
+                fotoPerfilUrl = foto;
+                const preview = document.getElementById('photoPreview');
+                preview.innerHTML = '<img src="' + escapeHtml(foto) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+                preview.style.border = 'none';
+            }
+            toggleAgenda();
+            botao.disabled = false;
+        }
+        carregarFormulario();
 
         document.getElementById('photoInput').addEventListener('change', async function(e) {
             const file = e.target.files[0];
@@ -352,6 +384,10 @@
                         + ' mas sem horário. Clique em "+ Adicionar" no dia ou desmarque-o.');
                 }
 
+                if (agendaDisponibilidades.length === 0) {
+                    throw new Error('Escolha pelo menos um dia e horário na sua agenda semanal');
+                }
+
                 const prestador = await apiRequest('/prestadores/me');
 
                 await apiRequest(`/prestadores/${prestador.id}`, {
@@ -383,6 +419,7 @@
                 }
 
                 await salvarAgenda();
+                await sincronizarConta();
 
                 window.location.href = '/pages/meu-perfil.html?cadastro=ok';
             } catch (err) {

@@ -41,6 +41,7 @@ public class EquipeService {
     private final AgendamentoRepository agendamentoRepository;
     private final PedidoRepository pedidoRepository;
     private final ReviewRepository reviewRepository;
+    private final CadastroService cadastroService;
 
     @Transactional
     public void adicionar(UUID prestadorId, User cliente) {
@@ -49,9 +50,7 @@ public class EquipeService {
         if (prestador.getUsuario().getId().equals(cliente.getId())) {
             throw new BusinessException("Você não pode salvar você mesmo na sua equipe");
         }
-        if (!prestador.isAtivo()) {
-            throw new BusinessException("Este profissional não está atendendo pelo site no momento");
-        }
+        cadastroService.exigirAtendendo(prestador);
         if (favoritoRepository.existsByClienteAndPrestador(cliente, prestador)) return; // já está: nada a fazer
         favoritoRepository.save(Favorito.builder().cliente(cliente).prestador(prestador).build());
     }
@@ -137,6 +136,9 @@ public class EquipeService {
         } else if (cliente.getRegiao() != null && !p.atende(cliente.getRegiao())) {
             aviso = "FORA_DO_LOCAL";
             avisoTexto = primeiroNome + " não atende mais o seu local (" + cliente.getRegiao().getLabel() + ").";
+        } else if (!cadastroService.estaAtendendo(p)) {
+            aviso = "INATIVO";
+            avisoTexto = primeiroNome + " não está atendendo pelo site no momento.";
         }
         LocalDate ultimo = agendamentoRepository
             .findFirstByClienteAndPrestadorAndStatusOrderByDataDescHoraInicioDesc(cliente, p, Agendamento.Status.CONCLUIDO)

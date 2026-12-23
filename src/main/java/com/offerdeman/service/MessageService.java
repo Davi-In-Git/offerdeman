@@ -25,6 +25,7 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final ConversationRepository conversationRepository;
     private final NotificationService notificationService;
+    private final CadastroService cadastroService;
     private final ChatSafetyService chatSafetyService;
 
     @Transactional
@@ -38,6 +39,9 @@ public class MessageService {
         if (!isParticipante) {
             throw new BusinessException("Você não faz parte desta conversa");
         }
+        // Vale para a conta, não para o "lado": um profissional incompleto também não escreve nas conversas
+        // de quando era cliente.
+        cadastroService.exigirCompleto(sender);
 
         Message message = Message.builder()
             .conversation(conversation)

@@ -25,12 +25,14 @@ public class ConversationService {
     private final ConversationRepository conversationRepository;
     private final PrestadorRepository prestadorRepository;
     private final MessageRepository messageRepository;
+    private final CadastroService cadastroService;
 
     @Transactional
     public ConversationResponseDTO criar(UUID prestadorId, User cliente) {
         if (cliente.getRole() != User.Role.CONSUMIDOR) {
             throw new BusinessException("Apenas clientes podem iniciar conversas");
         }
+        cadastroService.exigirCompleto(cliente);
 
         Prestador prestador = prestadorRepository.findById(prestadorId)
             .orElseThrow(() -> new ResourceNotFoundException("Prestador", "id", prestadorId));
@@ -42,6 +44,8 @@ public class ConversationService {
         return conversationRepository.findByClienteAndPrestador(cliente, prestador)
             .map(this::toResponseDTO)
             .orElseGet(() -> {
+                // conversa que já existe continua abrindo; uma nova só com quem está atendendo
+                cadastroService.exigirAtendendo(prestador);
                 Conversation c = Conversation.builder()
                     .cliente(cliente)
                     .prestador(prestador)

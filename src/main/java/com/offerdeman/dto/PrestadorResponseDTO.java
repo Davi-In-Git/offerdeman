@@ -42,6 +42,8 @@ public class PrestadorResponseDTO {
 
     private boolean ativo;
     private boolean verificado;
+    // false = falta dado obrigatório: não aparece nas buscas nem pode ser contratado
+    private boolean cadastroCompleto;
     private Double mediaAvaliacoes;
     private Integer totalAvaliacoes;
     private Integer tempoMedioRespostaMinutos;

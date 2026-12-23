@@ -74,6 +74,7 @@ class AntiFuroFluxoTest {
         a.setData(agora.toLocalDate());
         a.setHoraInicio(agora.minusHours(2).toLocalTime().withSecond(0).withNano(0));
         a.setHoraFim(a.getHoraInicio().plusHours(1));
+        a.setStatus(Agendamento.Status.CONFIRMADO); // o profissional aceitou: só assim existe falta
         return agendamentoRepository.save(a);
     }
 
@@ -158,7 +159,7 @@ class AntiFuroFluxoTest {
         AgendamentoResponseDTO r = agendamentoService.atualizar(a.getId(), dto, cliente);
 
         assertEquals(novoDia, r.getData());
-        assertEquals("CONFIRMADO", r.getStatus(), "remarcar não cancela o serviço");
+        assertEquals("PENDENTE", r.getStatus(), "remarcar não cancela, mas o profissional precisa aceitar o novo horário");
         assertFalse(r.isLembreteEnviado());
         assertFalse(r.isConfirmadoCliente());
         assertEquals(antes + 1, notificacoes(profissional), "a outra parte é avisada");
@@ -253,6 +254,7 @@ class AntiFuroFluxoTest {
     @Test
     void concluirMarcaOsDoisComoComparecidos() {
         Agendamento a = servicoDeAmanha();
+        a.setData(AntiFuroRegras.agora().toLocalDate()); // só dá para concluir a partir do dia do serviço
         a.setStatus(Agendamento.Status.CONFIRMADO);
         agendamentoRepository.save(a);
 

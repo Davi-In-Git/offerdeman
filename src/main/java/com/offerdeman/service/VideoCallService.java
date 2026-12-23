@@ -27,6 +27,7 @@ public class VideoCallService {
 
     private final VideoCallRepository videoCallRepository;
     private final AgendamentoRepository agendamentoRepository;
+    private final CadastroService cadastroService;
 
     @Transactional
     public VideoCallResponseDTO criar(UUID agendamentoId, User user) {
@@ -36,9 +37,11 @@ public class VideoCallService {
         if (!isParticipante(agendamento, user)) {
             throw new BusinessException("Você não participa deste agendamento");
         }
-        if (agendamento.getStatus() == Agendamento.Status.CANCELADO) {
-            throw new BusinessException("Este agendamento foi cancelado");
+        // A tela só mostra o botão no CONFIRMADO; a API aceitava também pendente e concluído
+        if (agendamento.getStatus() != Agendamento.Status.CONFIRMADO) {
+            throw new BusinessException("A chamada de vídeo só abre em um agendamento confirmado");
         }
+        cadastroService.exigirCompleto(user);
 
         return videoCallRepository.findFirstByAgendamentoAndStatusOrderByCreatedAtDesc(agendamento, VideoCall.Status.ATIVA)
             .map(this::toResponseDTO)

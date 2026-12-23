@@ -146,12 +146,13 @@
                 await apiRequest('/propostas/' + id + '/aceitar', { method: 'PUT' });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                mostrarErroDeAcao(err);
             }
         }
 
         async function enviarProposta(e) {
             e.preventDefault();
+            if (!cadastroLiberado()) return;
             const valor = document.getElementById('propValor').value.replace(',', '.');
             const prazoHoras = document.getElementById('propPrazo').value;
             const mensagem = document.getElementById('propMensagem').value;
@@ -162,7 +163,7 @@
                 });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                mostrarErroDeAcao(err);
             }
         }
 

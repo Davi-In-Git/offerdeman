@@ -96,7 +96,7 @@
                 <div style="background:var(--white);border-radius:var(--radius-md);padding:28px 32px;max-width:400px;margin:20px;box-shadow:0 8px 32px rgba(0,0,0,0.15);text-align:center">
                     <div style="font-size:2rem;margin-bottom:12px">🔄</div>
                     <h3 style="margin-bottom:8px;color:var(--black)">Mudar para Prestador?</h3>
-                    <p style="color:var(--gray-700);margin-bottom:20px;line-height:1.5">Ao confirmar, você poderá oferecer seus serviços na plataforma.</p>
+                    <p style="color:var(--gray-700);margin-bottom:20px;line-height:1.5">Sua conta passa a ser de profissional e não volta a ser de cliente. Em seguida você informa seu serviço, CEP, onde atende e seus horários: até concluir, dá para navegar, mas não para conversar, agendar ou aparecer nas buscas.</p>
                     <div style="display:flex;gap:10px;justify-content:center">
                         <button id="modalCancel" class="btn" style="background:var(--gray-200);color:var(--gray-700);padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Cancelar</button>
                         <button id="modalConfirm" class="btn btn-success" style="padding:10px 24px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600">Confirmar</button>
@@ -147,11 +147,11 @@
                 });
 
                 const current = JSON.parse(localStorage.getItem('user') || '{}');
-                Object.assign(current, { name: updated.name, email: updated.email, fotoPerfil: updated.fotoPerfil, cep: updated.cep, role: updated.role });
+                Object.assign(current, { name: updated.name, email: updated.email, fotoPerfil: updated.fotoPerfil, cep: updated.cep, role: updated.role,
+                    cadastroCompleto: updated.cadastroCompleto, pendencias: updated.pendencias });
                 localStorage.setItem('user', JSON.stringify(current));
 
-                const p = await apiRequest('/prestadores/me').catch(() => null);
-                if (p && p.areasAtendimento && p.areasAtendimento.length > 0 && p.cep) {
+                if (updated.cadastroCompleto) {
                     window.location.href = '/pages/meu-perfil.html?bemvindo=ok';
                 } else {
                     window.location.href = '/pages/completar-perfil.html';

@@ -184,6 +184,9 @@ public class DisponibilidadeService {
             if (d.getHoraInicio() == null || d.getHoraFim() == null || !d.getHoraInicio().isBefore(d.getHoraFim())) {
                 throw new BusinessException("Horário inválido: a hora de início deve ser anterior à hora de fim");
             }
+            if (iniciosDeAtendimento(d.getHoraInicio(), d.getHoraFim()).isEmpty()) {
+                throw new BusinessException("Cada horário precisa ter pelo menos 1 hora, que é a duração de um atendimento");
+            }
         }
 
         disponibilidadeRepository.deleteByPrestador(prestador);

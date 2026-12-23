@@ -39,6 +39,7 @@ public class EquipeLembreteService {
     private final FavoritoRepository favoritoRepository;
     private final AgendamentoRepository agendamentoRepository;
     private final NotificationService notificationService;
+    private final CadastroService cadastroService;
 
     @Scheduled(initialDelay = 120_000, fixedDelay = 60 * 60_000)
     public void rodar() {
@@ -62,7 +63,7 @@ public class EquipeLembreteService {
             Prestador p = f.getPrestador();
             User cliente = f.getCliente();
             int dias = p.getCategoria() != null ? p.getCategoria().getDiasParaRepetir() : 0;
-            if (dias <= 0 || !p.isAtivo() || !cliente.isActive()) continue;
+            if (dias <= 0 || !cliente.isActive() || !cadastroService.estaAtendendo(p)) continue;
             if (cliente.getRegiao() != null && !p.atende(cliente.getRegiao())) continue;
 
             Optional<Agendamento> ultimoOpt = agendamentoRepository

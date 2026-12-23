@@ -24,6 +24,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PrestadorRepository prestadorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CadastroService cadastroService;
 
     @Transactional(readOnly = true)
     public List<UserResponseDTO> findAll() {
@@ -92,7 +93,7 @@ public class UserService {
             user.setFotoPerfil(dto.getFotoPerfil());
         }
         if (dto.getCep() != null) {
-            user.setCep(dto.getCep());
+            user.setCep(CadastroService.normalizarCep(dto.getCep()));
         }
         if (dto.getRegiao() != null && !dto.getRegiao().isBlank()) {
             Prestador.RegiaoAtendimento regiao = Prestador.RegiaoAtendimento.deNome(dto.getRegiao());
@@ -158,6 +159,7 @@ public class UserService {
     }
 
     public UserResponseDTO toResponseDTO(User user) {
+        List<String> pendencias = cadastroService.pendencias(user);
         return UserResponseDTO.builder()
             .id(user.getId())
             .name(user.getName())
@@ -168,6 +170,8 @@ public class UserService {
             .cep(user.getCep())
             .regiao(user.getRegiao() != null ? user.getRegiao().name() : null)
             .regiaoLabel(user.getRegiao() != null ? user.getRegiao().getLabel() : null)
+            .cadastroCompleto(pendencias.isEmpty())
+            .pendencias(pendencias)
             .build();
     }
 }

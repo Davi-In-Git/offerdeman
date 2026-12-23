@@ -32,6 +32,7 @@ public class PrestadorService {
     private final AgendamentoRepository agendamentoRepository;
     private final RespostaService respostaService;
     private final DisponibilidadeService disponibilidadeService;
+    private final CadastroService cadastroService;
 
     @Transactional
     public PrestadorResponseDTO criar(PrestadorRequestDTO dto, User usuario) {
@@ -47,7 +48,7 @@ public class PrestadorService {
         Prestador prestador = Prestador.builder()
             .usuario(usuario)
             .categoria(categoria)
-            .cep(dto.getCep())
+            .cep(CadastroService.normalizarCep(dto.getCep()))
             .logradouro(dto.getLogradouro())
             .descricao(dto.getDescricao())
             .fotoPerfil(dto.getFotoPerfil())
@@ -71,10 +72,11 @@ public class PrestadorService {
         if (dto.getCategoria() != null) prestador.setCategoria(parseCategoria(dto.getCategoria()));
         aplicarAreas(prestador, dto);
         aplicarPreco(prestador, dto);
-        if (dto.getCep() != null) prestador.setCep(dto.getCep());
+        if (dto.getCep() != null) prestador.setCep(CadastroService.normalizarCep(dto.getCep()));
         if (dto.getLogradouro() != null) prestador.setLogradouro(dto.getLogradouro());
         if (dto.getDescricao() != null) prestador.setDescricao(dto.getDescricao());
-        prestador.setFotoPerfil(dto.getFotoPerfil());
+        // Sem o campo, a foto fica como está (ligar/desligar o anúncio no painel apagava a foto); "" remove
+        if (dto.getFotoPerfil() != null) prestador.setFotoPerfil(dto.getFotoPerfil().isBlank() ? null : dto.getFotoPerfil());
         if (dto.getAtivo() != null) prestador.setAtivo(dto.getAtivo());
 
         return toResponseDTO(prestadorRepository.save(prestador));
@@ -124,9 +126,12 @@ public class PrestadorService {
     }
 
     private List<Prestador> buscarAtivos(String categoria, User solicitante) {
-        List<Prestador> ativos = categoria != null
+        // Anúncio ligado não basta: quem não terminou o cadastro ainda não aparece para os clientes
+        List<Prestador> ativos = (categoria != null
             ? prestadorRepository.findByAtivoTrueAndCategoria(parseCategoria(categoria))
-            : prestadorRepository.findByAtivoTrue();
+            : prestadorRepository.findByAtivoTrue()).stream()
+            .filter(cadastroService::estaAtendendo)
+            .collect(Collectors.toList());
 
         // Só clientes com local informado são filtrados; visitantes e prestadores veem todos.
         boolean filtrarPorLocal = solicitante != null
@@ -239,6 +244,7 @@ public class PrestadorService {
             .precoResumo(prestador.resumirPreco())
             .ativo(prestador.isAtivo())
             .verificado(prestador.isVerificado())
+            .cadastroCompleto(cadastroService.pendencias(prestador).isEmpty())
             .mediaAvaliacoes(media)
             .totalAvaliacoes(reviews.size())
             .tempoMedioRespostaMinutos(respostaService.calcularTempoMedioMinutos(prestador))

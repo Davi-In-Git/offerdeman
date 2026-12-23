@@ -96,7 +96,7 @@
         function respostaBadge(min) {
             if (min == null) return '';
             if (min <= 60) {
-                return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--success-light);color:#065f46;border:1px solid var(--success);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:700">⚡ Responde rápido</span></div>';
+                return '<div style="margin-top:8px"><span class="selo-rapido">⚡ Responde rápido</span></div>';
             }
             return '<div style="margin-top:8px"><span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 ~' + formatarTempoResposta(min) + ' de resposta</span></div>';
         }
