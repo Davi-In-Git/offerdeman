@@ -71,10 +71,13 @@ public class CadastroService {
         if (!faltam.isEmpty()) throw new CadastroIncompletoException(faltam);
     }
 
-    /** Este profissional pode ser encontrado e contratado agora? (conta e anúncio ativos, cadastro completo) */
+    /** Este profissional pode ser encontrado e contratado agora? (conta e anúncio ativos, não suspenso, cadastro completo) */
     @Transactional(readOnly = true)
     public boolean estaAtendendo(Prestador prestador) {
-        return prestador.isAtivo() && prestador.getUsuario().isActive() && pendencias(prestador).isEmpty();
+        return prestador.isAtivo()
+            && prestador.getUsuario().isActive()
+            && !prestador.getUsuario().estaSuspenso(AntiFuroRegras.agora())
+            && pendencias(prestador).isEmpty();
     }
 
     /** Para ações do cliente que miram um profissional (chamar no chat, agendar, aceitar proposta). */

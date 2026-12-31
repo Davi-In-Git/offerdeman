@@ -47,6 +47,19 @@ public class User extends BaseEntity {
     // users.senha_alterada_em à mão.
     private java.time.Instant senhaAlteradaEm;
 
+    // Suspensão temporária aplicada pela moderação (máximo 6 meses). Enquanto suspensoAte > agora,
+    // a conta fica totalmente bloqueada no login, no filtro JWT e fora das buscas.
+    private java.time.LocalDateTime suspensoAte;
+
+    @Column(length = 500)
+    private String motivoSuspensao;
+
+    private java.time.LocalDateTime suspensoEm;
+
+    public boolean estaSuspenso(java.time.LocalDateTime agora) {
+        return suspensoAte != null && suspensoAte.isAfter(agora);
+    }
+
     public enum Role {
         ROLE_ADMIN,
         CONSUMIDOR,

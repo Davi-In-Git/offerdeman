@@ -46,9 +46,18 @@ public class PrestadorResponseDTO {
     private boolean cadastroCompleto;
     private Double mediaAvaliacoes;
     private Integer totalAvaliacoes;
+    // Métricas fidedignas de resposta (mediana em horário comercial 8h–20h, últimos 90 dias)
     private Integer tempoMedioRespostaMinutos;
+    private Integer taxaRespostaPercentual;
+    private Integer totalRespostasAvaliadas;
+    private String nivelResposta; // MUITO_RAPIDO | RAPIDO | MODERADO | LENTO | null
 
     // "Compareceu a 18 de 19 serviços": informação pública, não punição
     private long servicosComparecidos;
     private long servicosRegistrados;
+
+    // Nível calculado no servidor: BRONZE | PRATA | OURO | DIAMANTE (exclusivo com selo Verificado)
+    private String nivel;
+    private String nivelLabel;
+    private String nivelIcone;
 }

@@ -83,7 +83,9 @@ public class AgendamentoService {
         AgendamentoResponseDTO responseDTO = toResponseDTO(agendamentoRepository.save(agendamento));
 
         notificationService.criar(prestador.getUsuario(), "AGENDAMENTO",
-            cliente.getName() + " agendou " + dto.getData() + " às " + dto.getHoraInicio() + " com você.",
+            "Novo serviço agendado: " + cliente.getName() + ", "
+                + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio())
+                + ". Já está na sua agenda; confirme se você pode atender.",
             "/pages/agendamentos.html");
 
         return responseDTO;
@@ -147,8 +149,7 @@ public class AgendamentoService {
                         "/");
                 } else if (novoStatus == Agendamento.Status.CONFIRMADO) {
                     notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
-                        "Seu agendamento com " + agendamento.getPrestador().getUsuario().getName()
-                            + " (" + agendamento.getData() + " às " + agendamento.getHoraInicio() + ") foi confirmado!",
+                        servicoAgendado(agendamento),
                         "/pages/agendamentos.html");
                 } else if (novoStatus == Agendamento.Status.CANCELADO) {
                     notificationService.criar(outraParte(agendamento, user), "AGENDAMENTO",
@@ -235,7 +236,7 @@ public class AgendamentoService {
                 if (aceitouReserva) agendamento.setStatus(Agendamento.Status.CONFIRMADO);
                 notificationService.criar(agendamento.getCliente(), "AGENDAMENTO",
                     aceitouReserva
-                        ? "Seu agendamento com " + user.getName() + " (" + quando + ") foi confirmado!"
+                        ? servicoAgendado(agendamento)
                         : user.getName() + " confirmou o serviço de " + quando + ".",
                     "/pages/agendamentos.html");
             }
@@ -265,11 +266,15 @@ public class AgendamentoService {
             throw new BusinessException("O aviso \"Estou a caminho\" só vale no dia do serviço");
         }
 
+        if (AntiFuroRegras.faltaLiberada(agendamento, agora)) {
+            throw new BusinessException("Já passou o prazo de tolerância deste agendamento");
+        }
+
         // Avisar que está a caminho também aceita uma reserva pendente
         if (agendamento.getStatus() == Agendamento.Status.PENDENTE) cadastroService.exigirCompleto(user);
 
         boolean atualizando = agendamento.getAvisoCaminhoEm() != null;
-        agendamento.setAvisoCaminhoEm(agora);
+        if (!atualizando) agendamento.setAvisoCaminhoEm(agora);
         agendamento.setPrevisaoChegadaMin(minutos);
         if (agendamento.getConfirmadoPrestadorEm() == null) agendamento.setConfirmadoPrestadorEm(agora);
         if (agendamento.getStatus() == Agendamento.Status.PENDENTE) agendamento.setStatus(Agendamento.Status.CONFIRMADO);
@@ -344,7 +349,7 @@ public class AgendamentoService {
     public List<AgendamentoResponseDTO> listarPendentesDeAvaliacao(User cliente) {
         return agendamentoRepository
             .findByClienteAndStatusAndDataGreaterThanEqualOrderByDataDescHoraInicioDesc(
-                cliente, Agendamento.Status.CONCLUIDO, LocalDate.now().minusDays(DIAS_PARA_AVALIAR))
+                cliente, Agendamento.Status.CONCLUIDO, AntiFuroRegras.agora().toLocalDate().minusDays(DIAS_PARA_AVALIAR))
             .stream()
             .map(this::toResponseDTO)
             .filter(a -> !a.isAvaliado())
@@ -375,9 +380,10 @@ public class AgendamentoService {
             throw new BusinessException("O prestador não está disponível nesse horário");
         }
 
+        LocalTime horaFim = horaInicio.plusMinutes(DURACAO_SLOT_MINUTOS);
         boolean conflito = agendamentoRepository
             .findByPrestadorAndDataAndStatusNot(prestador, data, Agendamento.Status.CANCELADO).stream()
-            .anyMatch(a -> a.getHoraInicio().equals(horaInicio)
+            .anyMatch(a -> a.getHoraInicio().isBefore(horaFim) && a.getHoraFim().isAfter(horaInicio)
                 && (ignorarId == null || !a.getId().equals(ignorarId)));
 
         if (conflito) {
@@ -403,10 +409,17 @@ public class AgendamentoService {
     private void zerarAvisos(Agendamento agendamento) {
         agendamento.setLembreteEnviadoEm(null);
         agendamento.setAlertaSemConfirmacaoEm(null);
+        agendamento.setAvisoSairEm(null);
         agendamento.setConfirmadoPrestadorEm(null);
         agendamento.setConfirmadoClienteEm(null);
         agendamento.setAvisoCaminhoEm(null);
         agendamento.setPrevisaoChegadaMin(null);
+    }
+
+    /** O profissional aceitou: os dois combinaram. É o aviso que o cliente recebe. */
+    private static String servicoAgendado(Agendamento agendamento) {
+        return "Serviço agendado! " + agendamento.getPrestador().getUsuario().getName() + " confirmou para "
+            + AntiFuroRegras.formatarDiaHora(agendamento.getData(), agendamento.getHoraInicio()) + ".";
     }
 
     /** "amanhã às 09:00", "hoje às 14:00" ou "12/05 às 09:00". */
@@ -443,8 +456,10 @@ public class AgendamentoService {
             .prestadorId(a.getPrestador().getId())
             .prestadorNome(a.getPrestador().getUsuario().getName())
             .categoria(a.getPrestador().getCategoria() != null ? a.getPrestador().getCategoria().name() : null)
+            .servico(a.getPrestador().getCategoria() != null ? a.getPrestador().getCategoria().getLabel() : null)
             .clienteId(a.getCliente().getId())
             .clienteNome(a.getCliente().getName())
+            .clienteRegiao(a.getCliente().getRegiao() != null ? a.getCliente().getRegiao().getLabel() : null)
             .data(a.getData())
             .horaInicio(a.getHoraInicio())
             .horaFim(a.getHoraFim())

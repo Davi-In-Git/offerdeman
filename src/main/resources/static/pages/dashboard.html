@@ -9,12 +9,89 @@
         .status-badge { display:inline-block;padding:4px 12px;border-radius:var(--radius-full);font-size:0.8rem;font-weight:600 }
         .status-badge.active { background:var(--success-light);color:#065f46 }
         .status-badge.inactive { background:var(--danger-light);color:var(--danger) }
-        .completeness-bar { height:8px;border-radius:var(--radius-full);background:var(--gray-200);margin:8px 0;overflow:hidden }
-        .completeness-fill { height:100%;border-radius:var(--radius-full);background:linear-gradient(90deg,var(--success),#10b981);transition:width .3s }
+        .completeness-bar { height:9px;border-radius:var(--radius-full);background:var(--gray-200);margin:8px 0;overflow:hidden }
+        .completeness-fill { height:100%;border-radius:var(--radius-full);background:linear-gradient(90deg,var(--primary),#10b981);transition:width .35s }
         .profile-preview-card { border:1px solid var(--gray-200);border-radius:var(--radius-md);padding:24px;text-align:center;background:var(--white);box-shadow:var(--shadow-sm) }
-        .dashboard-grid { display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:24px }
+        .dashboard-grid { display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px }
         .dashboard-grid .card { margin:0 }
-        @media(max-width:768px){ .dashboard-grid { grid-template-columns:1fr } }
+
+        /* Banner de saudação + Nível do prestador */
+        .dash-hero {
+            display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+            margin-bottom:20px;
+        }
+        .dash-hero h1 { font-size:clamp(1.35rem, 3vw, 1.85rem);color:var(--black);font-weight:800;letter-spacing:-0.4px;margin:0 0 6px }
+        .dash-hero-sub { color:var(--gray-500);font-size:0.92rem;margin:0 }
+        .mes-nav {
+            display:inline-flex;align-items:center;gap:8px;
+            background:var(--g-forte, var(--white));border:1px solid var(--g-contorno, var(--gray-200));
+            border-radius:var(--radius-full);padding:5px 8px;
+        }
+        .mes-nav button {
+            width:34px;height:34px;border-radius:50%;border:none;background:transparent;
+            color:var(--gray-900);font-size:1.15rem;font-weight:700;cursor:pointer;
+            display:grid;place-items:center;
+        }
+        .mes-nav button:hover { background:rgba(37,99,235,0.12);color:var(--primary) }
+        .mes-nav strong { min-width:128px;text-align:center;font-size:0.9rem;color:var(--black) }
+
+        /* KPIs do Prestador */
+        .kpi-grid { display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:14px;margin-bottom:20px }
+        .kpi-card {
+            background:var(--g, var(--white));border:1px solid var(--gb, var(--gray-200));
+            box-shadow:var(--gs, var(--shadow-sm));border-radius:20px;padding:18px 18px 16px;
+            -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+        }
+        .kpi-label { font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--gray-500);margin-bottom:6px }
+        .kpi-valor { font-size:1.55rem;font-weight:800;color:var(--black);line-height:1.15;letter-spacing:-0.4px }
+        .kpi-sub { font-size:0.8rem;color:var(--gray-500);margin-top:6px;line-height:1.35 }
+
+        /* Cartão de nível */
+        .nivel-card { display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center }
+        .nivel-requisitos { list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px }
+        .nivel-requisitos li { font-size:0.86rem;color:var(--gray-700);padding:6px 10px;border-radius:10px;background:var(--gray-100) }
+        .nivel-escada { display:flex;gap:6px;flex-wrap:wrap;margin-top:12px }
+        .nivel-step {
+            padding:4px 10px;border-radius:var(--radius-full);font-size:0.75rem;font-weight:700;
+            background:var(--gray-100);color:var(--gray-500);border:1px solid var(--gray-200);opacity:0.65;
+        }
+        .nivel-step.atual { opacity:1;transform:scale(1.04) }
+
+        /* Movimentações e avaliações */
+        .aviso-mov {
+            font-size:0.82rem;color:var(--gray-500);background:var(--gray-100);
+            padding:9px 12px;border-radius:12px;margin-bottom:14px;line-height:1.45;
+        }
+        .mov-item {
+            display:flex;align-items:center;justify-content:space-between;gap:12px;
+            padding:12px 0;border-bottom:1px solid var(--gray-100);
+        }
+        .mov-item:last-child { border-bottom:none }
+        .mov-tipo {
+            display:inline-block;padding:2px 8px;border-radius:var(--radius-full);font-size:0.7rem;
+            font-weight:700;background:var(--primary-light);color:#1e40af;margin-right:6px;
+        }
+        [data-theme="dark"] .mov-tipo { color:#93c5fd }
+        .mov-valor { font-weight:800;color:var(--success);white-space:nowrap;font-size:0.98rem }
+        .mov-sem-valor { font-size:0.82rem;color:var(--gray-400);white-space:nowrap }
+
+        .rev-item { padding:14px 0;border-bottom:1px solid var(--gray-100) }
+        .rev-item:last-child { border-bottom:none }
+        .rev-topo { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px }
+        .rev-verif { font-size:0.74rem;font-weight:700;color:#047857;margin-bottom:4px }
+        [data-theme="dark"] .rev-verif { color:#6ee7b7 }
+
+        @media(max-width:1000px){
+            .kpi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)) }
+        }
+        @media(max-width:768px){
+            .dashboard-grid { grid-template-columns:1fr }
+            .kpi-grid { grid-template-columns:1fr 1fr;gap:10px }
+            .kpi-card { padding:14px }
+            .kpi-valor { font-size:1.25rem }
+            .nivel-card { grid-template-columns:1fr }
+            .mov-item { flex-wrap:wrap }
+        }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -39,7 +116,97 @@
 
     <div class="container">
         <div id="prestadorPanel" style="display:none">
-            <div class="dashboard-grid">
+            <!-- Saudação dinâmica + Nível + Navegação do mês -->
+            <div class="card dash-hero">
+                <div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+                        <h1 id="proSaudacao" style="margin:0">Olá!</h1>
+                        <span id="proNivelTopo"></span>
+                    </div>
+                    <p class="dash-hero-sub" id="proSubtitulo">Acompanhe suas movimentações de serviços, nível e avaliações reais.</p>
+                </div>
+                <div class="mes-nav" aria-label="Selecionar mês das movimentações">
+                    <button type="button" id="btnMesAnterior" title="Mês anterior">‹</button>
+                    <strong id="mesAtualLabel">Carregando...</strong>
+                    <button type="button" id="btnProximoMes" title="Próximo mês">›</button>
+                </div>
+            </div>
+
+            <!-- 4 KPIs reais do mês -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Movimentado no mês</div>
+                    <div class="kpi-valor" id="kpiMovMes">R$ 0,00</div>
+                    <div class="kpi-sub" id="kpiMovTotal">Total acumulado: R$ 0,00</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Clientes no mês</div>
+                    <div class="kpi-valor" id="kpiClientesMes">0</div>
+                    <div class="kpi-sub" id="kpiServicosMes">0 serviços concluídos no mês</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Reputação</div>
+                    <div class="kpi-valor" id="kpiNota">—</div>
+                    <div class="kpi-sub" id="kpiRespostaSub">Sem avaliações ainda</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Agenda & Comparecimento</div>
+                    <div class="kpi-valor" id="kpiAgenda">0</div>
+                    <div class="kpi-sub" id="kpiComparecimento">0 pendentes · 0 confirmados</div>
+                </div>
+            </div>
+
+            <!-- Nível do Prestador (Bronze / Prata / Ouro / Diamante) -->
+            <div class="card">
+                <div class="nivel-card">
+                    <div>
+                        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+                            <h3 style="margin:0">Seu nível na plataforma</h3>
+                            <span id="proNivelBadge"></span>
+                        </div>
+                        <p style="color:var(--gray-500);font-size:0.88rem;margin:0" id="proNivelResumo">Calculado automaticamente pelos seus serviços concluídos, avaliações e comparecimento.</p>
+                        <div class="completeness-bar" style="margin-top:12px">
+                            <div class="completeness-fill" id="proNivelFill" style="width:0%"></div>
+                        </div>
+                        <div class="nivel-escada" id="proNivelEscada">
+                            <span class="nivel-step" data-nv="BRONZE">🥉 Bronze</span>
+                            <span class="nivel-step" data-nv="PRATA">🥈 Prata</span>
+                            <span class="nivel-step" data-nv="OURO">🥇 Ouro</span>
+                            <span class="nivel-step" data-nv="DIAMANTE">💎 Diamante (Verificado ✓)</span>
+                        </div>
+                        <ul class="nivel-requisitos" id="proNivelRequisitos"></ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Movimentações do mês + Avaliações permanentes -->
+            <div class="dashboard-grid" style="margin-top:0;margin-bottom:20px">
+                <div class="card">
+                    <h3>Movimentações de serviços no mês</h3>
+                    <div class="aviso-mov">
+                        ℹ️ Registro das movimentações de serviços concluídos neste mês (valores informados/combinados). <strong>Não representa saldo em conta</strong> — o checkout oficial será integrado futuramente.
+                    </div>
+                    <div id="movimentacoesLista">
+                        <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                        <h3 style="margin:0">Minhas Avaliações</h3>
+                        <span id="proTotalAvaliacoes" style="font-size:0.82rem;color:var(--gray-500);font-weight:600"></span>
+                    </div>
+                    <div class="aviso-mov">
+                        🔒 Avaliações de clientes são permanentes e não podem ser excluídas pelo profissional, garantindo transparência real.
+                    </div>
+                    <div id="avaliacoesLista">
+                        <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controle do anúncio, completude, preview, conversas e pedidos abertos -->
+            <div class="dashboard-grid" style="margin-top:0">
                 <div class="card">
                     <h3>Meu Anúncio</h3>
                     <div id="statusInfo"></div>
@@ -64,11 +231,12 @@
                     <div class="profile-preview-card" id="profilePreview">
                         <div class="avatar" id="previewAvatar" style="margin:0 auto 12px">?</div>
                         <h3 id="previewNome" style="font-size:1.1rem;margin-bottom:8px">—</h3>
-                        <div style="margin-bottom:8px">
+                        <div style="margin-bottom:8px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap">
                             <span class="tag categoria" id="previewCategoria" style="display:inline-block;background:var(--success-light);color:#065f46;padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600">—</span>
                             <span class="tag regiao" id="previewRegiao" style="display:inline-block;background:var(--primary-light);color:#1e40af;padding:4px 10px;border-radius:var(--radius-sm);font-size:0.8rem;font-weight:600">DF</span>
+                            <span id="previewNivel"></span>
                         </div>
-                        <div style="color:var(--warning);margin-bottom:8px">★★★★★</div>
+                        <div id="previewEstrelas" style="color:var(--warning);margin-bottom:8px"></div>
                         <div id="previewResposta" style="margin-bottom:8px"></div>
                         <p class="descricao" id="previewDescricao" style="color:var(--gray-500);font-size:0.9rem">—</p>
                     </div>
@@ -81,16 +249,16 @@
                         <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
                     </div>
                 </div>
-            <div class="card" style="grid-column:1/-1">
-                <h3>Pedidos abertos para minha categoria</h3>
-                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Clientes estão buscando serviços. Envie uma proposta para conquistar o trabalho.</p>
-                <div id="pedidosAbertos">
-                    <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                <div class="card" style="grid-column:1/-1">
+                    <h3>Pedidos abertos para minha categoria</h3>
+                    <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Clientes estão buscando serviços. Envie uma proposta para conquistar o trabalho.</p>
+                    <div id="pedidosAbertos">
+                        <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <div class="prestadores-grid" style="margin-top:0">
+            <div class="prestadores-grid" style="margin-top:20px">
                 <div class="prestador-card">
                     <div class="avatar">📝</div>
                     <h2 style="font-size:1.1rem;margin-bottom:8px">Editar Perfil</h2>
@@ -101,7 +269,7 @@
                     <div class="avatar">🔍</div>
                     <h2 style="font-size:1.1rem;margin-bottom:8px">Ver Anúncios</h2>
                     <p style="color:var(--gray-500);margin-bottom:12px">Veja como outros profissionais aparecem.</p>
-                    <a href="/pages/prestadores.html" class="btn btn-primary">Buscar</a>
+                    <a href="/pages/explorar.html" class="btn btn-primary">Buscar</a>
                 </div>
                 <div class="prestador-card">
                     <div class="avatar">🗓️</div>
@@ -119,18 +287,29 @@
         </div>
 
         <div id="clientePanel">
-            <div class="card" style="margin-top:24px">
+            <div class="card dash-hero" style="margin-bottom:20px">
+                <div>
+                    <h1 id="clienteSaudacao" style="margin:0 0 4px">Olá!</h1>
+                    <p class="dash-hero-sub">Encontre profissionais confiáveis perto de você no Distrito Federal.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <a href="/pages/agendamentos.html" class="btn btn-outline">📅 Meus Agendamentos</a>
+                    <a href="/pages/minha-equipe.html" class="btn btn-primary">❤️ Minha Equipe</a>
+                </div>
+            </div>
+
+            <div class="card">
                 <h3>Buscar Profissionais</h3>
                 <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Encontre o profissional ideal para o que você precisa.</p>
-                <form id="clienteSearchForm" style="display:flex;gap:8px">
-                    <input type="text" id="clienteSearchInput" placeholder="O que você precisa? Ex: Eletricista, Diarista..." style="flex:1;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem">
+                <form id="clienteSearchForm" style="display:flex;gap:8px;flex-wrap:wrap">
+                    <input type="text" id="clienteSearchInput" placeholder="O que você precisa? Ex: Eletricista, Diarista, Chaveiro..." style="flex:1;padding:10px 14px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem">
                     <button type="submit" class="btn btn-primary" style="white-space:nowrap">Buscar</button>
                 </form>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" data-atalhos-servicos data-com-icone>
-                    <a href="/pages/prestadores.html?categoria=DIARISTA" class="categoria-btn" style="font-size:0.8rem">🧹 Diarista</a>
-                    <a href="/pages/prestadores.html?categoria=ELETRICISTA" class="categoria-btn" style="font-size:0.8rem">⚡ Eletricista</a>
-                    <a href="/pages/prestadores.html?categoria=ENCANADOR" class="categoria-btn" style="font-size:0.8rem">🔧 Encanador</a>
-                    <a href="/pages/prestadores.html?categoria=PINTOR" class="categoria-btn" style="font-size:0.8rem">🎨 Pintor</a>
+                <div class="categorias-rapidas categorias-rapidas-compacto" data-atalhos-servicos data-com-icone>
+                    <a href="/pages/explorar.html?categoria=DIARISTA" class="categoria-btn">🧹 Diarista</a>
+                    <a href="/pages/explorar.html?categoria=ELETRICISTA" class="categoria-btn">⚡ Eletricista</a>
+                    <a href="/pages/explorar.html?categoria=ENCANADOR" class="categoria-btn">🔧 Encanador</a>
+                    <a href="/pages/explorar.html?categoria=PINTOR" class="categoria-btn">🎨 Pintor</a>
                 </div>
             </div>
 
@@ -172,66 +351,173 @@
                     <p style="color:var(--gray-400);font-size:0.9rem">Carregando...</p>
                 </div>
             </div>
-
-            <div class="card" style="margin-top:20px">
-                <h3>Meus Agendamentos</h3>
-                <p style="color:var(--gray-500);font-size:0.9rem;margin-bottom:12px">Veja os horários que você agendou com os profissionais.</p>
-                <a href="/pages/agendamentos.html" class="btn btn-primary" style="border-radius:var(--radius-sm);text-decoration:none;padding:10px 24px">Ver Agendamentos</a>
-            </div>
         </div>
-    </div>
-
-    <div style="text-align:center;padding:20px;border-top:1px solid var(--gray-200);margin-top:40px">
-        <a href="#" onclick="logout()" style="color:var(--danger);text-decoration:none;font-weight:600">Sair da conta</a>
     </div>
 
     <script src="/js/api.js"></script>
     <script>
         renderDotsMenu();
-        preencherCategorias(document.getElementById('pedidoCategoria'));
         const user = JSON.parse(localStorage.getItem('user'));
-        if (!user) { window.location.href = '/'; }
-        else verificarAvaliacoesPendentes();
-
-        // O pedido nasce no local onde o cliente mora (informado no cadastro): aqui só mostramos qual é.
-        let localDoPedido = '';
-        async function carregarLocalDoPedido() {
-            const box = document.getElementById('pedidoLocal');
-            try {
-                const atual = await apiRequest('/users/' + user.id);
-                if (atual.regiaoLabel) {
-                    localDoPedido = atual.regiaoLabel;
-                    box.innerHTML = '📍&nbsp;Pedido para <strong style="margin:0 4px">' + atual.regiaoLabel + '</strong> (<a href="/pages/meu-perfil.html" style="margin-left:4px">alterar</a>)';
-                } else {
-                    box.innerHTML = '📍&nbsp;Informe onde você mora para abrir pedidos. <a href="/pages/meu-perfil.html" style="margin-left:4px">Informar agora</a>';
-                }
-            } catch (err) {
-                box.textContent = '';
-            }
+        if (!user) {
+            window.location.href = '/';
+        } else if (user.role === 'ROLE_ADMIN') {
+            window.location.href = '/pages/admin.html';
+        } else {
+            verificarAvaliacoesPendentes();
         }
-        if (user.role === 'Cliente') carregarLocalDoPedido();
+
+        function fmtReais(v) {
+            return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function fmtDataISO(iso) {
+            if (!iso) return '—';
+            const p = String(iso).split('-');
+            return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+        }
+
+        preencherCategorias(document.getElementById('pedidoCategoria'));
+
+        let localDoPedido = '';
+        if (user && user.role === 'Cliente') {
+            const primeiroNome = (user.name || '').trim().split(/\s+/)[0] || 'Cliente';
+            document.getElementById('clienteSaudacao').textContent = saudacaoLocal() + ', ' + primeiroNome + '!';
+            apiRequest('/users/' + user.id).then(atual => {
+                const el = document.getElementById('pedidoLocal');
+                if (atual.regiaoLabel) {
+                    localDoPedido = atual.regiao;
+                    el.innerHTML = '📍 Seu local: <strong style="margin-left:4px">' + escapeHtml(atual.regiaoLabel) + '</strong>';
+                } else {
+                    el.innerHTML = '📍 <a href="/pages/meu-perfil.html" style="color:var(--primary);font-weight:600">Informe onde você mora</a> antes de abrir um pedido.';
+                }
+            }).catch(() => {});
+        }
 
         function formatarRegiao(r) {
-            if (!r) return 'DF';
-            return r.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+            if (!r) return '';
+            return r.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
         }
 
         function formatarCategoria(c) {
             if (!c) return '';
-            return c.charAt(0) + c.slice(1).toLowerCase();
+            return c.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
         }
 
-        function formatarTempoResposta(min) {
-            if (min < 60) return min + ' min';
-            return Math.round(min / 60) + 'h';
+        function renderStars(media) {
+            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
+            const full = Math.round(media);
+            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
         }
 
-        function respostaBadge(min) {
-            if (min == null) return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-500);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Sem dados de resposta</span>';
-            if (min <= 60) {
-                return '<span class="selo-rapido">⚡ Responde rápido</span>';
+        // Estado do mês selecionado no Dashboard do Prestador
+        const hojeRef = new Date();
+        let dashMes = estadoAoVoltar()?.mes || hojeRef.getMonth() + 1;
+        let dashAno = estadoAoVoltar()?.ano || hojeRef.getFullYear();
+        aoSairGuardar(() => ({ mes: dashMes, ano: dashAno }));
+
+        document.getElementById('btnMesAnterior').addEventListener('click', () => {
+            dashMes--;
+            if (dashMes < 1) { dashMes = 12; dashAno--; }
+            carregarMetricasPrestador();
+        });
+        document.getElementById('btnProximoMes').addEventListener('click', () => {
+            dashMes++;
+            if (dashMes > 12) { dashMes = 1; dashAno++; }
+            carregarMetricasPrestador();
+        });
+
+        async function carregarMetricasPrestador() {
+            try {
+                const d = await apiRequest(`/prestadores/me/dashboard?mes=${dashMes}&ano=${dashAno}`);
+                const primeiroNome = (d.nomePrestador || user.name || '').trim().split(/\s+/)[0];
+                document.getElementById('proSaudacao').textContent = `${d.saudacao}, ${primeiroNome}!`;
+                document.getElementById('mesAtualLabel').textContent = d.mesReferenciaLabel;
+
+                const badgeHtml = nivelBadgeHtml(d) + (d.verificado ? ' <span class="verified-badge" title="Verificado pela plataforma">✓</span>' : '');
+                document.getElementById('proNivelTopo').innerHTML = badgeHtml;
+                document.getElementById('proNivelBadge').innerHTML = badgeHtml;
+
+                document.getElementById('kpiMovMes').textContent = fmtReais(d.movimentacaoMes);
+                document.getElementById('kpiMovTotal').textContent = 'Acumulado histórico: ' + fmtReais(d.movimentacaoTotal);
+
+                document.getElementById('kpiClientesMes').textContent = d.clientesAtendidosMes;
+                document.getElementById('kpiServicosMes').textContent =
+                    d.servicosConcluidosMes + (d.servicosConcluidosMes === 1 ? ' serviço concluído' : ' serviços concluídos')
+                    + ' (' + d.servicosConcluidosTotal + ' no total)';
+
+                document.getElementById('kpiNota').innerHTML = d.totalAvaliacoes > 0
+                    ? d.mediaAvaliacoes.toFixed(1) + ' <span style="color:var(--warning);font-size:1.2rem">★</span>'
+                    : '—';
+                const respTxt = d.taxaRespostaPercentual != null
+                    ? d.totalAvaliacoes + ' avaliações · ' + d.taxaRespostaPercentual + '% respondidas'
+                    : d.totalAvaliacoes + (d.totalAvaliacoes === 1 ? ' avaliação' : ' avaliações');
+                document.getElementById('kpiRespostaSub').textContent = respTxt;
+
+                document.getElementById('kpiAgenda').textContent = d.taxaComparecimentoPercentual != null
+                    ? d.taxaComparecimentoPercentual + '%'
+                    : (d.agendamentosConfirmados + d.agendamentosPendentes);
+                document.getElementById('kpiComparecimento').textContent =
+                    `${d.agendamentosPendentes} pendente(s) · ${d.agendamentosConfirmados} confirmado(s)`
+                    + (d.servicosRegistrados > 0 ? ` · ${d.servicosComparecidos}/${d.servicosRegistrados} presenças` : '');
+
+                // Nível & barra de progresso
+                document.getElementById('proNivelFill').style.width = d.progressoPercentual + '%';
+                document.getElementById('proNivelResumo').textContent = d.nivel === 'DIAMANTE'
+                    ? 'Parabéns! Você atingiu o nível máximo com o selo Verificado ✓ da plataforma OfferDeman.'
+                    : (d.proximoNivel ? `Próximo nível: ${d.proximoNivel} (${d.progressoPercentual}%).` : '');
+                document.querySelectorAll('#proNivelEscada .nivel-step').forEach(el => {
+                    const ativo = el.dataset.nv === d.nivel;
+                    el.classList.toggle('atual', ativo);
+                    el.className = 'nivel-step' + (ativo ? ' atual nivel-' + d.nivel.toLowerCase() : '');
+                });
+                const reqEl = document.getElementById('proNivelRequisitos');
+                reqEl.innerHTML = (d.requisitosFaltantes || []).map(r => '<li>• ' + escapeHtml(r) + '</li>').join('');
+
+                // Movimentações do mês
+                const movEl = document.getElementById('movimentacoesLista');
+                if (!d.movimentacoesMes || d.movimentacoesMes.length === 0) {
+                    movEl.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem;text-align:center;padding:18px 0">Nenhum serviço concluído registrado em ' + escapeHtml(d.mesReferenciaLabel) + '.</p>';
+                } else {
+                    movEl.innerHTML = d.movimentacoesMes.map(m => `
+                        <div class="mov-item">
+                            <div style="min-width:0;flex:1">
+                                <div>
+                                    <span class="mov-tipo">${m.tipo === 'PEDIDO' ? 'Pedido' : 'Agendamento'}</span>
+                                    <strong>${escapeHtml(m.clienteNome)}</strong>
+                                </div>
+                                <div style="font-size:0.82rem;color:var(--gray-500);margin-top:3px">
+                                    ${fmtDataISO(m.data)} · ${escapeHtml(m.descricao || '')}
+                                </div>
+                            </div>
+                            <div class="${m.valor != null ? 'mov-valor' : 'mov-sem-valor'}">
+                                ${m.valor != null ? fmtReais(m.valor) : 'Valor não informado'}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // Avaliações permanentes (somente leitura)
+                document.getElementById('proTotalAvaliacoes').textContent =
+                    d.totalAvaliacoes + (d.totalAvaliacoes === 1 ? ' avaliação' : ' avaliações');
+                const avEl = document.getElementById('avaliacoesLista');
+                if (!d.avaliacoes || d.avaliacoes.length === 0) {
+                    avEl.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem;text-align:center;padding:18px 0">Você ainda não recebeu avaliações.</p>';
+                } else {
+                    avEl.innerHTML = d.avaliacoes.map(r => `
+                        <div class="rev-item">
+                            <div class="rev-topo">
+                                <strong>${escapeHtml(r.clienteNome)}</strong>
+                                <span style="font-size:0.78rem;color:var(--gray-400)">${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : ''}</span>
+                            </div>
+                            <div style="margin-bottom:4px">${renderStars(r.rating)} <strong style="font-size:0.82rem;color:var(--gray-700)">${r.rating}.0</strong></div>
+                            ${r.verificada ? '<div class="rev-verif">✓ Serviço contratado pelo OfferDeman</div>' : ''}
+                            <p style="font-size:0.88rem;color:var(--gray-700);margin:0;line-height:1.5">${escapeHtml(r.comment || 'Sem comentário.')}</p>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.warn('Erro ao carregar métricas do prestador:', err);
             }
-            return '<span style="display:inline-block;background:var(--gray-100);color:var(--gray-600);border-radius:var(--radius-full);padding:3px 10px;font-size:0.75rem;font-weight:600">💬 Responde em ~' + formatarTempoResposta(min) + '</span>';
         }
 
         async function carregarPainelPrestador() {
@@ -251,6 +537,8 @@
                     document.getElementById('clientePanel').style.display = 'none';
                     return;
                 }
+
+                carregarMetricasPrestador();
 
                 const ativo = p.ativo;
                 document.getElementById('toggleAtivo').checked = ativo;
@@ -282,11 +570,13 @@
                 } else {
                     document.getElementById('previewAvatar').textContent = user.name.charAt(0).toUpperCase();
                 }
-                document.getElementById('previewNome').textContent = user.name;
+                document.getElementById('previewNome').innerHTML = escapeHtml(user.name) + (p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : '');
                 document.getElementById('previewCategoria').textContent = p.categoriaLabel || formatarCategoria(p.categoria) || '—';
                 document.getElementById('previewRegiao').textContent = p.areasResumo || '—';
+                document.getElementById('previewNivel').innerHTML = nivelBadgeHtml(p);
                 document.getElementById('previewDescricao').textContent = p.descricao || 'Profissional disponível para serviços no DF.';
-                document.getElementById('previewResposta').innerHTML = respostaBadge(p.tempoMedioRespostaMinutos);
+                document.getElementById('previewEstrelas').innerHTML = renderStars(p.mediaAvaliacoes) + (p.totalAvaliacoes ? ' <span style="color:var(--gray-500);font-size:0.8rem">(' + p.totalAvaliacoes + ')</span>' : '');
+                document.getElementById('previewResposta').innerHTML = respostaBadgeHtml(p, true);
                 carregarConversasPrestador();
                 carregarPedidosAbertos(p.categoria);
             } catch (e) {
@@ -297,12 +587,11 @@
         async function carregarConversasPrestador() {
             const container = document.getElementById('conversasPrestador');
             try {
-                // Quem já foi cliente continua vendo as conversas daquela época (igual ao chat)
                 const eu = contaLocal();
                 const conversas = (await apiRequest('/conversas/prestador')).concat(await apiRequest('/conversas/cliente'))
                     .sort((a, b) => String(b.ultimaAtualizacao).localeCompare(String(a.ultimaAtualizacao)));
                 if (conversas.length === 0) {
-                container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda. Quando um cliente enviar uma mensagem, ela aparecerá aqui.</p>';
+                    container.innerHTML = '<p style="color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda. Quando um cliente enviar uma mensagem, ela aparecerá aqui.</p>';
                     return;
                 }
                 container.innerHTML = conversas.map(c => `
@@ -335,14 +624,8 @@
                 carregarPainelPrestador();
             } catch (err) {
                 checkbox.checked = !novoStatus;
-                alert('Erro ao alterar status: ' + err.message);
+                avisar('Erro ao alterar status: ' + err.message);
             }
-        }
-
-        function renderStars(media) {
-            if (!media) return '<span style="color:var(--gray-200)">★★★★★</span>';
-            const full = Math.round(media);
-            return '<span style="color:var(--warning)">' + '★'.repeat(full) + '</span><span style="color:var(--gray-200)">' + '★'.repeat(5 - full) + '</span>';
         }
 
         async function carregarDestaquesCliente() {
@@ -359,13 +642,14 @@
                 grid.innerHTML = filtrados.slice(0, 3).map(p => `
                     <div class="prestador-card" onclick="window.location.href='/pages/prestador-detalhe.html?id=${p.id}'" style="cursor:pointer">
                         <div class="avatar">${p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase())}</div>
-                        <h3>${escapeHtml(p.usuarioNome)}</h3>
+                        <h3>${escapeHtml(p.usuarioNome)}${p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}</h3>
                         <div class="tags">
-                            <span class="tag categoria">${p.categoriaLabel || p.categoria}</span>
+                            <span class="tag categoria">${escapeHtml(p.categoriaLabel || p.categoria)}</span>
                             <span class="tag regiao" title="Atende em: ${escapeHtml((p.areasAtendimento || []).join(', '))}">${escapeHtml(p.areasResumo || 'Local não informado')}</span>
                         </div>
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         ${precoRefHtml(p)}
+                        ${respostaBadgeHtml(p)}
                         <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </div>
                 `).join('');
@@ -412,7 +696,7 @@
                                 <strong>${escapeHtml(p.descricao || 'Pedido')}</strong>
                                 <span style="font-size:0.75rem;padding:2px 10px;border-radius:var(--radius-full);background:${p.status === 'ABERTO' ? 'var(--success-light)' : 'var(--gray-200)'};color:${p.status === 'ABERTO' ? '#065f46' : 'var(--gray-600)'}">${p.status === 'ABERTO' ? 'Aberto' : p.status === 'EM_ANDAMENTO' ? 'Em andamento' : p.status === 'CONCLUIDO' ? 'Concluído' : 'Cancelado'}</span>
                             </div>
-                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${p.categoriaLabel || formatarCategoria(p.categoria)} · ${formatarRegiao(p.regiao)}${p.prestadorNome ? ' · ' + escapeHtml(p.prestadorNome) : ''}</div>
+                            <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">${escapeHtml(p.categoriaLabel || formatarCategoria(p.categoria))} · ${formatarRegiao(p.regiao)}${p.prestadorNome ? ' · ' + escapeHtml(p.prestadorNome) : ''}</div>
                         </div>
                         ${p.status === 'ABERTO' ? '<a href="/pages/propostas.html?pedido=' + p.id + '" class="btn btn-primary" style="border-radius:var(--radius-sm);padding:8px 16px;text-decoration:none;font-size:0.85rem">Ver propostas</a>' : ''}
                     </div>
@@ -428,7 +712,7 @@
             const regiao = localDoPedido;
             const obs = document.getElementById('pedidoDescricao').value.trim();
             if (!regiao) {
-                alert('Informe onde você mora no seu perfil antes de gerar a descrição.');
+                avisar('Informe onde você mora no seu perfil antes de gerar a descrição.');
                 return;
             }
             btn.disabled = true;
@@ -440,7 +724,7 @@
                 });
                 document.getElementById('pedidoDescricao').value = r.descricao;
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '✨ Gerar descrição com IA';
@@ -489,35 +773,37 @@
                         <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir">×</span>
                     </div>
                 `).join('');
-
             } catch (err) {
                 container.innerHTML = '<p style="color:var(--danger);font-size:0.9rem">Erro ao carregar conversas.</p>';
             }
         }
 
         async function deletarConversa(id) {
-            if (!confirm('Excluir esta conversa?')) return;
+            if (!await confirmar('Ela some para os dois lados e não dá para recuperar.', { titulo: 'Excluir esta conversa?', sim: 'Excluir', perigo: true })) return;
             try {
                 await apiRequest('/conversas/' + id, { method: 'DELETE' });
-                if (document.getElementById('conversasPrestador')) carregarConversasPrestador();
-                if (document.getElementById('conversasCliente')) carregarConversasCliente();
+                if (user.role === 'Prestador de Serviço') carregarConversasPrestador();
+                else carregarConversasCliente();
             } catch (err) {
-                alert('Erro ao excluir: ' + err.message);
+                avisar('Erro ao excluir: ' + err.message);
             }
         }
 
-        if (user.role === 'Prestador de Serviço') {
+        if (user && user.role === 'Prestador de Serviço') {
             document.getElementById('clientePanel').style.display = 'none';
             carregarPainelPrestador();
-        } else {
+        } else if (user && user.role !== 'ROLE_ADMIN') {
             document.getElementById('prestadorPanel').style.display = 'none';
             carregarDestaquesCliente();
             carregarMeusPedidos();
 
             document.getElementById('clienteSearchForm').addEventListener('submit', async function(e) {
                 e.preventDefault();
-                const cat = await acharServicoPorTexto(document.getElementById('clienteSearchInput').value);
-                window.location.href = cat ? `/pages/prestadores.html?categoria=${cat}` : '/pages/prestadores.html';
+                const termo = document.getElementById('clienteSearchInput').value.trim();
+                const cat = await acharServicoPorTexto(termo);
+                if (cat) window.location.href = `/pages/explorar.html?categoria=${encodeURIComponent(cat)}`;
+                else if (termo) window.location.href = `/pages/explorar.html?q=${encodeURIComponent(termo)}`;
+                else window.location.href = '/pages/explorar.html';
             });
         }
     </script>

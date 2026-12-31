@@ -20,31 +20,32 @@
             cursor:pointer; transition:var(--transition); font-family:inherit;
         }
         .categoria-chip:hover { background:var(--primary-light); border-color:var(--primary); color:var(--primary); }
-        .categoria-chip[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:var(--white); }
+        .categoria-chip[aria-pressed="true"] { background:var(--azul-solido, var(--primary)); border-color:var(--azul-solido, var(--primary)); color:#ffffff; }
 
         /* Botão e lista "todos os serviços" */
         .todos-servicos-acao { display:flex; justify-content:center; margin:-12px 0 24px; }
         .btn-todos-servicos {
-            background:var(--white); border:2px solid var(--primary); color:var(--primary);
+            background:var(--g-forte, var(--white)); border:2px solid var(--primary); color:var(--azul-tinta, var(--primary));
             padding:10px 24px; border-radius:var(--radius-full); font-size:0.92rem; font-weight:700;
             cursor:pointer; font-family:inherit; transition:var(--transition);
         }
-        .btn-todos-servicos:hover, .btn-todos-servicos[aria-expanded="true"] { background:var(--primary); color:var(--white); }
+        .btn-todos-servicos:hover, .btn-todos-servicos[aria-expanded="true"] { background:var(--azul-solido, var(--primary)); border-color:var(--azul-solido, var(--primary)); color:#ffffff; }
         .todos-servicos {
-            background:var(--white); border:1px solid var(--gray-200); border-radius:var(--radius-md);
-            padding:24px; margin-bottom:24px; box-shadow:var(--shadow-sm);
+            background:var(--g, var(--white)); border:1px solid var(--gb, var(--gray-200)); border-radius:var(--radius-lg, var(--radius-md));
+            padding:24px; margin-bottom:24px; box-shadow:var(--gs, var(--shadow-sm));
+            -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
         }
         .todos-servicos-titulo { font-size:1.15rem; font-weight:700; color:var(--black); margin-bottom:16px; }
         .todos-servicos-titulo span { color:var(--gray-400); font-weight:500; font-size:0.95rem; }
-        .todos-servicos-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; }
+        .todos-servicos-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 195px), 1fr)); gap:10px; }
         .servico-card {
             display:flex; align-items:center; gap:10px; padding:12px 14px; text-align:left;
-            background:var(--gray-50); border:1px solid var(--gray-200); border-radius:var(--radius-sm);
-            cursor:pointer; font-family:inherit; font-size:0.9rem; font-weight:600; color:var(--gray-700);
-            transition:var(--transition);
+            background:var(--g-forte, var(--gray-50)); border:1px solid var(--g-contorno, var(--gray-200)); border-radius:14px;
+            cursor:pointer; font-family:inherit; font-size:0.88rem; font-weight:600; color:var(--gray-900);
+            transition:var(--transition); min-height:48px;
         }
-        .servico-card:hover { background:var(--primary-light); border-color:var(--primary); color:var(--primary); }
-        .servico-card[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:var(--white); }
+        .servico-card:hover { background:var(--primary-light); border-color:var(--primary); color:var(--azul-tinta, var(--primary)); }
+        .servico-card[aria-pressed="true"] { background:var(--azul-solido, var(--primary)); border-color:var(--azul-solido, var(--primary)); color:#ffffff; }
         .servico-icone { font-size:1.4rem; line-height:1; flex-shrink:0; }
 
         .explorar-filtros .form-group { margin:0; min-width:170px; flex:1; }
@@ -55,8 +56,19 @@
         .prestador-card a.card-link { text-decoration:none; color:inherit; display:block; }
 
         @media (max-width: 768px) {
+            .explorar-hero { padding:24px 16px 6px; }
+            .explorar-hero h1 { font-size:1.5rem; margin-bottom:16px; }
             .explorar-hero .search-box { flex-direction:column; border-radius:var(--radius-md); }
-            .categorias-chips { justify-content:flex-start; }
+            .categorias-chips {
+                justify-content:flex-start; flex-wrap:nowrap; overflow-x:auto;
+                -webkit-overflow-scrolling:touch; padding-bottom:6px; margin:18px 0 22px; scrollbar-width:none;
+            }
+            .categorias-chips::-webkit-scrollbar { display:none; }
+            .categoria-chip { flex:none; white-space:nowrap; padding:9px 16px; font-size:0.85rem; }
+            .explorar-filtros { gap:12px !important; }
+            .explorar-filtros .form-group { min-width:100%; }
+            .todos-servicos { padding:16px; }
+            .todos-servicos-grid { grid-template-columns:repeat(auto-fill, minmax(min(100%, 155px), 1fr)); gap:8px; }
         }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
@@ -285,12 +297,29 @@
             const params = new URLSearchParams(window.location.search);
             const daUrl = params.get('categoria');
             if (daUrl && categorias.some(c => c.value === daUrl)) categoriaSelecionada = daUrl;
+            const buscaUrl = params.get('q');
+            if (buscaUrl) {
+                const inputBusca = document.getElementById('buscaTexto');
+                if (inputBusca) inputBusca.value = buscaUrl;
+            }
+            // Voltou do perfil de alguém: os mesmos filtros, senão a lista muda e o ponto da página também
+            const antes = estadoAoVoltar();
+            if (antes) {
+                categoriaSelecionada = categorias.some(c => c.value === antes.categoria) ? antes.categoria : '';
+                if (antes.unidade) document.getElementById('unidadePrecoOrdem').add(new Option('', antes.unidade));
+                ['buscaTexto', 'filtroNota', 'filtroDisponibilidade', 'ordenar'].forEach(id => { document.getElementById(id).value = antes[id]; });
+            }
+            aoSairGuardar(() => ({
+                categoria: categoriaSelecionada, todos: !document.getElementById('todosServicos').hidden,
+                unidade: document.getElementById('unidadePrecoOrdem').value,
+                ...Object.fromEntries(['buscaTexto', 'filtroNota', 'filtroDisponibilidade', 'ordenar'].map(id => [id, document.getElementById(id).value]))
+            }));
             renderChips();
             renderTodosServicos();
             // Com todos os serviços já nos atalhos acima, "Mostrar todos os serviços" não teria o que mostrar
             const temServicoForaDosAtalhos = categorias.some(c => !c.destaque);
             document.querySelector('.todos-servicos-acao').style.display = temServicoForaDosAtalhos ? '' : 'none';
-            if (temServicoForaDosAtalhos && params.get('todos') === '1') alternarTodosServicos(true);
+            if (temServicoForaDosAtalhos && (antes ? antes.todos : params.get('todos') === '1')) alternarTodosServicos(true);
         }
 
         async function buscarEstimativa(categoria) {
@@ -475,7 +504,7 @@
                         <div class="stars">${renderStars(p.mediaAvaliacoes)}</div>
                         <span style="font-size:0.82rem;color:var(--gray-500)">${p.totalAvaliacoes || 0} avaliaç${p.totalAvaliacoes === 1 ? 'ão' : 'ões'}</span>
                         ${precoRefHtml(p)}
-                        ${respostaBadge(p.tempoMedioRespostaMinutos)}
+                        ${respostaBadgeHtml(p)}
                         <p class="descricao">${escapeHtml(p.descricao || 'Profissional disponível para serviços no DF.')}</p>
                     </a>
                 </div>

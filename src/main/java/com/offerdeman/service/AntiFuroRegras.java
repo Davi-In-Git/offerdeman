@@ -15,6 +15,7 @@ import java.util.List;
  * Linha do tempo de um serviço marcado para o dia D:
  *   D-1 às 18 h  -> os dois recebem o lembrete ("Confirmo" / "Preciso remarcar")
  *   D-1 às 21 h  -> se o profissional não confirmou, o cliente é avisado (nunca antes de 2 h depois do lembrete)
+ *   hora - 1 h   -> o profissional recebe "Hora de sair" (só serviço confirmado)
  *   dia D        -> o profissional toca em "Estou a caminho" (15, 30, 45 ou 60 min)
  *   hora + 30min -> quem foi plantado pode registrar que a outra parte não compareceu
  */
@@ -27,6 +28,7 @@ public final class AntiFuroRegras {
     public static final LocalTime HORA_LIMITE_CONFIRMACAO = LocalTime.of(21, 0);
     public static final int HORAS_MINIMAS_ENTRE_LEMBRETE_E_ALERTA = 2;
     public static final int TOLERANCIA_FALTA_MINUTOS = 30;
+    public static final int MINUTOS_AVISO_SAIR = 60;
     public static final List<Integer> PREVISOES_VALIDAS = List.of(15, 30, 45, 60);
 
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("dd/MM");
@@ -63,6 +65,16 @@ public final class AntiFuroRegras {
             if (minimo.isAfter(limite)) return minimo;
         }
         return limite;
+    }
+
+    /**
+     * Está na hora de lembrar o profissional de sair? De 1 h antes até o começo do serviço, uma vez só.
+     * Só para serviço CONFIRMADO, e não para quem já avisou "Estou a caminho".
+     */
+    public static boolean horaDeSair(Agendamento a, LocalDateTime agora) {
+        return a.getStatus() == Agendamento.Status.CONFIRMADO
+            && a.getAvisoSairEm() == null && a.getAvisoCaminhoEm() == null
+            && !agora.isBefore(inicio(a).minusMinutes(MINUTOS_AVISO_SAIR)) && agora.isBefore(inicio(a));
     }
 
     /** Horário estimado de chegada informado em "Estou a caminho", ou null se ainda não avisou. */

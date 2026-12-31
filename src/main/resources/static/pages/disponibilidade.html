@@ -153,9 +153,14 @@
         function adicionarFaixa(dia) {
             const ini = document.getElementById('ini-' + dia).value;
             const fim = document.getElementById('fim-' + dia).value;
-            if (!ini || !fim) { alert('Preencha os horários.'); return; }
-            if (ini >= fim) { alert('A hora de início deve ser antes da hora de fim.'); return; }
-            disponibilidades.push({ diaSemana: dia, horaInicio: ini + ':00', horaFim: fim + ':00' });
+            if (!ini || !fim) { avisar('Preencha os horários.'); return; }
+            if (ini >= fim) { avisar('A hora de início deve ser antes da hora de fim.'); return; }
+            const novoIni = ini + ':00';
+            const novoFim = fim + ':00';
+            const sobrepoe = disponibilidades.some(x => x.diaSemana === dia && x.horaInicio < novoFim && x.horaFim > novoIni);
+            if (sobrepoe) { avisar('Esse horário se sobrepõe a outra faixa já cadastrada neste dia.'); return; }
+            disponibilidades.push({ diaSemana: dia, horaInicio: novoIni, horaFim: novoFim });
+            disponibilidades.sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio));
             renderDias();
         }
 
@@ -230,12 +235,12 @@
                 disponibilidades = await apiRequest('/prestadores/me/disponibilidade');
                 renderDias();
             } catch (err) {
-                if (err.message !== 'Sessão expirada') alert('Erro ao carregar disponibilidade: ' + err.message);
+                if (err.message !== 'Sessão expirada') avisar('Erro ao carregar disponibilidade: ' + err.message);
             }
         }
 
         document.getElementById('salvarBtn').addEventListener('click', async () => {
-            if (!disponibilidades.length && !confirm(AVISO_SEM_HORARIOS)) return;
+            if (!disponibilidades.length && !await confirmar(AVISO_SEM_HORARIOS, { titulo: 'Salvar sem horários?', sim: 'Salvar mesmo assim', perigo: true })) return;
             const btn = document.getElementById('salvarBtn');
             btn.disabled = true;
             btn.textContent = 'Salvando...';
@@ -255,7 +260,7 @@
                 msg.style.display = 'block';
                 setTimeout(() => { msg.style.display = 'none'; }, 3500);
             } catch (err) {
-                alert('Erro ao salvar: ' + err.message);
+                avisar('Erro ao salvar: ' + err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = 'Salvar Disponibilidade';

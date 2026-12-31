@@ -14,7 +14,10 @@
         .status-PENDENTE { background:#fef3c7;color:#92400e }
         .status-CONFIRMADO { background:var(--primary-light);color:#1e40af }
         .status-CONCLUIDO { background:var(--success-light);color:#065f46 }
-        .status-CANCELADO { background:var(--danger-light);color:var(--danger) }
+        [data-theme="dark"] .status-CONFIRMADO { color:#93c5fd }
+        .agenda-grupo { font-size:1.05rem;color:var(--black);margin:24px 0 12px }
+        .agenda-grupo span { color:var(--gray-500);font-weight:500 }
+        .agenda-avisos { display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--gray-500);font-size:0.9rem;margin-bottom:8px }
         .agendamento-actions { display:flex;gap:8px;flex-wrap:wrap }
         .mini-btn { padding:8px 16px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-weight:600;font-size:0.85rem }
         .mini-btn.primary { background:var(--primary);color:var(--white) }
@@ -40,6 +43,14 @@
         .remarcar-slots { display:flex;flex-wrap:wrap;gap:8px;margin-top:8px }
         .remarcar-slot { padding:10px 16px;background:var(--primary-light);color:#1e40af;border:2px solid var(--primary);border-radius:var(--radius-full);font-weight:600;cursor:pointer }
         .remarcar-slot:hover { background:var(--primary);color:var(--white) }
+        @media (max-width: 768px) {
+            .agendamento-card { padding:16px; gap:12px; }
+            .agendamento-info { min-width:0; width:100%; }
+            .af-linha { padding:10px 12px; font-size:0.85rem; }
+            .af-linha p { min-width:0; width:100%; }
+            .agendamento-actions { width:100%; }
+            .mini-btn { min-height:40px; padding:8px 14px; }
+        }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -65,6 +76,8 @@
         <div class="card">
             <h2>Meus Agendamentos</h2>
             <p style="color:var(--gray-500);margin-bottom:20px">Acompanhe e gerencie seus horários agendados.</p>
+            <p id="avisosAgenda" class="agenda-avisos" style="display:none">🔔 Todo serviço agendado entra aqui sozinho e avisamos você na véspera e 1 hora antes, na hora de sair.
+                <button type="button" class="mini-btn gray" id="btnAtivarAvisos" style="display:none">Avisar também fora do site</button></p>
             <div id="agendamentosList">
                 <p style="color:var(--gray-400)">Carregando...</p>
             </div>
@@ -96,13 +109,12 @@
 
         function renderAgendamentos(lista) {
             const container = document.getElementById('agendamentosList');
+            // Cancelado sai da tela (continua guardado no servidor)
+            lista = lista.filter(a => a.status !== 'CANCELADO');
             if (lista.length === 0) {
-                container.innerHTML = '<p style="color:var(--gray-400)">Nenhum agendamento ainda.</p>';
+                container.innerHTML = '<p style="color:var(--gray-400)">Nenhum serviço pendente ou concluído.</p>';
                 return;
             }
-
-            const ativos = lista.filter(a => a.status !== 'CANCELADO');
-            const cancelados = lista.filter(a => a.status === 'CANCELADO');
 
             function card(a) {
                 const isPrestador = souPrestador(a);
@@ -117,6 +129,7 @@
                     if (a.status === 'CONCLUIDO' && a.avaliado) acoes.push(`<span style="color:var(--gray-500);font-size:0.85rem;align-self:center">✓ Você avaliou</span>`);
                 }
                 if (ativo) acoes.push(`<button class="mini-btn gray" onclick="abrirRemarcar('${a.id}')">Reagendar</button>`);
+                if (isPrestador && a.status === 'CONFIRMADO' && a.data >= hojeISO()) acoes.push(`<button class="mini-btn gray" onclick="alarmeNoCelular('${a.id}')">⏰ Alarme no celular</button>`);
                 if (a.status === 'CONFIRMADO') acoes.push(`<button class="mini-btn primary" onclick="abrirVideo('${a.id}')">📹 Vídeo</button>`);
                 if (ativo) {
                     acoes.push(`<button class="mini-btn danger" onclick="cancelar('${a.id}')">Cancelar</button>`);
@@ -129,6 +142,7 @@
                     <div class="agendamento-card">
                         <div class="agendamento-info">
                             <h4>${escapeHtml(nomeOutro(a))}</h4>
+                            ${a.servico ? `<p>🛠️ ${escapeHtml(a.servico)}${isPrestador && a.clienteRegiao ? ' em ' + escapeHtml(a.clienteRegiao) : ''}</p>` : ''}
                             <p>📅 ${fmtData(a.data)} às ${fmtHora(a.horaInicio)} – ${fmtHora(a.horaFim)}</p>
                             <p>Status: <span class="status-badge status-${a.status}">${a.status}</span></p>
                             ${hist ? `<p class="af-historico">Cliente: ${escapeHtml(hist)}</p>` : ''}
@@ -141,8 +155,12 @@
             }
 
             let html = '';
-            if (ativos.length) html += '<h3 style="font-size:1.05rem;color:var(--black);margin:16px 0 12px">Próximos</h3>' + ativos.map(card).join('');
-            if (cancelados.length) html += '<h3 style="font-size:1.05rem;color:var(--black);margin:24px 0 12px">Cancelados</h3>' + cancelados.map(card).join('');
+            const grupo = (titulo, itens) => {
+                if (itens.length) html += `<h3 class="agenda-grupo">${titulo} <span>(${itens.length})</span></h3>` + itens.map(card).join('');
+            };
+            grupo('Pendentes', lista.filter(a => a.status === 'PENDENTE'));
+            grupo('Confirmados', lista.filter(a => a.status === 'CONFIRMADO'));
+            grupo('Concluídos', lista.filter(a => a.status === 'CONCLUIDO').reverse()); // o mais recente primeiro
             container.innerHTML = html;
         }
 
@@ -163,10 +181,31 @@
             if (a) abrirModalAvaliacao(a, () => carregar());
         }
 
+        function alarmeNoCelular(id) {
+            const a = agendamentosCache.find(x => x.id === id);
+            if (a) baixarAlarme(a);
+        }
+
+        // Chegou serviço novo, confirmação ou cancelamento com a tela aberta (sininho em js/api.js)
+        document.addEventListener('agenda-mudou', () => carregar());
+
+        // Avisos também fora da aba do site: só quando o profissional pede, nunca sozinho
+        function mostrarBotaoDeAvisos() {
+            const caixa = document.getElementById('avisosAgenda');
+            caixa.style.display = user && user.role === 'Prestador de Serviço' ? '' : 'none';
+            document.getElementById('btnAtivarAvisos').style.display = window.Notification?.permission === 'default' ? '' : 'none';
+        }
+        document.getElementById('btnAtivarAvisos').addEventListener('click', async () => {
+            await Notification.requestPermission();
+            mostrarBotaoDeAvisos();
+        });
+        mostrarBotaoDeAvisos();
+
         async function mudarStatus(id, status) {
             if (!cadastroLiberado()) return;
             try {
-                await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ status }) });
+                const a = await apiRequest('/agendamentos/' + id, { method: 'PUT', body: JSON.stringify({ status }) });
+                if (status === 'CONFIRMADO') avisarAgendado(a);
                 carregar();
             } catch (err) {
                 mostrarErroDeAcao(err);
@@ -208,15 +247,6 @@
             const isPrestador = souPrestador(a);
             const outro = escapeHtml(nomeOutro(a));
             let h = '';
-            if (a.status === 'CANCELADO') {
-                if (a.prestadorCompareceu === false) {
-                    h += `<div class="af-linha af-falta"><p>${isPrestador ? 'Registro: você não compareceu a este serviço.' : outro + ' não compareceu a este serviço.'}</p></div>`;
-                }
-                if (a.clienteCompareceu === false) {
-                    h += `<div class="af-linha af-falta"><p>${isPrestador ? outro + ' não compareceu a este serviço.' : 'Registro: você não compareceu a este serviço.'}</p></div>`;
-                }
-                return h;
-            }
             if (!ativo) return '';
 
             if (a.avisoCaminhoEm && a.chegadaPrevista) {
@@ -253,9 +283,17 @@
             return h;
         }
 
+        // O profissional aceitou: os dois combinaram (o cliente recebe o mesmo aviso no sininho)
+        function avisarAgendado(a) {
+            mostrarPopup('Serviço agendado!', a.clienteNome + ', ' + fmtData(a.data) + ' às ' + fmtHora(a.horaInicio)
+                + '. Já está na sua agenda e avisamos você 1 hora antes.');
+        }
+
         async function confirmarPresenca(id) {
+            const antes = agendamentosCache.find(x => x.id === id);
             try {
-                await apiRequest('/agendamentos/' + id + '/confirmar-presenca', { method: 'POST' });
+                const a = await apiRequest('/agendamentos/' + id + '/confirmar-presenca', { method: 'POST' });
+                if (antes?.status === 'PENDENTE' && a.status === 'CONFIRMADO') avisarAgendado(a);
                 carregar();
             } catch (err) { mostrarErroDeAcao(err); }
         }
@@ -268,11 +306,11 @@
         async function registrarFalta(id) {
             const a = agendamentosCache.find(x => x.id === id);
             const quem = a ? nomeOutro(a) : 'a outra parte';
-            if (!confirm('Registrar que ' + quem + ' não compareceu? O serviço será encerrado e o registro aparece no histórico de comparecimento dessa pessoa.')) return;
+            if (!await confirmar('O serviço será encerrado e o registro aparece no histórico de comparecimento de ' + quem + '.', { titulo: 'Registrar falta?', sim: 'Registrar', perigo: true })) return;
             try {
                 await apiRequest('/agendamentos/' + id + '/nao-compareceu', { method: 'POST' });
                 carregar();
-            } catch (err) { alert(err.message); }
+            } catch (err) { avisar(err.message); }
         }
 
         function fecharModalAF() {
@@ -392,17 +430,23 @@
                 carregar();
             } catch (err) {
                 const msg = document.getElementById('remarcarMsg');
-                if (msg) msg.textContent = err.message; else alert(err.message);
+                if (msg) msg.textContent = err.message; else avisar(err.message);
             }
         }
 
         async function cancelar(id) {
-            if (!confirm('Cancelar este agendamento?')) return;
+            const a = agendamentosCache.find(x => x.id === id);
+            if (!await confirmar((a ? nomeOutro(a) : 'A outra pessoa') + ' recebe um aviso e o serviço sai da sua agenda.', {
+                titulo: 'Cancelar este agendamento?',
+                detalhes: a ? [['Dia', fmtData(a.data)], ['Horário', fmtHora(a.horaInicio)]] : [],
+                sim: 'Cancelar agendamento', perigo: true
+            })) return;
             try {
                 await apiRequest('/agendamentos/' + id, { method: 'DELETE' });
+                mostrarPopup('Agendamento cancelado');
                 carregar();
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             }
         }
 

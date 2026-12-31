@@ -15,7 +15,7 @@ FROM eclipse-temurin:21-jre
 RUN groupadd --system app && useradd --system --gid app --home-dir /app --shell /usr/sbin/nologin app
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-RUN mkdir -p /app/uploads && chown -R app:app /app/uploads
+RUN mkdir -p /app/uploads /app/logs && chown -R app:app /app/uploads /app/logs
 USER app
 # Perfil de produção: exige JWT_SECRET, DB_URL, DB_USER e DB_PASSWORD (ver application-prod.yml)
 ENV SPRING_PROFILES_ACTIVE=prod

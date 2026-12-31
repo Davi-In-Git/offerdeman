@@ -14,8 +14,33 @@
         .chat-sidebar-item.active { background:var(--primary-light);border-left:3px solid var(--primary) }
         .chat-sidebar-item strong { display:block;font-size:0.9rem;color:var(--black) }
         .chat-sidebar-item small { color:var(--gray-400);font-size:0.8rem;display:block;margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis }
+        .chat-sidebar-item.suporte-item { background: rgba(37,99,235,0.06); border-left: 3px solid var(--primary); }
+        .chat-sidebar-item.suporte-item.active { background: var(--primary-light); }
+        .chat-sidebar-sub { padding:8px 16px;font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--primary);background:var(--gray-50);border-bottom:1px solid var(--gray-200) }
         .chat-main { display:flex;flex-direction:column;max-height:600px }
-        .chat-header { padding:16px 20px;border-bottom:1px solid var(--gray-200);font-weight:600;color:var(--black);background:var(--gray-50);font-size:0.95rem }
+        .chat-header { padding:14px 20px;border-bottom:1px solid var(--gray-200);font-weight:600;color:var(--black);background:var(--gray-50);font-size:0.95rem;display:flex;align-items:center;justify-content:space-between;gap:10px }
+        .btn-denunciar-chat {
+            padding:6px 12px;border-radius:99px;border:1px solid rgba(220,38,38,0.4);
+            background:rgba(220,38,38,0.08);color:var(--danger);font-size:0.78rem;font-weight:700;
+            cursor:pointer;font-family:inherit;white-space:nowrap;transition:var(--transition);
+        }
+        .btn-denunciar-chat:hover { background:rgba(220,38,38,0.18) }
+        .chat-ofensa-aviso {
+            display:none;margin:0 16px 8px;padding:10px 14px;border-radius:12px;
+            background:rgba(220,38,38,0.12);border:1px solid rgba(220,38,38,0.45);
+            color:var(--danger);font-size:0.84rem;font-weight:600;line-height:1.4;
+        }
+        .chat-modal-overlay {
+            position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,0.7);
+            display:flex;align-items:center;justify-content:center;padding:16px;
+        }
+        .chat-modal-card {
+            background:var(--g-forte, var(--white));color:var(--gray-900);border-radius:20px;
+            border:1px solid var(--gb, var(--gray-200));box-shadow:var(--gs-hover, var(--shadow-xl));
+            width:100%;max-width:480px;max-height:90dvh;overflow-y:auto;padding:24px;
+            -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+        }
+        [data-theme="dark"] .chat-modal-card { background:rgba(17,24,39,0.97) }
         .chat-messages { flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:8px }
         .message { max-width:75%;padding:10px 14px;border-radius:var(--radius-md);font-size:0.9rem;line-height:1.5 }
         .message.sent { align-self:flex-end;background:var(--primary);color:var(--white);border-bottom-right-radius:4px }
@@ -29,7 +54,14 @@
         .chat-input-area button { padding:10px 20px;background:var(--primary);color:var(--white);border:none;border-radius:var(--radius-sm);font-weight:600;cursor:pointer;font-family:inherit;transition:var(--transition) }
         .chat-input-area button:hover { background:var(--primary-hover) }
         .no-conversation { display:flex;align-items:center;justify-content:center;flex:1;color:var(--gray-400);font-size:0.95rem }
-        @media(max-width:768px){ .chat-layout { grid-template-columns:1fr } .chat-sidebar { max-height:200px } }
+        @media(max-width:768px){
+            .chat-layout { grid-template-columns:1fr; grid-template-rows:160px 1fr; height:calc(100dvh - 185px); min-height:400px; }
+            .chat-sidebar { max-height:160px; border-right:none; border-bottom:1px solid var(--gray-200); }
+            .chat-messages { padding:12px; }
+            .message { max-width:86%; font-size:0.95rem !important; }
+            .chat-input-area { padding:10px 12px; flex-wrap:nowrap !important; }
+            .chat-input-area button { padding:10px 16px; }
+        }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -60,15 +92,53 @@
                 <div id="conversasList"><p style="padding:16px;color:var(--gray-400);font-size:0.9rem">Nenhuma conversa.</p></div>
             </div>
             <div class="chat-main">
-                <div class="chat-header" id="chatHeader">Selecione uma conversa</div>
+                <div class="chat-header" id="chatHeaderBar">
+                    <span id="chatHeader">Selecione uma conversa</span>
+                    <button type="button" class="btn-denunciar-chat" id="btnDenunciarConversa" style="display:none" title="Denunciar esta conversa para a moderação">🚩 Denunciar</button>
+                </div>
                 <div class="chat-messages" id="chatMessages">
                     <div class="no-conversation">Escolha uma conversa ao lado para começar</div>
                 </div>
+                <div class="chat-ofensa-aviso" id="chatOfensaAviso" role="alert"></div>
                 <div class="chat-input-area" id="chatInputArea" style="display:none">
                     <input type="text" id="msgInput" placeholder="Digite sua mensagem..." maxlength="1000">
                     <button onclick="enviarMensagem()">Enviar</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Modal de Denúncia de Conversa -->
+    <div class="chat-modal-overlay" id="modalDenuncia" style="display:none" role="dialog" aria-modal="true" aria-labelledby="tituloDenuncia">
+        <div class="chat-modal-card">
+            <h2 id="tituloDenuncia" style="margin:0 0 6px;color:var(--danger);font-size:1.25rem">🚩 Denunciar conversa</h2>
+            <p style="margin:0 0 16px;font-size:0.86rem;color:var(--gray-500);line-height:1.45">
+                Nossa equipe de administração receberá sua denúncia e analisará o histórico desta conversa com sigilo.
+            </p>
+            <form id="formDenuncia">
+                <div class="form-group">
+                    <label for="denunciaMotivo">Motivo da denúncia</label>
+                    <select id="denunciaMotivo" required>
+                        <option value="">Selecione o motivo...</option>
+                        <option value="GOLPE_OU_FRAUDE">🚨 Tentativa de golpe ou fraude</option>
+                        <option value="COBRANCA_INDEVIDA">💸 Cobrança indevida / Pix adiantado</option>
+                        <option value="ASSEDIO_OU_OFENSA">🚫 Assédio, ameaça ou ofensa</option>
+                        <option value="CONTEUDO_IMPROPRIO">⚠️ Conteúdo impróprio ou spam</option>
+                        <option value="PERFIL_FALSO">🎭 Perfil falso ou falsidade</option>
+                        <option value="OUTRO">📝 Outro motivo</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="denunciaDescricao">Explique o que aconteceu (obrigatório)</label>
+                    <textarea id="denunciaDescricao" rows="4" required minlength="10" maxlength="1000" placeholder="Conte com detalhes o ocorrido para ajudar a moderação a resolver rapidamente..."></textarea>
+                    <small style="color:var(--gray-400);font-size:0.76rem">Mínimo 10 caracteres · Máximo 1000 caracteres</small>
+                </div>
+                <div id="denunciaErro" style="display:none;color:var(--danger);font-size:0.85rem;font-weight:600;margin-bottom:10px"></div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+                    <button type="button" class="btn btn-outline" id="btnFecharDenuncia">Cancelar</button>
+                    <button type="submit" class="btn btn-danger" id="btnEnviarDenuncia">Enviar denúncia</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -80,25 +150,84 @@
 
         const params = new URLSearchParams(window.location.search);
         const conversaInicial = params.get('conversa');
+        const suporteInicial = params.get('suporte');
 
         // Quem já foi cliente e virou profissional tem conversas dos dois lados: o lado vale por conversa
         const souCliente = c => c.clienteId === user.id;
         const outroNome = c => souCliente(c) ? c.prestadorNome : c.clienteNome;
 
-        function mostrarCampoDeEscrever(mostrar) {
+        function mostrarCampoDeEscrever(mostrar, ehSuporte = false) {
             document.getElementById('chatInputArea').style.display = mostrar ? 'flex' : 'none';
+            document.getElementById('btnDenunciarConversa').style.display = (mostrar && !ehSuporte) ? 'inline-flex' : 'none';
+            if (!mostrar) esconderAvisoOfensa();
+        }
+
+        function mostrarAvisoOfensa(texto) {
+            const el = document.getElementById('chatOfensaAviso');
+            el.textContent = '🚫 ' + texto;
+            el.style.display = 'block';
+        }
+        function esconderAvisoOfensa() {
+            const el = document.getElementById('chatOfensaAviso');
+            el.style.display = 'none';
+            el.textContent = '';
         }
 
         let conversas = [];
+        let chamadosSuporte = [];
         let conversaAtual = null;
+        let suporteAtual = null;
         let pollInterval = null;
 
         document.getElementById('msgInput').addEventListener('keydown', function(e) {
             if (e.key === 'Enter') enviarMensagem();
         });
+        document.getElementById('msgInput').addEventListener('input', esconderAvisoOfensa);
+
+        // Modal de denúncia
+        document.getElementById('btnDenunciarConversa').addEventListener('click', () => {
+            if (!conversaAtual) return;
+            document.getElementById('denunciaMotivo').value = '';
+            document.getElementById('denunciaDescricao').value = '';
+            document.getElementById('denunciaErro').style.display = 'none';
+            document.getElementById('modalDenuncia').style.display = 'flex';
+        });
+        document.getElementById('btnFecharDenuncia').addEventListener('click', () => {
+            document.getElementById('modalDenuncia').style.display = 'none';
+        });
+        document.getElementById('modalDenuncia').addEventListener('click', e => {
+            if (e.target.id === 'modalDenuncia') document.getElementById('modalDenuncia').style.display = 'none';
+        });
+        document.getElementById('formDenuncia').addEventListener('submit', async e => {
+            e.preventDefault();
+            if (!conversaAtual) return;
+            const errEl = document.getElementById('denunciaErro');
+            const btn = document.getElementById('btnEnviarDenuncia');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+            try {
+                await apiRequest('/conversas/' + encodeURIComponent(conversaAtual) + '/denunciar', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        motivo: document.getElementById('denunciaMotivo').value,
+                        descricao: document.getElementById('denunciaDescricao').value.trim()
+                    })
+                });
+                document.getElementById('modalDenuncia').style.display = 'none';
+                mostrarPopup('🚩 Denúncia enviada!', 'Nossa equipe de administração foi notificada e vai analisar esta conversa.');
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Enviar denúncia';
+            }
+        });
 
         function chatVazio(titulo, texto) {
             conversaAtual = null;
+            suporteAtual = null;
             document.getElementById('loading').style.display = 'none';
             document.getElementById('chatLayout').style.display = 'grid';
             mostrarCampoDeEscrever(false);
@@ -107,45 +236,66 @@
         }
         async function carregarConversas() {
             try {
-                conversas = await apiRequest('/conversas/cliente');
+                const [convCli, meusSup] = await Promise.all([
+                    apiRequest('/conversas/cliente'),
+                    apiRequest('/suporte/meus').catch(() => [])
+                ]);
+                conversas = convCli;
+                chamadosSuporte = meusSup || [];
                 if (user.role === 'Prestador de Serviço') {
                     conversas = conversas.concat(await apiRequest('/conversas/prestador'))
                         .sort((a, b) => String(b.ultimaAtualizacao).localeCompare(String(a.ultimaAtualizacao)));
                 }
                 const list = document.getElementById('conversasList');
-                if (conversas.length === 0 && !conversaInicial) {
+                if (conversas.length === 0 && chamadosSuporte.length === 0 && !conversaInicial && !suporteInicial) {
                     chatVazio('Nenhuma conversa por enquanto', user.role === 'Prestador de Serviço' ? 'Quando um cliente chamar, a conversa aparece aqui.' : 'Escolha um profissional em <a href="explorar.html">Buscar</a> para começar.');
                     list.innerHTML = '<p style="padding:16px;color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda.</p>';
                     return;
                 }
-                if (conversas.length === 0) {
-                    list.innerHTML = '<p style="padding:16px;color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda.</p>';
-                } else {
-                list.innerHTML = conversas.map(c => `
-                    <div class="chat-sidebar-item${conversaAtual === c.id ? ' active' : ''}" data-conversa-id="${c.id}">
-                        <div style="flex:1;cursor:pointer" onclick="abrirConversa('${c.id}')">
-                            <strong>${escapeHtml(outroNome(c))}</strong>
-                            <small>${escapeHtml(c.ultimaMensagem || '')}</small>
-                        </div>
-                        <span style="cursor:pointer;color:var(--gray-300);font-size:1.1rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir conversa">×</span>
-                    </div>
-                `).join('');
-                }
 
-                if (conversaInicial && !conversaAtual) {
+                let sidebarHtml = '';
+                if (chamadosSuporte.length > 0) {
+                    sidebarHtml += '<div class="chat-sidebar-sub">🛡️ Suporte OfferDeman</div>' + chamadosSuporte.map(s => `
+                        <div class="chat-sidebar-item suporte-item${suporteAtual === s.id ? ' active' : ''}" data-suporte-id="${escapeHtml(s.id)}">
+                            <div style="flex:1;cursor:pointer" onclick="abrirSuporte('${escapeHtml(s.id)}')">
+                                <strong>🛡️ Suporte · ${escapeHtml(s.tipoLabel)}</strong>
+                                <small>[${escapeHtml(s.statusLabel)}] ${escapeHtml(s.ultimaMensagem || s.descricao || '')}</small>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                if (conversas.length > 0) {
+                    if (chamadosSuporte.length > 0) sidebarHtml += '<div class="chat-sidebar-sub">💬 Conversas</div>';
+                    sidebarHtml += conversas.map(c => `
+                        <div class="chat-sidebar-item${conversaAtual === c.id ? ' active' : ''}" data-conversa-id="${c.id}">
+                            <div style="flex:1;cursor:pointer" onclick="abrirConversa('${c.id}')">
+                                <strong>${escapeHtml(outroNome(c))}</strong>
+                                <small>${escapeHtml(c.ultimaMensagem || '')}</small>
+                            </div>
+                            <span style="cursor:pointer;color:var(--gray-300);font-size:1.1rem;padding:4px 8px" onclick="event.stopPropagation();deletarConversa('${c.id}')" title="Excluir conversa">×</span>
+                        </div>
+                    `).join('');
+                }
+                list.innerHTML = sidebarHtml || '<p style="padding:16px;color:var(--gray-400);font-size:0.9rem">Nenhuma conversa ainda.</p>';
+
+                if (suporteInicial && !suporteAtual && !conversaAtual) {
+                    abrirSuporte(suporteInicial);
+                } else if (conversaInicial && !conversaAtual && !suporteAtual) {
                     const found = conversas.find(c => c.id === conversaInicial);
                     if (found) {
                         abrirConversa(conversaInicial);
                     } else {
                         conversaAtual = conversaInicial;
+                        suporteAtual = null;
                         document.getElementById('loading').style.display = 'none';
                         document.getElementById('chatLayout').style.display = 'grid';
-                        mostrarCampoDeEscrever(true);
+                        mostrarCampoDeEscrever(true, false);
                         document.getElementById('chatHeader').textContent = 'Nova conversa';
                         document.getElementById('chatMessages').innerHTML = '<div style="text-align:center;color:var(--gray-400);padding:40px;font-size:0.95rem">Envie a primeira mensagem para iniciar.</div>';
                     }
-                } else if (!conversaAtual && conversas.length > 0) {
-                    abrirConversa(conversas[0].id);
+                } else if (!conversaAtual && !suporteAtual) {
+                    if (conversas.length > 0) abrirConversa(conversas[0].id);
+                    else if (chamadosSuporte.length > 0) abrirSuporte(chamadosSuporte[0].id);
                 }
             } catch (err) {
                 document.getElementById('conversasList').innerHTML = '<p style="padding:16px;color:var(--danger);font-size:0.9rem">Erro ao carregar conversas.</p>';
@@ -153,11 +303,60 @@
             }
         }
 
-        async function abrirConversa(id) {
-            conversaAtual = id;
+        async function abrirSuporte(id) {
+            suporteAtual = id;
+            conversaAtual = null;
+            ultimaAssinaturaMsgs = '';
             document.getElementById('loading').style.display = 'none';
             document.getElementById('chatLayout').style.display = 'grid';
-            mostrarCampoDeEscrever(true);
+
+            const s = chamadosSuporte.find(x => x.id === id);
+            const encerrado = s && (s.status === 'RESOLVIDO' || s.status === 'DESCARTADO');
+            mostrarCampoDeEscrever(!encerrado, true);
+            document.getElementById('chatHeader').textContent = '🛡️ Suporte OfferDeman' + (s ? ' — ' + s.tipoLabel + ' (' + s.statusLabel + ')' : '');
+
+            document.querySelectorAll('.chat-sidebar-item').forEach(el => el.classList.remove('active'));
+            const activeItem = document.querySelector(`.chat-sidebar-item[data-suporte-id="${id}"]`);
+            if (activeItem) activeItem.classList.add('active');
+
+            if (pollInterval) clearInterval(pollInterval);
+            await carregarMensagensSuporte(id);
+            pollInterval = setInterval(() => carregarMensagensSuporte(id, true), 3000);
+        }
+
+        async function carregarMensagensSuporte(id, isPoll = false) {
+            try {
+                const msgs = await apiRequest('/suporte/chamados/' + encodeURIComponent(id) + '/mensagens');
+                const assinatura = 'sup:' + id + ':' + msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+                if (isPoll && assinatura === ultimaAssinaturaMsgs) return;
+
+                const container = document.getElementById('chatMessages');
+                const pertoDoFim = !isPoll || (container.scrollHeight - container.scrollTop - container.clientHeight < 80);
+                ultimaAssinaturaMsgs = assinatura;
+
+                container.innerHTML = msgs.map(m => `
+                    <div class="message ${m.deAdmin ? 'received' : 'sent'}" style="${m.deAdmin ? 'border-left:3px solid var(--primary)' : ''}">
+                        ${m.deAdmin ? '<div style="font-size:0.74rem;font-weight:800;color:var(--primary);margin-bottom:3px">🛡️ Suporte OfferDeman</div>' : ''}
+                        <div>${escapeHtml(m.conteudo)}</div>
+                        <div class="time">${new Date(m.enviadaEm).toLocaleString('pt-BR')}</div>
+                    </div>
+                `).join('');
+                if (pertoDoFim) container.scrollTop = container.scrollHeight;
+                conversaVista(id);
+            } catch (err) {
+                if (!isPoll) {
+                    document.getElementById('chatMessages').innerHTML = '<div style="color:var(--danger);padding:20px;text-align:center">Erro ao carregar atendimento do suporte.</div>';
+                }
+            }
+        }
+
+        async function abrirConversa(id) {
+            conversaAtual = id;
+            suporteAtual = null;
+            ultimaAssinaturaMsgs = '';
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('chatLayout').style.display = 'grid';
+            mostrarCampoDeEscrever(true, false);
 
             const c = conversas.find(c => c.id === id);
             const nome = c ? outroNome(c) : null;
@@ -190,10 +389,18 @@
             return '<div class="msg-alerta" role="note"><strong>⚠ ' + aviso[0] + '</strong>' + aviso[1] + '</div>';
         }
 
+        let ultimaAssinaturaMsgs = '';
+
         async function carregarMensagens(id, isPoll = false) {
             try {
                 const msgs = await apiRequest('/conversas/' + id + '/mensagens');
+                const assinatura = id + ':' + msgs.length + ':' + (msgs.length ? msgs[msgs.length - 1].id : '');
+                if (isPoll && assinatura === ultimaAssinaturaMsgs) return;
+
                 const container = document.getElementById('chatMessages');
+                const pertoDoFim = !isPoll || (container.scrollHeight - container.scrollTop - container.clientHeight < 80);
+                ultimaAssinaturaMsgs = assinatura;
+
                 container.innerHTML = msgs.map(m => `
                     <div class="message ${m.senderId === user.id ? 'sent' : 'received'}">
                         ${faixaDeAviso(m)}
@@ -201,7 +408,8 @@
                         <div class="time">${new Date(m.timestamp).toLocaleString('pt-BR')}</div>
                     </div>
                 `).join('');
-                container.scrollTop = container.scrollHeight;
+                if (pertoDoFim) container.scrollTop = container.scrollHeight;
+                conversaVista(id);
             } catch (err) {
                 if (!isPoll) {
                     document.getElementById('chatMessages').innerHTML = '<div style="color:var(--danger);padding:20px;text-align:center">Erro ao carregar mensagens.</div>';
@@ -212,8 +420,33 @@
         async function enviarMensagem() {
             const input = document.getElementById('msgInput');
             const content = input.value.trim();
-            if (!content || !conversaAtual || !cadastroLiberado()) return;
+            if (!content) return;
 
+            if (suporteAtual) {
+                esconderAvisoOfensa();
+                input.value = '';
+                try {
+                    await apiRequest('/suporte/chamados/' + encodeURIComponent(suporteAtual) + '/mensagens', {
+                        method: 'POST',
+                        body: JSON.stringify({ conteudo: content })
+                    });
+                    await carregarMensagensSuporte(suporteAtual);
+                    carregarConversas();
+                } catch (err) {
+                    input.value = content;
+                    if (err.codigo === 'CONTEUDO_OFENSIVO') {
+                        mostrarAvisoOfensa(err.message);
+                        mostrarPopup('🚫 Mensagem bloqueada', err.message, { tipo: 'aviso' });
+                        return;
+                    }
+                    mostrarErroDeAcao(err);
+                }
+                return;
+            }
+
+            if (!conversaAtual || !cadastroLiberado()) return;
+
+            esconderAvisoOfensa();
             input.value = '';
             try {
                 await apiRequest('/conversas/' + conversaAtual + '/mensagens', {
@@ -224,12 +457,17 @@
                 carregarConversas();
             } catch (err) {
                 input.value = content; // não perde o que a pessoa escreveu
+                if (err.codigo === 'CONTEUDO_OFENSIVO') {
+                    mostrarAvisoOfensa(err.message);
+                    mostrarPopup('🚫 Mensagem bloqueada', err.message, { tipo: 'aviso' });
+                    return;
+                }
                 mostrarErroDeAcao(err);
             }
         }
 
         async function deletarConversa(id) {
-            if (!confirm('Excluir esta conversa?')) return;
+            if (!await confirmar('Ela some para os dois lados e não dá para recuperar.', { titulo: 'Excluir esta conversa?', sim: 'Excluir', perigo: true })) return;
             try {
                 await apiRequest('/conversas/' + id, { method: 'DELETE' });
                 if (conversaAtual === id) {
@@ -238,9 +476,20 @@
                 }
                 carregarConversas();
             } catch (err) {
-                alert('Erro ao excluir: ' + err.message);
+                avisar('Erro ao excluir: ' + err.message);
             }
         }
+
+        // Só conta como lida se a pessoa está mesmo vendo: com a aba escondida, espera ela voltar
+        let lidaPendente = false;
+        function conversaVista(id) {
+            lidaPendente = document.hidden;
+            if (!lidaPendente) marcarConversaLida(id);
+        }
+        document.addEventListener('visibilitychange', () => {
+            const aberta = conversaAtual || suporteAtual;
+            if (!document.hidden && lidaPendente && aberta) conversaVista(aberta);
+        });
 
         document.getElementById('loading').style.display = 'block';
         carregarConversas();

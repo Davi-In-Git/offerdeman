@@ -1,5 +1,6 @@
 package com.offerdeman.dto;
 
+import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 @Getter
@@ -9,5 +10,6 @@ import lombok.*;
 @Builder
 public class VerificarRequestDTO {
 
-    private boolean verificado;
+    @NotNull(message = "Informe o status de verificação")
+    private Boolean verificado;
 }

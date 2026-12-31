@@ -8,6 +8,7 @@ import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -32,6 +33,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+            .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> {
@@ -42,16 +44,19 @@ public class SecurityConfig {
                     auth.requestMatchers(PathRequest.toH2Console()).permitAll();
                 }
                 auth
+                    // Painel Master Admin: somente contas ROLE_ADMIN chegam aos endpoints /api/admin/**
+                    .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
                     // Rotas "/me" vêm antes das públicas: "/api/prestadores/{id}" e "*/disponibilidade" também
                     // casavam com "me", e sem token o código recebia um usuário nulo (erro 500 em vez de pedir login).
                     .requestMatchers("/api/auth/me").authenticated()
                     .requestMatchers("/api/prestadores/me", "/api/prestadores/me/**").authenticated()
                     .requestMatchers("/api/auth/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/{id}", "/api/prestadores/{id}/avaliacoes").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/prestadores", "/api/prestadores/disponiveis-hoje", "/api/prestadores/{id}", "/api/prestadores/{id}/avaliacoes").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/prestadores/*/disponibilidade").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/prestadores/*/dias-disponiveis").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/regioes", "/api/unidades-preco").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/regioes", "/api/unidades-preco", "/api/suporte/tipos").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/suporte/chamados").permitAll()
                     .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/pages/**", "/uploads/**").permitAll()
                     .anyRequest().authenticated();
             })

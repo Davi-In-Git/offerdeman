@@ -74,6 +74,7 @@
             try {
                 const data = await apiRequest('/auth/login', {
                     method: 'POST',
+                    skipAuthRedirect: true,
                     body: JSON.stringify({
                         email: document.getElementById('email').value,
                         password: document.getElementById('password').value
@@ -81,8 +82,10 @@
                 });
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data));
-                let destino = '/?welcome=true';
-                if (!data.cadastroCompleto) destino = linkConcluirCadastro(data);
+                sessionStorage.setItem('informarRegiao', '1');
+                if (data.role === 'ROLE_ADMIN') sessionStorage.removeItem('adminCienciaOk');
+                let destino = data.role === 'ROLE_ADMIN' ? '/pages/admin.html' : '/pages/dashboard.html';
+                if (data.role !== 'ROLE_ADMIN' && !data.cadastroCompleto) destino = linkConcluirCadastro(data);
                 const volta = new URLSearchParams(location.search).get('redirect');
                 if (volta) {
                     const u = new URL(volta, location.origin);
@@ -90,6 +93,10 @@
                 }
                 window.location.href = destino;
             } catch (err) {
+                if (err.codigo === 'CONTA_SUSPENSA') {
+                    window.location.href = '/pages/conta-suspensa.html';
+                    return;
+                }
                 errorEl.textContent = err.message;
                 errorEl.style.display = 'block';
             }

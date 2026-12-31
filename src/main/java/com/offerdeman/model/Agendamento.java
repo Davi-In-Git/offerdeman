@@ -48,6 +48,8 @@ public class Agendamento extends BaseEntity {
     // quando o site avisou os dois (18 h da véspera) e quando avisou o cliente que o profissional não confirmou (21 h)
     private LocalDateTime lembreteEnviadoEm;
     private LocalDateTime alertaSemConfirmacaoEm;
+    // quando o site avisou o profissional de que está na hora de sair (1 h antes do serviço confirmado)
+    private LocalDateTime avisoSairEm;
 
     // quem tocou em "Confirmo" depois do lembrete
     private LocalDateTime confirmadoPrestadorEm;

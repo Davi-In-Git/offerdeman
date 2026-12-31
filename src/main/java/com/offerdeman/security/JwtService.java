@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -53,11 +54,17 @@ public class JwtService {
         return secret;
     }
 
+    /** Token sem sessão registrada (emitido antes de "Meus dispositivos"); os logins usam SessaoService.abrir. */
     public String generateToken(String userId, String role) {
+        return generateToken(userId, role, null);
+    }
+
+    public String generateToken(String userId, String role, UUID sessaoId) {
         Date now = new Date();
         return Jwts.builder()
             .subject(userId)
             .claim("role", role)
+            .claim("sid", sessaoId == null ? null : sessaoId.toString())
             .issuedAt(now)
             .expiration(new Date(now.getTime() + expiration))
             .signWith(secretKey)
@@ -68,6 +75,16 @@ public class JwtService {
     public java.time.Instant extractEmitidoEm(String token) {
         Date iat = getClaims(token).getIssuedAt();
         return iat == null ? null : iat.toInstant();
+    }
+
+    /** Sessão do token (claim sid), ou null nos emitidos antes de "Meus dispositivos". */
+    public UUID extractSessaoId(String token) {
+        String sid = getClaims(token).get("sid", String.class);
+        return sid == null ? null : UUID.fromString(sid);
+    }
+
+    public long getExpiration() {
+        return expiration;
     }
 
     public String extractUserId(String token) {

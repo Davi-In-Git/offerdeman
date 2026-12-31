@@ -138,6 +138,69 @@ class AntiFuroFluxoTest {
         assertEquals(0, lembreteService.processar(a.getData().atTime(9, 30)), "o horário já passou");
     }
 
+    // ---------------- serviço agendado e hora de sair (substituem o bloco de notas manual) ----------------
+
+    private String ultimaMensagem(User u) {
+        // na mesma transação dois avisos podem ter o mesmo instante: quem chama garante que só um é novo
+        return notificationRepository.findByUsuarioOrderByCreatedAtDesc(u).get(0).getMensagem();
+    }
+
+    @Test
+    void agendarAvisaOProfissionalEEntraNaAgendaDele() {
+        LocalDate dia = AntiFuroRegras.agora().toLocalDate().plusDays(3);
+        disponibilidadeRepository.save(DisponibilidadePrestador.builder()
+            .prestador(prestador).diaSemana(dia.getDayOfWeek().getValue())
+            .horaInicio(LocalTime.of(8, 0)).horaFim(LocalTime.of(18, 0)).build());
+        long antes = notificacoes(profissional);
+
+        AgendamentoResponseDTO r = agendamentoService.criar(AgendamentoRequestDTO.builder()
+            .prestadorId(prestador.getId()).data(dia).horaInicio(LocalTime.of(14, 0)).build(), cliente);
+
+        assertEquals(antes + 1, notificacoes(profissional));
+        assertTrue(ultimaMensagem(profissional).startsWith("Novo serviço agendado: " + cliente.getName() + ", "
+            + AntiFuroRegras.formatarDiaHora(dia, LocalTime.of(14, 0))), ultimaMensagem(profissional));
+        AgendamentoResponseDTO naAgenda = agendamentoService.listarMeus(profissional).stream()
+            .filter(x -> x.getId().equals(r.getId())).findFirst().orElseThrow();
+        assertEquals(prestador.getCategoria().getLabel(), naAgenda.getServico());
+        assertEquals(cliente.getRegiao().getLabel(), naAgenda.getClienteRegiao());
+
+        long antesCliente = notificacoes(cliente);
+        agendamentoService.atualizar(r.getId(), AgendamentoRequestDTO.builder().status("CONFIRMADO").build(), profissional);
+        assertEquals(antesCliente + 1, notificacoes(cliente));
+        assertTrue(ultimaMensagem(cliente).startsWith("Serviço agendado! " + profissional.getName()), ultimaMensagem(cliente));
+    }
+
+    @Test
+    void umaHoraAntesAvisaSoOProfissionalQueEstaNaHoraDeSair() {
+        Agendamento a = servicoDeAmanha();
+        a.setStatus(Agendamento.Status.CONFIRMADO);
+        a.setLembreteEnviadoEm(a.getData().minusDays(1).atTime(18, 0));
+        a.setConfirmadoPrestadorEm(a.getData().minusDays(1).atTime(18, 5));
+        agendamentoRepository.save(a);
+        long antesProf = notificacoes(profissional), antesCliente = notificacoes(cliente);
+
+        assertEquals(0, lembreteService.processar(a.getData().atTime(7, 55)), "ainda falta mais de 1 h");
+        assertEquals(1, lembreteService.processar(a.getData().atTime(8, 0)));
+        assertEquals(0, lembreteService.processar(a.getData().atTime(8, 5)), "avisa uma vez só");
+        assertEquals(antesProf + 1, notificacoes(profissional));
+        assertEquals(antesCliente, notificacoes(cliente));
+        assertTrue(ultimaMensagem(profissional).startsWith("Hora de sair: "), ultimaMensagem(profissional));
+    }
+
+    @Test
+    void naoMandaSairServicoPendenteNemQuemJaEstaACaminho() {
+        Agendamento a = servicoDeAmanha();
+        a.setLembreteEnviadoEm(a.getData().minusDays(1).atTime(18, 0));
+        a.setAlertaSemConfirmacaoEm(a.getData().minusDays(1).atTime(21, 0));
+        agendamentoRepository.save(a);
+        assertEquals(0, lembreteService.processar(a.getData().atTime(8, 30)), "pendente: o profissional não aceitou");
+
+        a.setStatus(Agendamento.Status.CONFIRMADO);
+        a.setAvisoCaminhoEm(a.getData().atTime(8, 10));
+        agendamentoRepository.save(a);
+        assertEquals(0, lembreteService.processar(a.getData().atTime(8, 30)), "já avisou que está a caminho");
+    }
+
     // ---------------- remarcar ----------------
 
     @Test
@@ -145,6 +208,7 @@ class AntiFuroFluxoTest {
         Agendamento a = servicoDeAmanha();
         a.setLembreteEnviadoEm(LocalDateTime.now());
         a.setConfirmadoClienteEm(LocalDateTime.now());
+        a.setAvisoSairEm(LocalDateTime.now());
         a.setStatus(Agendamento.Status.CONFIRMADO);
         agendamentoRepository.save(a);
 
@@ -162,6 +226,7 @@ class AntiFuroFluxoTest {
         assertEquals("PENDENTE", r.getStatus(), "remarcar não cancela, mas o profissional precisa aceitar o novo horário");
         assertFalse(r.isLembreteEnviado());
         assertFalse(r.isConfirmadoCliente());
+        assertNull(agendamentoRepository.findById(a.getId()).orElseThrow().getAvisoSairEm(), "novo horário, novo aviso de sair");
         assertEquals(antes + 1, notificacoes(profissional), "a outra parte é avisada");
     }
 

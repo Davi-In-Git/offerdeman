@@ -18,4 +18,8 @@ public interface FavoritoRepository extends JpaRepository<Favorito, UUID> {
     Optional<Favorito> findByClienteAndPrestador(User cliente, Prestador prestador);
 
     boolean existsByClienteAndPrestador(User cliente, Prestador prestador);
+
+    void deleteByCliente(User cliente);
+
+    void deleteByPrestador(Prestador prestador);
 }

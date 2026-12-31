@@ -81,10 +81,17 @@
             return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         }
 
-        // "Minha diarista", "Meu eletricista"...
+        // "Minha diarista", "Minha costureira", "Meu eletricista", ou nome direto para serviços sem gênero pessoal
+        const CATEGORIAS_FEMININAS = new Set(['DIARISTA', 'COSTUREIRA']);
+        const CATEGORIAS_SEM_PRONOME = new Set([
+            'HIGIENIZACAO_ESTOFADOS', 'LIMPEZA_CAIXA_DAGUA', 'LIMPEZA_POS_OBRA',
+            'REDES_PROTECAO_PERSIANAS', 'FRETE_MUDANCAS'
+        ]);
         function papel(m) {
-            const servico = (m.categoriaLabel || 'Profissional').toLowerCase();
-            return (m.categoria === 'DIARISTA' ? 'Minha ' : 'Meu ') + servico;
+            if (!m.categoriaLabel) return 'Meu profissional';
+            if (CATEGORIAS_SEM_PRONOME.has(m.categoria)) return m.categoriaLabel;
+            const servico = m.categoriaLabel.toLowerCase();
+            return (CATEGORIAS_FEMININAS.has(m.categoria) ? 'Minha ' : 'Meu ') + servico;
         }
 
         function avatarHtml(m) {

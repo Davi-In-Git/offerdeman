@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Master Admin - OfferDeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .admin-alerta-topo {
+            display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+            padding:14px 18px;border-radius:18px;margin-bottom:18px;
+            background:rgba(220,38,38,0.1);border:1px solid rgba(220,38,38,0.45);
+            color:var(--gray-900);font-size:0.86rem;line-height:1.45;
+        }
+        .admin-alerta-topo strong { color:var(--danger) }
+        .admin-ip-pill {
+            display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:var(--radius-full);
+            background:var(--g-forte, var(--white));border:1px solid var(--g-contorno, var(--gray-200));
+            font-size:0.78rem;font-weight:700;color:var(--black);white-space:nowrap;
+        }
+        .admin-tabs {
+            display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;
+        }
+        .admin-tab {
+            padding:10px 18px;border-radius:var(--radius-full);border:1px solid var(--g-contorno, var(--gray-200));
+            background:var(--g-forte, var(--white));color:var(--gray-900);font-weight:700;font-size:0.88rem;
+            cursor:pointer;font-family:inherit;transition:var(--transition);
+        }
+        .admin-tab[aria-selected="true"] {
+            background:var(--azul-solido, var(--primary));color:#ffffff;border-color:var(--azul-solido, var(--primary));
+        }
+        .admin-kpi-grid { display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:14px;margin-bottom:20px }
+        .admin-kpi {
+            background:var(--g, var(--white));border:1px solid var(--gb, var(--gray-200));
+            box-shadow:var(--gs, var(--shadow-sm));border-radius:20px;padding:18px;
+            -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+        }
+        .admin-kpi .lbl { font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500) }
+        .admin-kpi .val { font-size:1.5rem;font-weight:800;color:var(--black);margin:4px 0 }
+        .admin-kpi .sub { font-size:0.78rem;color:var(--gray-500);line-height:1.35 }
+
+        .admin-grid-2 { display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px }
+        .admin-toolbar { display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px }
+        .admin-toolbar-left { display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:220px }
+        .admin-toolbar input, .admin-toolbar select { min-height:42px;padding:8px 14px }
+
+        .admin-list { display:grid;gap:10px }
+        .admin-row {
+            display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+            padding:14px 16px;border-radius:16px;background:var(--g-forte, var(--gray-50));
+            border:1px solid var(--g-contorno, var(--gray-200));
+        }
+        .admin-row-info { flex:1;min-width:220px }
+        .admin-row-info strong { color:var(--black);font-size:0.96rem }
+        .admin-row-meta { font-size:0.82rem;color:var(--gray-500);margin-top:3px;line-height:1.45 }
+        .admin-row-actions { display:flex;gap:6px;flex-wrap:wrap }
+        .btn-mini {
+            padding:7px 12px;min-height:36px;border-radius:99px;border:1px solid var(--g-contorno, var(--gray-200));
+            background:var(--g-forte, var(--white));color:var(--gray-900);font-size:0.8rem;font-weight:700;
+            cursor:pointer;font-family:inherit;
+        }
+        .btn-mini.prim { background:var(--azul-solido, #2563eb);color:#ffffff;border-color:transparent }
+        .btn-mini.ok { background:#047857;color:#ffffff;border-color:transparent }
+        .btn-mini.perigo { background:#dc2626;color:#ffffff;border-color:transparent }
+        .pill { display:inline-block;padding:2px 9px;border-radius:99px;font-size:0.72rem;font-weight:700;margin-right:4px }
+        .pill-admin { background:#fee2e2;color:#991b1b }
+        .pill-pro { background:#dbeafe;color:#1e40af }
+        .pill-cli { background:#ecfdf5;color:#065f46 }
+        .pill-off { background:var(--gray-200);color:var(--gray-700) }
+        .pill-alerta { background:#fef3c7;color:#92400e }
+        [data-theme="dark"] .pill-admin { background:rgba(220,38,38,0.25);color:#fca5a5 }
+        [data-theme="dark"] .pill-pro { background:rgba(59,130,246,0.25);color:#bfdbfe }
+        [data-theme="dark"] .pill-cli { background:rgba(16,185,129,0.25);color:#a7f3d0 }
+
+        .admin-modal-overlay {
+            position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,0.72);
+            display:flex;align-items:center;justify-content:center;padding:16px;
+        }
+        .admin-modal-card {
+            background:var(--g-forte, var(--white));color:var(--gray-900);border-radius:22px;
+            border:1px solid var(--gb, var(--gray-200));box-shadow:var(--gs-hover, var(--shadow-xl));
+            width:100%;max-width:560px;max-height:90dvh;overflow-y:auto;padding:24px;
+            -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+        }
+        [data-theme="dark"] .admin-modal-card { background:rgba(17,24,39,0.97) }
+        .admin-chat-box { display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;padding:10px 0 }
+        .admin-chat-msg { padding:10px 12px;border-radius:12px;background:var(--gray-100);font-size:0.86rem;line-height:1.45 }
+        .admin-chat-msg.com-alerta { border-left:4px solid #dc2626;background:rgba(245,158,11,0.16) }
+
+        .log-item { padding:10px 12px;border-bottom:1px solid var(--gray-100);font-size:0.83rem;line-height:1.45 }
+        .log-item:last-child { border-bottom:none }
+        .log-acao { display:inline-block;padding:2px 8px;border-radius:6px;background:var(--primary-light);color:#1e40af;font-weight:700;font-size:0.72rem;margin-right:6px }
+        [data-theme="dark"] .log-acao { color:#93c5fd }
+
+        @media(max-width:1000px){ .admin-kpi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)) } }
+        @media(max-width:768px){
+            .admin-grid-2 { grid-template-columns:1fr }
+            .admin-kpi-grid { grid-template-columns:1fr 1fr;gap:10px }
+            .admin-tabs { flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none }
+            .admin-tabs::-webkit-scrollbar { display:none }
+            .admin-tab { flex:none;white-space:nowrap }
+            .admin-row-info { min-width:0;width:100% }
+        }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <a href="/pages/explorar.html">Explorar</a>
+            <a href="/pages/meu-perfil.html">Minha Conta</a>
+        </nav>
+    </header>
+
+    <div class="container" id="adminRoot" style="display:none">
+        <div class="admin-alerta-topo" role="status">
+            <div>
+                <strong>🚨 Alerta de Segurança:</strong> IP, data, hora, usuário, localização e todas as atividades estão sendo monitorados nesta sessão.
+            </div>
+            <span class="admin-ip-pill" id="adminIpBadge">IP: registrando...</span>
+        </div>
+
+        <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px">
+            <div>
+                <h1 id="adminSaudacao" style="font-size:1.55rem;margin:0 0 4px;color:var(--black)">Painel Master do Administrador</h1>
+                <p id="adminSub" style="margin:0;color:var(--gray-500);font-size:0.9rem">Visão geral em tempo real da plataforma OfferDeman</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-primary" id="btnAbrirCriarUsuario">+ Nova Conta / Admin</button>
+                <button type="button" class="btn btn-outline" id="btnRecarregarTudo">↻ Atualizar</button>
+            </div>
+        </div>
+
+        <div class="admin-tabs" role="tablist" aria-label="Seções do Painel Master">
+            <button type="button" class="admin-tab" role="tab" data-tab="resumo" aria-selected="true">📊 Visão Geral</button>
+            <button type="button" class="admin-tab" role="tab" data-tab="usuarios" aria-selected="false">👥 Usuários & Prestadores</button>
+            <button type="button" class="admin-tab" role="tab" data-tab="denuncias" aria-selected="false" id="tabBtnDenuncias">🚩 Denúncias & Suporte</button>
+            <button type="button" class="admin-tab" role="tab" data-tab="conversas" aria-selected="false">💬 Conversas das Pessoas</button>
+            <button type="button" class="admin-tab" role="tab" data-tab="operacoes" aria-selected="false">📋 Agendamentos, Pedidos & Avaliações</button>
+            <button type="button" class="admin-tab" role="tab" data-tab="logs" aria-selected="false">📜 Auditoria & Logs</button>
+        </div>
+
+        <!-- ABA 1: VISÃO GERAL -->
+        <section id="tab-resumo">
+            <div class="admin-kpi-grid" id="adminKpis"></div>
+            <div class="admin-grid-2">
+                <div class="card" style="margin:0">
+                    <h3>Níveis dos Prestadores</h3>
+                    <div id="adminNiveis" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"></div>
+                    <h3 style="margin-top:20px">Serviços com maior demanda</h3>
+                    <div id="adminTopServicos"></div>
+                </div>
+                <div class="card" style="margin:0">
+                    <h3>Regiões do DF mais ativas</h3>
+                    <div id="adminTopRegioes"></div>
+                    <h3 style="margin-top:20px">Saúde da Operação</h3>
+                    <div id="adminSaudeOperacao" style="font-size:0.9rem;color:var(--gray-700);line-height:1.7"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 2: USUÁRIOS & PRESTADORES -->
+        <section id="tab-usuarios" style="display:none">
+            <div class="card">
+                <div class="admin-toolbar">
+                    <div class="admin-toolbar-left">
+                        <input type="text" id="filtroBuscaUser" placeholder="Buscar por nome ou e-mail/Gmail..." style="flex:1;min-width:180px">
+                        <select id="filtroRoleUser" style="min-width:160px">
+                            <option value="">Todos os papéis</option>
+                            <option value="CONSUMIDOR">Clientes</option>
+                            <option value="PRESTADOR">Prestadores</option>
+                            <option value="ROLE_ADMIN">Administradores</option>
+                        </select>
+                    </div>
+                    <span id="contadorUsers" style="font-size:0.85rem;color:var(--gray-500);font-weight:600"></span>
+                </div>
+                <div class="admin-list" id="listaUsuarios"></div>
+            </div>
+        </section>
+
+        <!-- ABA 2.5: DENÚNCIAS DE CONVERSAS & RELATÓRIOS DO SUPORTE -->
+        <section id="tab-denuncias" style="display:none">
+            <div class="card">
+                <div class="admin-toolbar">
+                    <div>
+                        <h3 style="margin:0">📩 Relatórios & Chamados do Suporte</h3>
+                        <p style="margin:4px 0 0;font-size:0.83rem;color:var(--gray-500)">Relatórios enviados em Ajuda/Suporte e contestações de suspensão. Responda direto no chat com o cliente.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                        <select id="filtroStatusSuporte" aria-label="Filtrar relatórios de suporte">
+                            <option value="">Todos os status</option>
+                            <option value="ABERTO">🔴 Abertos</option>
+                            <option value="EM_ATENDIMENTO">🟡 Em atendimento</option>
+                            <option value="RESPONDIDO">🔵 Respondidos</option>
+                            <option value="RESOLVIDO">✅ Resolvidos</option>
+                            <option value="DESCARTADO">🚫 Descartados</option>
+                        </select>
+                        <button type="button" class="btn btn-outline" id="btnRecarregarSuporte">↻ Atualizar</button>
+                    </div>
+                </div>
+                <div id="contadorSuporte" style="font-size:0.82rem;color:var(--gray-500);font-weight:600;margin-bottom:10px"></div>
+                <div class="admin-list" id="listaSuporteAdmin"></div>
+            </div>
+
+            <div class="card">
+                <div class="admin-toolbar">
+                    <div>
+                        <h3 style="margin:0">🚩 Denúncias de Conversas</h3>
+                        <p style="margin:4px 0 0;font-size:0.83rem;color:var(--gray-500)">Denúncias enviadas diretamente dentro das conversas do chat.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                        <select id="filtroStatusDenuncia" aria-label="Filtrar denúncias por status">
+                            <option value="">Todos os status</option>
+                            <option value="ABERTA">🚩 Abertas</option>
+                            <option value="EM_ANALISE">🔎 Em análise</option>
+                            <option value="RESOLVIDA">✅ Resolvidas</option>
+                            <option value="DESCARTADA">🚫 Descartadas</option>
+                        </select>
+                        <button type="button" class="btn btn-outline" id="btnRecarregarDenuncias">↻ Atualizar</button>
+                    </div>
+                </div>
+                <div id="contadorDenuncias" style="font-size:0.82rem;color:var(--gray-500);font-weight:600;margin-bottom:10px"></div>
+                <div class="admin-list" id="listaDenunciasAdmin"></div>
+            </div>
+        </section>
+
+        <!-- ABA 3: CONVERSAS -->
+        <section id="tab-conversas" style="display:none">
+            <div class="card">
+                <div class="admin-toolbar">
+                    <div>
+                        <h3 style="margin:0">Conversas da Plataforma</h3>
+                        <p style="margin:4px 0 0;font-size:0.84rem;color:var(--gray-500)">Cada abertura de conversa grava automaticamente seu usuário e IP na auditoria.</p>
+                    </div>
+                    <button type="button" class="btn btn-outline" id="btnRecarregarConversas">↻ Recarregar</button>
+                </div>
+                <div class="admin-list" id="listaConversas"></div>
+            </div>
+        </section>
+
+        <!-- ABA 4: OPERAÇÕES -->
+        <section id="tab-operacoes" style="display:none">
+            <div class="card">
+                <h3>Agendamentos recentes</h3>
+                <div class="admin-list" id="listaAgendamentosAdmin"></div>
+            </div>
+            <div class="card">
+                <h3>Pedidos recentes</h3>
+                <div class="admin-list" id="listaPedidosAdmin"></div>
+            </div>
+            <div class="card">
+                <h3>Avaliações recentes</h3>
+                <div class="admin-list" id="listaAvaliacoesAdmin"></div>
+            </div>
+        </section>
+
+        <!-- ABA 5: AUDITORIA & LOGS -->
+        <section id="tab-logs" style="display:none">
+            <div class="card">
+                <div class="admin-toolbar">
+                    <div>
+                        <h3 style="margin:0">Registro de Atividades</h3>
+                        <p style="margin:4px 0 0;font-size:0.84rem;color:var(--gray-500)">Histórico permanente das ações realizadas pelos administradores (usuário, e-mail, IP, data/hora e atividade).</p>
+                    </div>
+                    <input type="text" id="filtroLogs" placeholder="Filtrar por usuário, e-mail, IP ou atividade..." style="max-width:300px">
+                </div>
+                <div id="listaLogs"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal de alerta de segurança na entrada do Painel Master -->
+    <div class="admin-modal-overlay" id="modalCienciaAdmin" style="display:none" role="dialog" aria-modal="true" aria-labelledby="tituloCiencia">
+        <div class="admin-modal-card" style="text-align:center;max-width:480px;border:2px solid rgba(220,38,38,0.55);box-shadow:0 20px 50px rgba(220,38,38,0.22)">
+            <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:99px;background:rgba(220,38,38,0.14);color:var(--danger);font-size:0.78rem;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:12px">
+                🚨 Alerta de Segurança
+            </div>
+            <h2 id="tituloCiencia" style="margin:0 0 12px;color:var(--danger);font-size:1.35rem">Todas as atividades estão sendo gravadas por segurança</h2>
+            <p style="font-size:0.94rem;line-height:1.55;color:var(--gray-900);margin-bottom:12px">
+                Nesta sessão administrativa, seu <strong>IP</strong>, <strong>data e hora</strong>, <strong>usuário</strong>, <strong>localização</strong> e <strong>todas as atividades realizadas</strong> estão sendo monitorados e registrados.
+            </p>
+            <p style="font-size:0.84rem;color:var(--gray-500);margin-bottom:20px">
+                Ao continuar, você confirma estar ciente do monitoramento integral desta sessão.
+            </p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                <button type="button" class="btn btn-primary" id="btnConfirmarCiencia">Estou ciente — Entrar no Painel Master</button>
+                <button type="button" class="btn btn-danger" id="btnSairCiencia">Sair agora</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal genérico (Criar / Editar usuário / Ver conversa) -->
+    <div class="admin-modal-overlay" id="adminModal" style="display:none" role="dialog" aria-modal="true">
+        <div class="admin-modal-card" id="adminModalBody"></div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+
+        let usuariosCache = [];
+        let logsCache = [];
+        let denunciasCache = [];
+        let suporteCache = [];
+        let categoriasCacheAdmin = [];
+        let regioesCacheAdmin = [];
+        let conversasCarregadas = false;
+        let operacoesCarregadas = false;
+        let denunciasCarregadas = false;
+
+        function fmtReais(v) {
+            return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+        function fmtDataHora(ts) {
+            return ts ? new Date(ts).toLocaleString('pt-BR') : '—';
+        }
+        function fecharModal() {
+            document.getElementById('adminModal').style.display = 'none';
+            document.getElementById('adminModalBody').innerHTML = '';
+        }
+        document.getElementById('adminModal').addEventListener('click', e => {
+            if (e.target.id === 'adminModal') fecharModal();
+        });
+
+        async function iniciarAdmin() {
+            const conta = await contaPronta;
+            if (!conta || conta.role !== 'ROLE_ADMIN') {
+                window.location.replace('/pages/login.html?redirect=' + encodeURIComponent('/pages/admin.html'));
+                return;
+            }
+
+            // Carrega catálogos auxiliares para os formulários
+            try {
+                [categoriasCacheAdmin, regioesCacheAdmin] = await Promise.all([
+                    carregarCategorias(),
+                    apiRequest('/regioes', { skipAuthRedirect: true })
+                ]);
+            } catch (e) {}
+
+            // Exige ciência explícita 1x por sessão do navegador
+            if (sessionStorage.getItem('adminCienciaOk') !== conta.id) {
+                const modal = document.getElementById('modalCienciaAdmin');
+                modal.style.display = 'flex';
+                document.getElementById('btnSairCiencia').onclick = () => logout();
+                document.getElementById('btnConfirmarCiencia').onclick = async () => {
+                    const btn = document.getElementById('btnConfirmarCiencia');
+                    btn.disabled = true;
+                    btn.textContent = 'Registrando ciência...';
+                    try {
+                        await apiRequest('/admin/ciencia-monitoramento', { method: 'POST' });
+                        sessionStorage.setItem('adminCienciaOk', conta.id);
+                        modal.style.display = 'none';
+                        mostrarPopup('🚨 Alerta de Segurança', 'Todas as atividades estão sendo gravadas por segurança.', { tipo: 'info' });
+                        await carregarTudo();
+                    } catch (err) {
+                        avisar(err.message);
+                        btn.disabled = false;
+                        btn.textContent = 'Estou ciente — Entrar no Painel Master';
+                    }
+                };
+            } else {
+                await carregarTudo();
+            }
+        }
+
+        let abaAoVoltar = estadoAoVoltar()?.aba;
+        aoSairGuardar(() => ({ aba: document.querySelector('.admin-tab[aria-selected="true"]')?.dataset.tab }));
+
+        async function carregarTudo() {
+            document.getElementById('adminRoot').style.display = 'block';
+            await Promise.all([carregarResumo(), carregarUsuarios(), carregarDenunciasAdmin(), carregarSuporteAdmin(), carregarLogs()]);
+            const abaUrl = abaAoVoltar || new URLSearchParams(location.search).get('tab');
+            abaAoVoltar = null; // só na chegada: "Recarregar" não troca a aba de quem está usando
+            if (abaUrl && document.querySelector(`.admin-tab[data-tab="${abaUrl}"]`)) {
+                selecionarAba(abaUrl);
+            }
+        }
+
+        async function carregarResumo() {
+            const r = await apiRequest('/admin/resumo');
+            const primeiro = (r.adminNome || 'Admin').trim().split(/\s+/)[0];
+            document.getElementById('adminSaudacao').textContent = `${r.saudacao}, ${primeiro} — Painel Master`;
+            document.getElementById('adminSub').textContent = `Logado como ${r.adminEmail} · Mês de referência: ${r.mesReferenciaLabel}`;
+            document.getElementById('adminIpBadge').textContent = `IP gravado: ${r.ipAtual}`;
+
+            document.getElementById('adminKpis').innerHTML = `
+                <div class="admin-kpi">
+                    <div class="lbl">Usuários cadastrados</div>
+                    <div class="val">${r.totalUsuarios}</div>
+                    <div class="sub">${r.totalClientes} clientes · ${r.totalPrestadores} prestadores · ${r.totalAdmins} admins</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Prestadores ativos</div>
+                    <div class="val">${r.prestadoresAtendendo}</div>
+                    <div class="sub">${r.prestadoresVerificados} Verificados (💎 Diamante) · ${r.cadastrosIncompletos} incompletos</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Movimentação (${escapeHtml(r.mesReferenciaLabel)})</div>
+                    <div class="val">${fmtReais(r.movimentacaoMes)}</div>
+                    <div class="sub">Total histórico: ${fmtReais(r.movimentacaoTotal)}</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Agendamentos & Pedidos</div>
+                    <div class="val">${r.totalAgendamentos + r.totalPedidos}</div>
+                    <div class="sub">${r.agendamentosConcluidos} agend. concluídos · ${r.pedidosConcluidos} pedidos concluídos</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Avaliações reais</div>
+                    <div class="val">${r.mediaGeralAvaliacoes.toFixed(1)} ★</div>
+                    <div class="sub">${r.totalAvaliacoes} avaliações registradas</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Denúncias & Suporte</div>
+                    <div class="val" style="${((r.denunciasAbertas || 0) + (r.chamadosSuporteAbertos || 0)) > 0 ? 'color:var(--danger)' : ''}">${(r.denunciasAbertas || 0) + (r.chamadosSuporteAbertos || 0)} abertos</div>
+                    <div class="sub">${r.denunciasAbertas || 0} denúncias · ${r.chamadosSuporteAbertos || 0} suporte · ${r.alertasChatDisparados} alertas</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Anti-Furo (Faltas)</div>
+                    <div class="val">${r.faltasPrestadores + r.faltasClientes}</div>
+                    <div class="sub">${r.faltasPrestadores} de prestadores · ${r.faltasClientes} de clientes</div>
+                </div>
+                <div class="admin-kpi">
+                    <div class="lbl">Contas Suspensas & Logs</div>
+                    <div class="val">${r.usuariosSuspensos || 0} susp.</div>
+                    <div class="sub">${r.usuariosAtivos} ativas · ${r.usuariosInativos} desativadas · ${r.totalLogsAuditoria} logs</div>
+                </div>
+            `;
+
+            const totalPendMod = (r.denunciasAbertas || 0) + (r.chamadosSuporteAbertos || 0);
+            const btnDen = document.getElementById('tabBtnDenuncias');
+            if (btnDen) {
+                btnDen.innerHTML = totalPendMod > 0
+                    ? `🚩 Denúncias & Suporte <span class="pill pill-admin" style="margin-left:4px;margin-right:0">${totalPendMod}</span>`
+                    : '🚩 Denúncias & Suporte';
+            }
+
+            const nv = r.niveisPrestadores || {};
+            document.getElementById('adminNiveis').innerHTML = `
+                <span class="nivel-badge nivel-diamante">💎 Diamante: ${nv.DIAMANTE || 0}</span>
+                <span class="nivel-badge nivel-ouro">🥇 Ouro: ${nv.OURO || 0}</span>
+                <span class="nivel-badge nivel-prata">🥈 Prata: ${nv.PRATA || 0}</span>
+                <span class="nivel-badge nivel-bronze">🥉 Bronze: ${nv.BRONZE || 0}</span>
+            `;
+
+            document.getElementById('adminTopServicos').innerHTML = (r.topServicos && r.topServicos.length)
+                ? r.topServicos.map(s => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--gray-100);font-size:0.88rem"><span>${escapeHtml(s.label)}</span><strong>${s.quantidade}</strong></div>`).join('')
+                : '<p style="color:var(--gray-400);font-size:0.86rem">Sem demanda registrada ainda.</p>';
+
+            document.getElementById('adminTopRegioes').innerHTML = (r.topRegioes && r.topRegioes.length)
+                ? r.topRegioes.map(rg => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--gray-100);font-size:0.88rem"><span>📍 ${escapeHtml(rg.label)}</span><strong>${rg.quantidade}</strong></div>`).join('')
+                : '<p style="color:var(--gray-400);font-size:0.86rem">Sem regiões registradas ainda.</p>';
+
+            document.getElementById('adminSaudeOperacao').innerHTML = `
+                <div>• Agendamentos: <strong>${r.agendamentosPendentes}</strong> pendentes, <strong>${r.agendamentosConfirmados}</strong> confirmados, <strong>${r.agendamentosConcluidos}</strong> concluídos, <strong>${r.agendamentosCancelados}</strong> cancelados.</div>
+                <div>• Pedidos: <strong>${r.pedidosAbertos}</strong> abertos, <strong>${r.pedidosEmAndamento}</strong> em andamento, <strong>${r.pedidosConcluidos}</strong> concluídos (${r.totalPropostas} propostas enviadas).</div>
+            `;
+        }
+
+        async function carregarUsuarios() {
+            const role = document.getElementById('filtroRoleUser').value;
+            const q = document.getElementById('filtroBuscaUser').value.trim();
+            const qs = new URLSearchParams();
+            if (role) qs.set('role', role);
+            if (q) qs.set('q', q);
+            usuariosCache = await apiRequest('/admin/usuarios' + (qs.toString() ? '?' + qs.toString() : ''));
+            document.getElementById('contadorUsers').textContent = usuariosCache.length + ' conta(s)';
+
+            const eu = contaLocal();
+            const el = document.getElementById('listaUsuarios');
+            if (!usuariosCache.length) {
+                el.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:24px 0">Nenhuma conta encontrada.</p>';
+                return;
+            }
+            el.innerHTML = usuariosCache.map(u => {
+                const rolePill = u.role === 'ROLE_ADMIN'
+                    ? '<span class="pill pill-admin">🛡️ ADMIN</span>'
+                    : u.role === 'PRESTADOR'
+                        ? '<span class="pill pill-pro">🛠️ Prestador</span>'
+                        : '<span class="pill pill-cli">👤 Cliente</span>';
+                const statusPill = u.active ? '' : '<span class="pill pill-off">DESATIVADA</span>';
+                const suspPill = u.suspenso ? '<span class="pill pill-admin">🚫 SUSPENSA</span>' : '';
+                const suspInfo = u.suspenso ? `
+                    <div class="admin-row-meta" style="color:var(--danger);font-weight:600">
+                        🚫 Suspensa até ${escapeHtml(u.suspensoAteFormatado || '')} (restam ${escapeHtml(u.tempoRestanteSuspensao || '')}) — Motivo: ${escapeHtml(u.motivoSuspensao || '')}
+                    </div>` : '';
+                const proInfo = u.prestadorId ? `
+                    <div class="admin-row-meta">
+                        ${escapeHtml(u.categoriaLabel || 'Sem categoria')} · ${nivelBadgeHtml(u)}
+                        ${u.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : ''}
+                        · ⭐ ${(u.mediaAvaliacoes || 0).toFixed(1)} (${u.totalAvaliacoes || 0})
+                        · ${u.servicosConcluidos || 0} concluídos · ${fmtReais(u.movimentacaoTotal)}
+                        ${u.prestadorAtivo ? '' : ' · <strong>Anúncio pausado</strong>'}
+                    </div>` : '';
+                const ehEu = eu && eu.id === u.id;
+                const btnSusp = ehEu ? '' : (u.suspenso
+                    ? `<button type="button" class="btn-mini ok" data-liberar-user="${escapeHtml(u.id)}" data-liberar-nome="${escapeHtml(u.name)}">🔓 Liberar</button>`
+                    : `<button type="button" class="btn-mini" style="border-color:rgba(220,38,38,0.45);color:var(--danger)" data-suspender-user="${escapeHtml(u.id)}">⏸️ Suspender</button>`);
+                return `
+                    <div class="admin-row">
+                        <div class="admin-row-info">
+                            <div>${rolePill}${statusPill}${suspPill}<strong>${escapeHtml(u.name)}</strong></div>
+                            <div class="admin-row-meta">${escapeHtml(u.email)}${u.regiaoLabel ? ' · 📍 ' + escapeHtml(u.regiaoLabel) : ''}${u.cep ? ' · CEP ' + escapeHtml(u.cep) : ''}${u.cadastroCompleto ? '' : ' · ⚠️ Cadastro incompleto'}</div>
+                            ${suspInfo}
+                            ${proInfo}
+                        </div>
+                        <div class="admin-row-actions">
+                            <button type="button" class="btn-mini prim" data-edit-user="${escapeHtml(u.id)}">✏️ Editar</button>
+                            ${!ehEu ? `<button type="button" class="btn-mini" data-msg-user="${escapeHtml(u.id)}" data-msg-nome="${escapeHtml(u.name)}">💬 Chat</button>` : ''}
+                            ${btnSusp}
+                            ${u.prestadorId ? `<button type="button" class="btn-mini ${u.verificado ? '' : 'ok'}" data-verif-prest="${escapeHtml(u.prestadorId)}" data-verif-val="${u.verificado ? 'false' : 'true'}">${u.verificado ? 'Remover ✓' : '💎 Dar Verificado ✓'}</button>` : ''}
+                            ${!ehEu ? `<button type="button" class="btn-mini perigo" data-del-user="${escapeHtml(u.id)}" data-del-nome="${escapeHtml(u.name)}">🗑️ Excluir</button>` : '<span class="pill pill-off">Você</span>'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function abrirModalCriarUsuario() {
+            const catOpts = '<option value="">Selecione...</option>' + categoriasCacheAdmin.map(c => `<option value="${escapeHtml(c.value)}">${escapeHtml(c.icone + ' ' + c.label)}</option>`).join('');
+            const regOpts = '<option value="">Selecione...</option>' + regioesCacheAdmin.map(r => `<option value="${escapeHtml(r.value)}">${escapeHtml(r.label)}</option>`).join('');
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 12px">Adicionar Nova Conta / Admin</h2>
+                <form id="formAdminCriar">
+                    <div class="form-group"><label>Papel</label>
+                        <select id="acRole" required>
+                            <option value="CONSUMIDOR">👤 Cliente</option>
+                            <option value="PRESTADOR">🛠️ Prestador de Serviço</option>
+                            <option value="ROLE_ADMIN">🛡️ Novo Administrador Master</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Nome completo</label><input type="text" id="acNome" required maxlength="150"></div>
+                    <div class="form-group"><label>E-mail / Gmail</label><input type="email" id="acEmail" required maxlength="100"></div>
+                    <div class="form-group"><label>Senha (mín. 6 caracteres)</label><input type="password" id="acSenha" required minlength="6" maxlength="72"></div>
+                    <div class="form-group" id="acRegiaoWrap"><label>Região (DF)</label><select id="acRegiao">${regOpts}</select></div>
+                    <div id="acProFields" style="display:none">
+                        <div class="form-group"><label>Serviço / Categoria</label><select id="acCategoria">${catOpts}</select></div>
+                        <div class="form-group"><label>CEP</label><input type="text" id="acCep" placeholder="70000-010" maxlength="9"></div>
+                        <label class="toggle-label"><input type="checkbox" id="acTodoDf" checked><span style="margin-left:8px">Atende todo o DF</span></label>
+                        <label class="toggle-label"><input type="checkbox" id="acVerificado"><span style="margin-left:8px">Já iniciar Verificado ✓ (💎 Nível Diamante)</span></label>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Criar Conta</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('adminModal').style.display = 'flex';
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            const roleSel = document.getElementById('acRole');
+            roleSel.onchange = () => {
+                document.getElementById('acProFields').style.display = roleSel.value === 'PRESTADOR' ? 'block' : 'none';
+                document.getElementById('acRegiaoWrap').style.display = roleSel.value === 'CONSUMIDOR' ? 'block' : 'none';
+            };
+            document.getElementById('formAdminCriar').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const body = {
+                        role: roleSel.value,
+                        name: document.getElementById('acNome').value,
+                        email: document.getElementById('acEmail').value,
+                        password: document.getElementById('acSenha').value
+                    };
+                    if (roleSel.value === 'CONSUMIDOR' && document.getElementById('acRegiao').value) {
+                        body.regiao = document.getElementById('acRegiao').value;
+                    }
+                    if (roleSel.value === 'PRESTADOR') {
+                        body.categoria = document.getElementById('acCategoria').value || null;
+                        body.cep = document.getElementById('acCep').value || null;
+                        body.atendeTodoDf = document.getElementById('acTodoDf').checked;
+                        body.verificado = document.getElementById('acVerificado').checked;
+                    }
+                    await apiRequest('/admin/usuarios', { method: 'POST', body: JSON.stringify(body) });
+                    fecharModal();
+                    mostrarPopup('Conta criada!', 'A ação foi gravada na auditoria.');
+                    await carregarTudo();
+                } catch (err) {
+                    avisar(err.message);
+                }
+            };
+        }
+
+        function abrirModalEditarUsuario(id) {
+            const u = usuariosCache.find(x => x.id === id);
+            if (!u) return;
+            const catOpts = '<option value="">Manter atual</option>' + categoriasCacheAdmin.map(c => `<option value="${escapeHtml(c.value)}" ${u.categoria === c.value ? 'selected' : ''}>${escapeHtml(c.icone + ' ' + c.label)}</option>`).join('');
+            const regOpts = '<option value="">Sem região</option>' + regioesCacheAdmin.map(r => `<option value="${escapeHtml(r.value)}" ${u.regiao === r.value ? 'selected' : ''}>${escapeHtml(r.label)}</option>`).join('');
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 6px">Editar Conta (sem perder dados)</h2>
+                <p style="font-size:0.84rem;color:var(--gray-500);margin:0 0 14px">Trocar e-mail/Gmail ou redefinir senha preserva 100% dos agendamentos, pedidos, conversas e avaliações desta conta.</p>
+                <form id="formAdminEditar">
+                    <div class="form-group"><label>Nome</label><input type="text" id="aeNome" value="${escapeHtml(u.name)}" required maxlength="150"></div>
+                    <div class="form-group"><label>E-mail / Gmail</label><input type="email" id="aeEmail" value="${escapeHtml(u.email)}" required maxlength="100"></div>
+                    <div class="form-group"><label>Redefinir senha (opcional — deixe em branco para manter)</label><input type="password" id="aeSenha" placeholder="Nova senha (mín. 6 caracteres)" minlength="6" maxlength="72"></div>
+                    <div class="form-group"><label>CEP</label><input type="text" id="aeCep" value="${escapeHtml(u.cep || '')}" maxlength="9"></div>
+                    ${u.role === 'CONSUMIDOR' ? `<div class="form-group"><label>Região (DF)</label><select id="aeRegiao">${regOpts}</select></div>` : ''}
+                    <label class="toggle-label"><input type="checkbox" id="aeAtivo" ${u.active ? 'checked' : ''}><span style="margin-left:8px">Conta ativa (desmarcar bloqueia login na hora)</span></label>
+                    ${u.prestadorId ? `
+                        <hr style="border:none;border-top:1px solid var(--gray-200);margin:14px 0">
+                        <div class="form-group"><label>Serviço / Categoria</label><select id="aeCategoria">${catOpts}</select></div>
+                        <label class="toggle-label"><input type="checkbox" id="aeVerificado" ${u.verificado ? 'checked' : ''}><span style="margin-left:8px">Selo Verificado ✓ (concede 💎 Nível Diamante)</span></label>
+                        <label class="toggle-label"><input type="checkbox" id="aeProAtivo" ${u.prestadorAtivo ? 'checked' : ''}><span style="margin-left:8px">Anúncio visível nas buscas</span></label>
+                    ` : ''}
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelEdit">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('adminModal').style.display = 'flex';
+            document.getElementById('btnCancelEdit').onclick = fecharModal;
+            document.getElementById('formAdminEditar').onsubmit = async (e) => {
+                e.preventDefault();
+                try {
+                    const body = {
+                        name: document.getElementById('aeNome').value,
+                        email: document.getElementById('aeEmail').value,
+                        cep: document.getElementById('aeCep').value,
+                        active: document.getElementById('aeAtivo').checked
+                    };
+                    const novaSenha = document.getElementById('aeSenha').value;
+                    if (novaSenha) body.novaSenha = novaSenha;
+                    const regEl = document.getElementById('aeRegiao');
+                    if (regEl) body.regiao = regEl.value;
+                    if (u.prestadorId) {
+                        body.categoria = document.getElementById('aeCategoria').value || null;
+                        body.verificado = document.getElementById('aeVerificado').checked;
+                        body.prestadorAtivo = document.getElementById('aeProAtivo').checked;
+                    }
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(u.id), {
+                        method: 'PUT', body: JSON.stringify(body)
+                    });
+                    fecharModal();
+                    mostrarPopup('Conta atualizada!', 'Dados preservados e ação registrada na auditoria.');
+                    await carregarTudo();
+                } catch (err) {
+                    avisar(err.message);
+                }
+            };
+        }
+
+        async function carregarConversasAdmin() {
+            const lista = await apiRequest('/admin/conversas');
+            conversasCarregadas = true;
+            const el = document.getElementById('listaConversas');
+            if (!lista.length) {
+                el.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:24px 0">Nenhuma conversa na plataforma.</p>';
+                return;
+            }
+            el.innerHTML = lista.map(c => `
+                <div class="admin-row">
+                    <div class="admin-row-info">
+                        <div>
+                            <strong>${escapeHtml(c.clienteNome)}</strong> ↔ <strong>${escapeHtml(c.prestadorNome)}</strong>
+                            ${c.alertasSeguranca > 0 ? `<span class="pill pill-alerta">⚠️ ${c.alertasSeguranca} alerta(s) anti-golpe</span>` : ''}
+                        </div>
+                        <div class="admin-row-meta">
+                            ${escapeHtml(c.clienteEmail)} ↔ ${escapeHtml(c.prestadorEmail)} · ${c.totalMensagens} msg(s) · ${fmtDataHora(c.ultimaAtualizacao)}
+                        </div>
+                        <div class="admin-row-meta" style="color:var(--gray-700)">Última: "${escapeHtml(c.ultimaMensagem || '—')}"</div>
+                    </div>
+                    <div class="admin-row-actions">
+                        <button type="button" class="btn-mini prim" data-ver-conv="${escapeHtml(c.id)}" data-conv-titulo="${escapeHtml(c.clienteNome + ' ↔ ' + c.prestadorNome)}">👁️ Ler conversa</button>
+                        <button type="button" class="btn-mini perigo" data-del-conv="${escapeHtml(c.id)}">🗑️ Excluir</button>
+                    </div>
+                </div>
+            `).join('');
+            carregarLogs();
+        }
+
+        async function abrirConversaAdmin(id, titulo) {
+            try {
+                const msgs = await apiRequest('/admin/conversas/' + encodeURIComponent(id) + '/mensagens');
+                document.getElementById('adminModalBody').innerHTML = `
+                    <h2 style="margin:0 0 4px">💬 ${escapeHtml(titulo)}</h2>
+                    <p style="font-size:0.8rem;color:var(--danger);margin:0 0 12px">🛡️ Acesso auditado e gravado com seu IP no registro de auditoria.</p>
+                    <div class="admin-chat-box">
+                        ${msgs.length ? msgs.map(m => `
+                            <div class="admin-chat-msg ${m.alerta ? 'com-alerta' : ''}">
+                                <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.78rem;color:var(--gray-500);margin-bottom:4px">
+                                    <strong>${escapeHtml(m.senderNome)}</strong>
+                                    <span>${fmtDataHora(m.timestamp)}</span>
+                                </div>
+                                ${m.alerta ? `<div style="font-size:0.76rem;font-weight:700;color:var(--danger);margin-bottom:4px">⚠️ Alerta anti-golpe: ${escapeHtml(m.alerta)}</div>` : ''}
+                                <div>${escapeHtml(m.content)}</div>
+                            </div>
+                        `).join('') : '<p style="color:var(--gray-400);text-align:center">Sem mensagens nesta conversa.</p>'}
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+                        <button type="button" class="btn btn-primary" id="btnFecharConv">Fechar</button>
+                    </div>
+                `;
+                document.getElementById('adminModal').style.display = 'flex';
+                document.getElementById('btnFecharConv').onclick = fecharModal;
+                carregarLogs();
+            } catch (err) {
+                avisar(err.message);
+            }
+        }
+
+        function abrirModalSuspenderUsuario(userId, nomeSugerido, motivoSugerido) {
+            const u = usuariosCache.find(x => x.id === userId);
+            const nome = (u && u.name) || nomeSugerido || 'Usuário';
+            const email = (u && u.email) || '';
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 6px;color:var(--danger)">⏸️ Suspender Conta</h2>
+                <p style="margin:0 0 14px;font-size:0.86rem;color:var(--gray-500);line-height:1.45">
+                    Conta: <strong>${escapeHtml(nome)}</strong> ${email ? '(' + escapeHtml(email) + ')' : ''}.<br>
+                    Enquanto suspensa, a conta fica totalmente bloqueada e recebe aviso com o motivo, tempo de liberação e contato de suporte.
+                </p>
+                <form id="formSuspenderUser">
+                    <div class="form-group">
+                        <label for="suspDuracao">Tempo de suspensão (máximo 6 meses)</label>
+                        <select id="suspDuracao" required>
+                            <option value="DOIS_DIAS">⏱️ 2 dias</option>
+                            <option value="UMA_SEMANA">📅 1 semana (7 dias)</option>
+                            <option value="UM_MES">🗓️ 1 mês (30 dias)</option>
+                            <option value="SEIS_MESES">🚫 6 meses (180 dias — máximo)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="suspMotivoInput">Motivo da suspensão (será exibido para o usuário)</label>
+                        <textarea id="suspMotivoInput" rows="3" required minlength="5" maxlength="500" placeholder="Ex.: Envio de mensagens ofensivas e violação das regras de segurança.">${escapeHtml(motivoSugerido || '')}</textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger">Confirmar suspensão</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formSuspenderUser').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    const res = await apiRequest('/admin/usuarios/' + encodeURIComponent(userId) + '/suspender', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            duracao: document.getElementById('suspDuracao').value,
+                            motivo: document.getElementById('suspMotivoInput').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('⏸️ Conta suspensa', `Liberação automática prevista em ${res.suspensoAteFormatado || ''}.`);
+                    await carregarTudo();
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        async function carregarSuporteAdmin() {
+            const st = document.getElementById('filtroStatusSuporte').value;
+            const qs = st ? '?status=' + encodeURIComponent(st) : '';
+            suporteCache = await apiRequest('/admin/suporte/chamados' + qs);
+            document.getElementById('contadorSuporte').textContent = suporteCache.length + ' relatório(s) de suporte';
+
+            const el = document.getElementById('listaSuporteAdmin');
+            if (!suporteCache.length) {
+                el.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:20px 0">Nenhum relatório de suporte encontrado.</p>';
+                return;
+            }
+            el.innerHTML = suporteCache.map(c => {
+                const pillCls = c.status === 'ABERTO' ? 'pill-admin'
+                    : c.status === 'EM_ATENDIMENTO' ? 'pill-alerta'
+                    : c.status === 'RESPONDIDO' ? 'pill-pro'
+                    : c.status === 'RESOLVIDO' ? 'pill-cli' : 'pill-off';
+                return `
+                    <div class="admin-row" style="align-items:flex-start">
+                        <div class="admin-row-info">
+                            <div>
+                                <span class="pill ${pillCls}">${escapeHtml(c.statusLabel)}</span>
+                                <span class="pill pill-pro">📩 ${escapeHtml(c.tipoLabel)}</span>
+                                ${c.usuarioSuspenso ? '<span class="pill pill-admin">🚫 CONTA SUSPENSA</span>' : ''}
+                                <strong>${escapeHtml(c.nomeSolicitante)}</strong>
+                            </div>
+                            <div class="admin-row-meta">
+                                ${escapeHtml(c.emailSolicitante)} · ${fmtDataHora(c.ultimaAtualizacao || c.createdAt)} · ${c.totalMensagens} mensagem(ns)
+                            </div>
+                            <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--gray-200);font-size:0.88rem;line-height:1.5;color:var(--gray-900)">
+                                <strong>Relato:</strong> ${escapeHtml(c.descricao)}
+                            </div>
+                            ${c.ultimaMensagem && c.ultimaMensagem !== c.descricao ? `<div class="admin-row-meta" style="margin-top:6px"><strong>Última msg:</strong> ${escapeHtml(c.ultimaMensagem)}</div>` : ''}
+                        </div>
+                        <div class="admin-row-actions">
+                            <button type="button" class="btn-mini prim" data-sup-chat="${escapeHtml(c.id)}">💬 Responder no Chat</button>
+                            ${c.usuarioId && c.usuarioSuspenso ? `<button type="button" class="btn-mini ok" data-sup-liberar="${escapeHtml(c.usuarioId)}" data-sup-nome="${escapeHtml(c.nomeSolicitante)}">🔓 Liberar conta</button>` : ''}
+                            <button type="button" class="btn-mini ok" data-sup-status="${escapeHtml(c.id)}">✅ Resolver / Status</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function abrirChatSuporteAdmin(chamadoId) {
+            const c = suporteCache.find(x => x.id === chamadoId);
+            const titulo = c ? `${c.nomeSolicitante} (${c.tipoLabel})` : 'Atendimento de Suporte';
+            try {
+                const msgs = await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId) + '/mensagens');
+                document.getElementById('adminModalBody').innerHTML = `
+                    <h2 style="margin:0 0 4px">💬 Chat de Suporte</h2>
+                    <p style="font-size:0.84rem;color:var(--gray-500);margin:0 0 12px">
+                        <strong>${escapeHtml(titulo)}</strong> ${c ? '· ' + escapeHtml(c.emailSolicitante) : ''}<br>
+                        Sua resposta chega imediatamente no Chat e nas Notificações do cliente.
+                    </p>
+                    <div class="admin-chat-box" id="boxChatSupAdmin">
+                        ${msgs.length ? msgs.map(m => `
+                            <div class="admin-chat-msg" style="${m.deAdmin ? 'border-left:4px solid var(--primary);background:rgba(37,99,235,0.1)' : ''}">
+                                <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.78rem;color:var(--gray-500);margin-bottom:4px">
+                                    <strong>${m.deAdmin ? '🛡️ ' : ''}${escapeHtml(m.autorNome)}</strong>
+                                    <span>${fmtDataHora(m.enviadaEm)}</span>
+                                </div>
+                                <div>${escapeHtml(m.conteudo)}</div>
+                            </div>
+                        `).join('') : '<p style="color:var(--gray-400);text-align:center">Sem mensagens.</p>'}
+                    </div>
+                    <form id="formRespChatSupAdmin" style="margin-top:12px">
+                        <div class="form-group" style="margin-bottom:10px">
+                            <textarea id="txtRespSupAdmin" rows="2" required maxlength="1500" placeholder="Digite sua resposta para o cliente/prestador..."></textarea>
+                        </div>
+                        <div style="display:flex;gap:8px;justify-content:flex-end">
+                            <button type="button" class="btn btn-outline" id="btnFecharSupChat">Fechar</button>
+                            <button type="submit" class="btn btn-primary">Enviar resposta no Chat</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('adminModal').style.display = 'flex';
+                const box = document.getElementById('boxChatSupAdmin');
+                if (box) box.scrollTop = box.scrollHeight;
+                document.getElementById('btnFecharSupChat').onclick = fecharModal;
+                document.getElementById('formRespChatSupAdmin').onsubmit = async e => {
+                    e.preventDefault();
+                    const conteudo = document.getElementById('txtRespSupAdmin').value.trim();
+                    if (!conteudo) return;
+                    try {
+                        await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId) + '/mensagens', {
+                            method: 'POST',
+                            body: JSON.stringify({ conteudo })
+                        });
+                        mostrarPopup('💬 Resposta enviada!', 'O cliente recebeu notificação e a mensagem já está no chat dele.');
+                        await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                        await abrirChatSuporteAdmin(chamadoId);
+                    } catch (err) { avisar(err.message); }
+                };
+            } catch (err) {
+                avisar(err.message);
+            }
+        }
+
+        function abrirModalStatusSuporte(chamadoId) {
+            const c = suporteCache.find(x => x.id === chamadoId);
+            if (!c) return;
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 8px">Atualizar Relatório de Suporte</h2>
+                <p style="margin:0 0 12px;font-size:0.86rem;color:var(--gray-500)">
+                    <strong>${escapeHtml(c.tipoLabel)}</strong> — ${escapeHtml(c.nomeSolicitante)} (${escapeHtml(c.emailSolicitante)})
+                </p>
+                <form id="formStatusSup">
+                    <div class="form-group">
+                        <label for="stSupSelect">Situação</label>
+                        <select id="stSupSelect" required>
+                            <option value="EM_ATENDIMENTO" ${c.status === 'EM_ATENDIMENTO' ? 'selected' : ''}>🟡 Em atendimento</option>
+                            <option value="RESPONDIDO" ${c.status === 'RESPONDIDO' ? 'selected' : ''}>🔵 Respondido</option>
+                            <option value="RESOLVIDO" ${c.status === 'RESOLVIDO' || c.status === 'ABERTO' ? 'selected' : ''}>✅ Resolvido</option>
+                            <option value="DESCARTADO" ${c.status === 'DESCARTADO' ? 'selected' : ''}>🚫 Descartado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="stSupMsg">Mensagem de retorno para o cliente no chat (opcional)</label>
+                        <textarea id="stSupMsg" rows="3" maxlength="1500" placeholder="Ex.: Analisamos seu caso e já resolvemos! Qualquer dúvida, conte conosco."></textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar decisão</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formStatusSup').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId), {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            status: document.getElementById('stSupSelect').value,
+                            mensagemResposta: document.getElementById('stSupMsg').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('Relatório atualizado!', 'Status salvo e registrado na auditoria.');
+                    await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        function abrirModalMensagemDiretaUsuario(userId, nome) {
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 6px">💬 Enviar mensagem no Chat</h2>
+                <p style="margin:0 0 14px;font-size:0.86rem;color:var(--gray-500)">
+                    Destinatário: <strong>${escapeHtml(nome)}</strong>.<br>
+                    Abre um atendimento oficial do <strong>Suporte OfferDeman</strong> diretamente no Chat e nas Notificações dessa pessoa.
+                </p>
+                <form id="formMsgDiretaUser">
+                    <div class="form-group">
+                        <label for="mdMsg">Mensagem</label>
+                        <textarea id="mdMsg" rows="4" required minlength="2" maxlength="1500" placeholder="Olá! Aqui é a equipe OfferDeman sobre sua solicitação..."></textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Enviar no Chat do cliente</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formMsgDiretaUser').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(userId) + '/mensagem-suporte', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            tipo: 'ATENDIMENTO_DENUNCIA',
+                            mensagem: document.getElementById('mdMsg').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('💬 Mensagem enviada!', 'O usuário recebeu notificação e já pode responder pelo Chat.');
+                    await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        async function carregarDenunciasAdmin() {
+            denunciasCarregadas = true;
+            const st = document.getElementById('filtroStatusDenuncia').value;
+            const qs = st ? '?status=' + encodeURIComponent(st) : '';
+            denunciasCache = await apiRequest('/admin/denuncias' + qs);
+            document.getElementById('contadorDenuncias').textContent = denunciasCache.length + ' denúncia(s)';
+
+            const el = document.getElementById('listaDenunciasAdmin');
+            if (!denunciasCache.length) {
+                el.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:24px 0">Nenhuma denúncia encontrada.</p>';
+                return;
+            }
+
+            el.innerHTML = denunciasCache.map(d => {
+                const pillCls = d.status === 'ABERTA' ? 'pill-admin'
+                    : d.status === 'EM_ANALISE' ? 'pill-alerta'
+                    : d.status === 'RESOLVIDA' ? 'pill-cli' : 'pill-off';
+                return `
+                    <div class="admin-row" style="align-items:flex-start">
+                        <div class="admin-row-info">
+                            <div>
+                                <span class="pill ${pillCls}">${escapeHtml(d.statusLabel)}</span>
+                                <span class="pill pill-alerta">🚩 ${escapeHtml(d.motivoLabel)}</span>
+                                <strong>${escapeHtml(d.denuncianteNome)}</strong> → <strong>${escapeHtml(d.denunciadoNome)}</strong>
+                            </div>
+                            <div class="admin-row-meta">
+                                Denunciante: ${escapeHtml(d.denuncianteEmail)} · Denunciado: ${escapeHtml(d.denunciadoEmail)} · ${fmtDataHora(d.createdAt)}
+                            </div>
+                            <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--gray-200);font-size:0.88rem;line-height:1.5;color:var(--gray-900)">
+                                <strong>Motivo explicado:</strong> ${escapeHtml(d.descricao)}
+                            </div>
+                            ${d.observacaoAdmin ? `<div class="admin-row-meta" style="margin-top:6px"><strong>Análise da moderação:</strong> ${escapeHtml(d.observacaoAdmin)} ${d.resolvidaPor ? '· por ' + escapeHtml(d.resolvidaPor) : ''}</div>` : ''}
+                        </div>
+                        <div class="admin-row-actions">
+                            ${d.conversationId ? `<button type="button" class="btn-mini prim" data-den-conv="${escapeHtml(d.conversationId)}" data-den-titulo="${escapeHtml(d.denuncianteNome + ' ↔ ' + d.denunciadoNome)}">👁️ Ver conversa</button>` : '<span class="pill pill-off">Conversa removida</span>'}
+                            ${d.denuncianteId ? `<button type="button" class="btn-mini" data-den-msg="${escapeHtml(d.denuncianteId)}" data-den-msg-nome="${escapeHtml(d.denuncianteNome)}">💬 Responder cliente</button>` : ''}
+                            ${d.denunciadoId ? `<button type="button" class="btn-mini perigo" data-den-susp="${escapeHtml(d.denunciadoId)}" data-den-nome="${escapeHtml(d.denunciadoNome)}" data-den-motivo="${escapeHtml('Denúncia confirmada: ' + d.motivoLabel)}">⏸️ Suspender denunciado</button>` : ''}
+                            <button type="button" class="btn-mini ok" data-den-tratar="${escapeHtml(d.id)}">✅ Resolver / Analisar</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function abrirModalTratarDenuncia(denunciaId) {
+            const d = denunciasCache.find(x => x.id === denunciaId);
+            if (!d) return;
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 8px">Tratar Denúncia</h2>
+                <p style="margin:0 0 12px;font-size:0.86rem;color:var(--gray-500)">
+                    <strong>${escapeHtml(d.motivoLabel)}</strong> — ${escapeHtml(d.denuncianteNome)} contra ${escapeHtml(d.denunciadoNome)}
+                </p>
+                <form id="formTratarDenuncia">
+                    <div class="form-group">
+                        <label for="tdStatus">Situação da denúncia</label>
+                        <select id="tdStatus" required>
+                            <option value="EM_ANALISE" ${d.status === 'EM_ANALISE' ? 'selected' : ''}>🔎 Em análise</option>
+                            <option value="RESOLVIDA" ${d.status === 'RESOLVIDA' || d.status === 'ABERTA' ? 'selected' : ''}>✅ Resolvida</option>
+                            <option value="DESCARTADA" ${d.status === 'DESCARTADA' ? 'selected' : ''}>🚫 Descartada (improcedente)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="tdObs">Observação da moderação (opcional)</label>
+                        <textarea id="tdObs" rows="3" maxlength="1000" placeholder="Ex.: Conversa analisada e conta do infrator suspensa por 7 dias.">${escapeHtml(d.observacaoAdmin || '')}</textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar decisão</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formTratarDenuncia').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    await apiRequest('/admin/denuncias/' + encodeURIComponent(denunciaId), {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            status: document.getElementById('tdStatus').value,
+                            observacaoAdmin: document.getElementById('tdObs').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('Denúncia atualizada!', 'Decisão registrada no histórico de atividades.');
+                    await Promise.all([carregarDenunciasAdmin(), carregarResumo(), carregarLogs()]);
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        async function carregarSuporteAdmin() {
+            const st = document.getElementById('filtroStatusSuporte').value;
+            const qs = st ? '?status=' + encodeURIComponent(st) : '';
+            suporteCache = await apiRequest('/admin/suporte/chamados' + qs);
+            document.getElementById('contadorSuporte').textContent = suporteCache.length + ' relatório(s) de suporte';
+
+            const el = document.getElementById('listaSuporteAdmin');
+            if (!suporteCache.length) {
+                el.innerHTML = '<p style="color:var(--gray-400);text-align:center;padding:20px 0">Nenhum relatório de suporte encontrado.</p>';
+                return;
+            }
+            el.innerHTML = suporteCache.map(c => {
+                const pillCls = c.status === 'ABERTO' ? 'pill-admin'
+                    : c.status === 'EM_ATENDIMENTO' ? 'pill-alerta'
+                    : c.status === 'RESPONDIDO' ? 'pill-pro'
+                    : c.status === 'RESOLVIDO' ? 'pill-cli' : 'pill-off';
+                return `
+                    <div class="admin-row" style="align-items:flex-start">
+                        <div class="admin-row-info">
+                            <div>
+                                <span class="pill ${pillCls}">${escapeHtml(c.statusLabel)}</span>
+                                <span class="pill pill-pro">📩 ${escapeHtml(c.tipoLabel)}</span>
+                                ${c.usuarioSuspenso ? '<span class="pill pill-admin">🚫 CONTA SUSPENSA</span>' : ''}
+                                <strong>${escapeHtml(c.nomeSolicitante)}</strong>
+                            </div>
+                            <div class="admin-row-meta">
+                                ${escapeHtml(c.emailSolicitante)} · ${fmtDataHora(c.ultimaAtualizacao || c.createdAt)} · ${c.totalMensagens} mensagem(ns)
+                            </div>
+                            <div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--white);border:1px solid var(--gray-200);font-size:0.88rem;line-height:1.5;color:var(--gray-900)">
+                                <strong>Relato:</strong> ${escapeHtml(c.descricao)}
+                            </div>
+                            ${c.ultimaMensagem && c.ultimaMensagem !== c.descricao ? `<div class="admin-row-meta" style="margin-top:6px"><strong>Última msg:</strong> ${escapeHtml(c.ultimaMensagem)}</div>` : ''}
+                        </div>
+                        <div class="admin-row-actions">
+                            <button type="button" class="btn-mini prim" data-sup-chat="${escapeHtml(c.id)}">💬 Responder no Chat</button>
+                            ${c.usuarioId && c.usuarioSuspenso ? `<button type="button" class="btn-mini ok" data-sup-liberar="${escapeHtml(c.usuarioId)}" data-sup-nome="${escapeHtml(c.nomeSolicitante)}">🔓 Liberar conta</button>` : ''}
+                            <button type="button" class="btn-mini ok" data-sup-status="${escapeHtml(c.id)}">✅ Resolver / Status</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function abrirChatSuporteAdmin(chamadoId) {
+            const c = suporteCache.find(x => x.id === chamadoId);
+            const titulo = c ? `${c.nomeSolicitante} (${c.tipoLabel})` : 'Atendimento de Suporte';
+            try {
+                const msgs = await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId) + '/mensagens');
+                document.getElementById('adminModalBody').innerHTML = `
+                    <h2 style="margin:0 0 4px">💬 Chat de Suporte</h2>
+                    <p style="font-size:0.84rem;color:var(--gray-500);margin:0 0 12px">
+                        <strong>${escapeHtml(titulo)}</strong> ${c ? '· ' + escapeHtml(c.emailSolicitante) : ''}<br>
+                        Sua resposta chega imediatamente no Chat e nas Notificações do cliente.
+                    </p>
+                    <div class="admin-chat-box" id="boxChatSupAdmin">
+                        ${msgs.length ? msgs.map(m => `
+                            <div class="admin-chat-msg" style="${m.deAdmin ? 'border-left:4px solid var(--primary);background:rgba(37,99,235,0.1)' : ''}">
+                                <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.78rem;color:var(--gray-500);margin-bottom:4px">
+                                    <strong>${m.deAdmin ? '🛡️ ' : ''}${escapeHtml(m.autorNome)}</strong>
+                                    <span>${fmtDataHora(m.enviadaEm)}</span>
+                                </div>
+                                <div>${escapeHtml(m.conteudo)}</div>
+                            </div>
+                        `).join('') : '<p style="color:var(--gray-400);text-align:center">Sem mensagens.</p>'}
+                    </div>
+                    <form id="formRespChatSupAdmin" style="margin-top:12px">
+                        <div class="form-group" style="margin-bottom:10px">
+                            <textarea id="txtRespSupAdmin" rows="2" required maxlength="1500" placeholder="Digite sua resposta para o cliente/prestador..."></textarea>
+                        </div>
+                        <div style="display:flex;gap:8px;justify-content:flex-end">
+                            <button type="button" class="btn btn-outline" id="btnFecharSupChat">Fechar</button>
+                            <button type="submit" class="btn btn-primary">Enviar resposta no Chat</button>
+                        </div>
+                    </form>
+                `;
+                document.getElementById('adminModal').style.display = 'flex';
+                const box = document.getElementById('boxChatSupAdmin');
+                if (box) box.scrollTop = box.scrollHeight;
+                document.getElementById('btnFecharSupChat').onclick = fecharModal;
+                document.getElementById('formRespChatSupAdmin').onsubmit = async e => {
+                    e.preventDefault();
+                    const conteudo = document.getElementById('txtRespSupAdmin').value.trim();
+                    if (!conteudo) return;
+                    try {
+                        await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId) + '/mensagens', {
+                            method: 'POST',
+                            body: JSON.stringify({ conteudo })
+                        });
+                        mostrarPopup('💬 Resposta enviada!', 'O cliente recebeu notificação e a mensagem já está no chat dele.');
+                        await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                        await abrirChatSuporteAdmin(chamadoId);
+                    } catch (err) { avisar(err.message); }
+                };
+            } catch (err) {
+                avisar(err.message);
+            }
+        }
+
+        function abrirModalStatusSuporte(chamadoId) {
+            const c = suporteCache.find(x => x.id === chamadoId);
+            if (!c) return;
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 8px">Atualizar Relatório de Suporte</h2>
+                <p style="margin:0 0 12px;font-size:0.86rem;color:var(--gray-500)">
+                    <strong>${escapeHtml(c.tipoLabel)}</strong> — ${escapeHtml(c.nomeSolicitante)} (${escapeHtml(c.emailSolicitante)})
+                </p>
+                <form id="formStatusSup">
+                    <div class="form-group">
+                        <label for="stSupSelect">Situação</label>
+                        <select id="stSupSelect" required>
+                            <option value="EM_ATENDIMENTO" ${c.status === 'EM_ATENDIMENTO' ? 'selected' : ''}>🟡 Em atendimento</option>
+                            <option value="RESPONDIDO" ${c.status === 'RESPONDIDO' ? 'selected' : ''}>🔵 Respondido</option>
+                            <option value="RESOLVIDO" ${c.status === 'RESOLVIDO' || c.status === 'ABERTO' ? 'selected' : ''}>✅ Resolvido</option>
+                            <option value="DESCARTADO" ${c.status === 'DESCARTADO' ? 'selected' : ''}>🚫 Descartado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="stSupMsg">Mensagem de retorno para o cliente no chat (opcional)</label>
+                        <textarea id="stSupMsg" rows="3" maxlength="1500" placeholder="Ex.: Analisamos seu caso e já resolvemos! Qualquer dúvida, conte conosco."></textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar decisão</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formStatusSup').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    await apiRequest('/admin/suporte/chamados/' + encodeURIComponent(chamadoId), {
+                        method: 'PATCH',
+                        body: JSON.stringify({
+                            status: document.getElementById('stSupSelect').value,
+                            mensagemResposta: document.getElementById('stSupMsg').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('Relatório atualizado!', 'Status salvo e registrado na auditoria.');
+                    await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        function abrirModalMensagemDiretaUsuario(userId, nome) {
+            document.getElementById('adminModalBody').innerHTML = `
+                <h2 style="margin:0 0 6px">💬 Enviar mensagem no Chat</h2>
+                <p style="margin:0 0 14px;font-size:0.86rem;color:var(--gray-500)">
+                    Destinatário: <strong>${escapeHtml(nome)}</strong>.<br>
+                    Abre um atendimento oficial do <strong>Suporte OfferDeman</strong> diretamente no Chat e nas Notificações dessa pessoa.
+                </p>
+                <form id="formMsgDiretaUser">
+                    <div class="form-group">
+                        <label for="mdMsg">Mensagem</label>
+                        <textarea id="mdMsg" rows="4" required minlength="2" maxlength="1500" placeholder="Olá! Aqui é a equipe OfferDeman sobre sua solicitação..."></textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+                        <button type="button" class="btn btn-outline" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Enviar no Chat do cliente</button>
+                    </div>
+                </form>
+            `;
+            document.getElementById('btnCancelModal').onclick = fecharModal;
+            document.getElementById('formMsgDiretaUser').onsubmit = async e => {
+                e.preventDefault();
+                try {
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(userId) + '/mensagem-suporte', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            tipo: 'ATENDIMENTO_DENUNCIA',
+                            mensagem: document.getElementById('mdMsg').value.trim()
+                        })
+                    });
+                    fecharModal();
+                    mostrarPopup('💬 Mensagem enviada!', 'O usuário recebeu notificação e já pode responder pelo Chat.');
+                    await Promise.all([carregarSuporteAdmin(), carregarResumo(), carregarLogs()]);
+                } catch (err) { avisar(err.message); }
+            };
+            document.getElementById('adminModal').style.display = 'flex';
+        }
+
+        async function carregarOperacoesAdmin() {
+            const op = await apiRequest('/admin/operacoes');
+            operacoesCarregadas = true;
+
+            document.getElementById('listaAgendamentosAdmin').innerHTML = op.agendamentos.length ? op.agendamentos.map(a => `
+                <div class="admin-row">
+                    <div class="admin-row-info">
+                        <strong>${escapeHtml(a.clienteNome)} → ${escapeHtml(a.prestadorNome)}</strong>
+                        <span class="pill pill-pro">${escapeHtml(a.status)}</span>
+                        <div class="admin-row-meta">${escapeHtml(a.data)} às ${escapeHtml(a.horaInicio)} · ${escapeHtml(a.categoriaLabel || '')}${a.valorCombinado != null ? ' · ' + fmtReais(a.valorCombinado) : ''}</div>
+                    </div>
+                    <button type="button" class="btn-mini perigo" data-del-agend="${escapeHtml(a.id)}">🗑️ Excluir</button>
+                </div>
+            `).join('') : '<p style="color:var(--gray-400)">Nenhum agendamento.</p>';
+
+            document.getElementById('listaPedidosAdmin').innerHTML = op.pedidos.length ? op.pedidos.map(p => `
+                <div class="admin-row">
+                    <div class="admin-row-info">
+                        <strong>${escapeHtml(p.clienteNome)}</strong> <span class="pill pill-cli">${escapeHtml(p.status)}</span>
+                        <div class="admin-row-meta">${escapeHtml(p.categoriaLabel || '')} · ${escapeHtml(p.regiaoLabel || '')}${p.prestadorNome ? ' · Prof.: ' + escapeHtml(p.prestadorNome) : ''}${p.valor != null ? ' · ' + fmtReais(p.valor) : ''}</div>
+                        <div class="admin-row-meta">${escapeHtml(p.descricao || '')}</div>
+                    </div>
+                    <button type="button" class="btn-mini perigo" data-del-ped="${escapeHtml(p.id)}">🗑️ Excluir</button>
+                </div>
+            `).join('') : '<p style="color:var(--gray-400)">Nenhum pedido.</p>';
+
+            document.getElementById('listaAvaliacoesAdmin').innerHTML = op.avaliacoes.length ? op.avaliacoes.map(r => `
+                <div class="admin-row">
+                    <div class="admin-row-info">
+                        <strong>${escapeHtml(r.clienteNome)} → ${escapeHtml(r.prestadorNome)}</strong> (${r.rating}★)
+                        <div class="admin-row-meta">${escapeHtml(r.comment || 'Sem comentário')} · ${fmtDataHora(r.createdAt)}</div>
+                    </div>
+                    <button type="button" class="btn-mini perigo" data-del-rev="${escapeHtml(r.id)}">🗑️ Moderar/Excluir</button>
+                </div>
+            `).join('') : '<p style="color:var(--gray-400)">Nenhuma avaliação.</p>';
+        }
+
+        async function carregarLogs() {
+            logsCache = await apiRequest('/admin/logs');
+            renderLogs();
+        }
+
+        const LABELS_LOG = {
+            LOGIN_ADMIN: 'Login administrativo',
+            CIENCIA_MONITORAMENTO_ADMIN: 'Ciência de segurança',
+            CRIAR_ADMIN: 'Novo administrador criado',
+            CRIAR_USUARIO: 'Conta criada',
+            EDITAR_USUARIO: 'Conta editada',
+            EXCLUIR_USUARIO: 'Conta excluída',
+            SUSPENDER_USUARIO: 'Conta suspensa',
+            REMOVER_SUSPENSAO: 'Suspensão removida',
+            TRATAR_DENUNCIA: 'Denúncia tratada',
+            RESPONDER_SUPORTE: 'Respondeu suporte no chat',
+            ATUALIZAR_SUPORTE: 'Atualizou relatório de suporte',
+            VERIFICAR_PRESTADOR: 'Selo Verificado concedido',
+            REMOVER_VERIFICACAO: 'Selo Verificado removido',
+            ATIVAR_PRESTADOR: 'Anúncio reativado',
+            DESATIVAR_PRESTADOR: 'Anúncio pausado',
+            VISUALIZAR_CONVERSAS: 'Listou conversas',
+            VISUALIZAR_MENSAGENS_CONVERSA: 'Visualizou conversa',
+            EXCLUIR_CONVERSA: 'Conversa excluída',
+            EXCLUIR_AGENDAMENTO: 'Agendamento excluído',
+            EXCLUIR_PEDIDO: 'Pedido excluído',
+            EXCLUIR_AVALIACAO: 'Avaliação moderada'
+        };
+
+        function renderLogs() {
+            const termo = (document.getElementById('filtroLogs').value || '').trim().toLowerCase();
+            const filtrados = logsCache.filter(l => {
+                if (!termo) return true;
+                const rotulo = (LABELS_LOG[l.acao] || l.acao || '').toLowerCase();
+                return rotulo.includes(termo)
+                    || (l.adminNome || '').toLowerCase().includes(termo)
+                    || (l.adminEmail || '').toLowerCase().includes(termo)
+                    || (l.ipAddress || '').toLowerCase().includes(termo)
+                    || (l.detalhes || '').toLowerCase().includes(termo);
+            });
+            document.getElementById('listaLogs').innerHTML = filtrados.length ? filtrados.map(l => {
+                const rotulo = LABELS_LOG[l.acao] || l.acao || 'Atividade';
+                return `
+                <div class="log-item">
+                    <div>
+                        <span class="log-acao">${escapeHtml(rotulo)}</span>
+                        <strong>${escapeHtml(l.adminNome || 'Admin')}</strong>
+                        <span style="color:var(--gray-500)">(${escapeHtml(l.adminEmail)}) · IP <strong>${escapeHtml(l.ipAddress)}</strong> · ${fmtDataHora(l.createdAt)}</span>
+                    </div>
+                    <div style="color:var(--gray-700);margin-top:4px">${escapeHtml(l.detalhes || '')}</div>
+                </div>
+            `;
+            }).join('') : '<p style="color:var(--gray-400);text-align:center;padding:20px 0">Nenhum registro encontrado.</p>';
+        }
+
+        // Abas
+        function selecionarAba(tabName) {
+            document.querySelectorAll('.admin-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tabName)));
+            ['resumo', 'usuarios', 'denuncias', 'conversas', 'operacoes', 'logs'].forEach(t => {
+                const sec = document.getElementById('tab-' + t);
+                if (sec) sec.style.display = t === tabName ? 'block' : 'none';
+            });
+            if (tabName === 'denuncias') { carregarDenunciasAdmin(); carregarSuporteAdmin(); }
+            if (tabName === 'conversas' && !conversasCarregadas) carregarConversasAdmin();
+            if (tabName === 'operacoes' && !operacoesCarregadas) carregarOperacoesAdmin();
+            if (tabName === 'logs') carregarLogs();
+        }
+        document.querySelectorAll('.admin-tab').forEach(btn => {
+            btn.addEventListener('click', () => selecionarAba(btn.dataset.tab));
+        });
+
+        // Delegação segura de cliques (zero onclick inline)
+        document.getElementById('btnAbrirCriarUsuario').onclick = abrirModalCriarUsuario;
+        document.getElementById('btnRecarregarTudo').onclick = () => { conversasCarregadas = false; operacoesCarregadas = false; carregarTudo(); };
+        document.getElementById('btnRecarregarConversas').onclick = carregarConversasAdmin;
+        document.getElementById('btnRecarregarDenuncias').onclick = carregarDenunciasAdmin;
+        document.getElementById('filtroStatusDenuncia').onchange = carregarDenunciasAdmin;
+        document.getElementById('btnRecarregarSuporte').onclick = carregarSuporteAdmin;
+        document.getElementById('filtroStatusSuporte').onchange = carregarSuporteAdmin;
+        document.getElementById('filtroRoleUser').onchange = carregarUsuarios;
+        document.getElementById('filtroBuscaUser').oninput = carregarUsuarios;
+        document.getElementById('filtroLogs').oninput = renderLogs;
+
+        document.getElementById('listaUsuarios').addEventListener('click', async e => {
+            const editBtn = e.target.closest('[data-edit-user]');
+            if (editBtn) { abrirModalEditarUsuario(editBtn.dataset.editUser); return; }
+
+            const msgBtn = e.target.closest('[data-msg-user]');
+            if (msgBtn) { abrirModalMensagemDiretaUsuario(msgBtn.dataset.msgUser, msgBtn.dataset.msgNome); return; }
+
+            const suspBtn = e.target.closest('[data-suspender-user]');
+            if (suspBtn) { abrirModalSuspenderUsuario(suspBtn.dataset.suspenderUser); return; }
+
+            const libBtn = e.target.closest('[data-liberar-user]');
+            if (libBtn) {
+                if (!await confirmar(`Remover a suspensão e liberar imediatamente a conta de "${libBtn.dataset.liberarNome}"?`, { titulo: 'Liberar conta?', sim: 'Liberar' })) return;
+                try {
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(libBtn.dataset.liberarUser) + '/suspender', { method: 'DELETE' });
+                    mostrarPopup('🔓 Conta liberada', 'A suspensão foi removida com sucesso.');
+                    await carregarTudo();
+                } catch (err) { avisar(err.message); }
+                return;
+            }
+
+            const verifBtn = e.target.closest('[data-verif-prest]');
+            if (verifBtn) {
+                const novo = verifBtn.dataset.verifVal === 'true';
+                try {
+                    await apiRequest('/admin/prestadores/' + encodeURIComponent(verifBtn.dataset.verifPrest) + '/verificar', {
+                        method: 'PATCH', body: JSON.stringify({ verificado: novo })
+                    });
+                    mostrarPopup(novo ? 'Selo Verificado concedido!' : 'Selo removido', novo ? 'Profissional promovido para 💎 Diamante.' : 'Alteração registrada na auditoria.');
+                    await carregarTudo();
+                } catch (err) { avisar(err.message); }
+                return;
+            }
+
+            const delBtn = e.target.closest('[data-del-user]');
+            if (delBtn) {
+                if (!await confirmar(`Excluir permanentemente a conta de "${delBtn.dataset.delNome}" e todos os dados vinculados? Esta ação é gravada na auditoria.`, { titulo: 'Excluir conta?', sim: 'Excluir', perigo: true })) return;
+                try {
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(delBtn.dataset.delUser), { method: 'DELETE' });
+                    mostrarPopup('Conta excluída', 'Limpeza concluída e registrada na auditoria.');
+                    await carregarTudo();
+                } catch (err) { avisar(err.message); }
+            }
+        });
+
+        document.getElementById('listaSuporteAdmin').addEventListener('click', async e => {
+            const chatBtn = e.target.closest('[data-sup-chat]');
+            if (chatBtn) { abrirChatSuporteAdmin(chatBtn.dataset.supChat); return; }
+            const stBtn = e.target.closest('[data-sup-status]');
+            if (stBtn) { abrirModalStatusSuporte(stBtn.dataset.supStatus); return; }
+            const libBtn = e.target.closest('[data-sup-liberar]');
+            if (libBtn) {
+                if (!await confirmar(`Remover a suspensão e liberar imediatamente a conta de "${libBtn.dataset.supNome}"?`, { titulo: 'Liberar conta?', sim: 'Liberar' })) return;
+                try {
+                    await apiRequest('/admin/usuarios/' + encodeURIComponent(libBtn.dataset.supLiberar) + '/suspender', { method: 'DELETE' });
+                    mostrarPopup('🔓 Conta liberada', 'A suspensão foi removida com sucesso.');
+                    await carregarTudo();
+                } catch (err) { avisar(err.message); }
+            }
+        });
+
+        document.getElementById('listaDenunciasAdmin').addEventListener('click', e => {
+            const convBtn = e.target.closest('[data-den-conv]');
+            if (convBtn) { abrirConversaAdmin(convBtn.dataset.denConv, convBtn.dataset.denTitulo); return; }
+            const msgBtn = e.target.closest('[data-den-msg]');
+            if (msgBtn) { abrirModalMensagemDiretaUsuario(msgBtn.dataset.denMsg, msgBtn.dataset.denMsgNome); return; }
+            const suspBtn = e.target.closest('[data-den-susp]');
+            if (suspBtn) { abrirModalSuspenderUsuario(suspBtn.dataset.denSusp, suspBtn.dataset.denNome, suspBtn.dataset.denMotivo); return; }
+            const tratBtn = e.target.closest('[data-den-tratar]');
+            if (tratBtn) { abrirModalTratarDenuncia(tratBtn.dataset.denTratar); }
+        });
+
+        document.getElementById('listaConversas').addEventListener('click', async e => {
+            const verBtn = e.target.closest('[data-ver-conv]');
+            if (verBtn) { abrirConversaAdmin(verBtn.dataset.verConv, verBtn.dataset.convTitulo); return; }
+            const delBtn = e.target.closest('[data-del-conv]');
+            if (delBtn && await confirmar('Excluir esta conversa permanentemente?', { sim: 'Excluir', perigo: true })) {
+                try {
+                    await apiRequest('/admin/conversas/' + encodeURIComponent(delBtn.dataset.delConv), { method: 'DELETE' });
+                    await carregarConversasAdmin();
+                    carregarResumo();
+                } catch (err) { avisar(err.message); }
+            }
+        });
+
+        document.getElementById('tab-operacoes').addEventListener('click', async e => {
+            const ag = e.target.closest('[data-del-agend]');
+            if (ag && await confirmar('Excluir este agendamento?', { sim: 'Excluir', perigo: true })) {
+                try { await apiRequest('/admin/agendamentos/' + encodeURIComponent(ag.dataset.delAgend), { method: 'DELETE' }); await carregarOperacoesAdmin(); carregarResumo(); carregarLogs(); }
+                catch (err) { avisar(err.message); }
+                return;
+            }
+            const ped = e.target.closest('[data-del-ped]');
+            if (ped && await confirmar('Excluir este pedido?', { sim: 'Excluir', perigo: true })) {
+                try { await apiRequest('/admin/pedidos/' + encodeURIComponent(ped.dataset.delPed), { method: 'DELETE' }); await carregarOperacoesAdmin(); carregarResumo(); carregarLogs(); }
+                catch (err) { avisar(err.message); }
+                return;
+            }
+            const rev = e.target.closest('[data-del-rev]');
+            if (rev && await confirmar('Moderar e excluir esta avaliação?', { sim: 'Excluir', perigo: true })) {
+                try { await apiRequest('/admin/avaliacoes/' + encodeURIComponent(rev.dataset.delRev), { method: 'DELETE' }); await carregarOperacoesAdmin(); carregarResumo(); carregarLogs(); }
+                catch (err) { avisar(err.message); }
+            }
+        });
+
+        iniciarAdmin();
+    </script>
+</body>
+</html>

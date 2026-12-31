@@ -1,5 +1,6 @@
 package com.offerdeman.config;
 
+import com.offerdeman.model.Agendamento;
 import com.offerdeman.model.DisponibilidadePrestador;
 import com.offerdeman.model.Conversation;
 import com.offerdeman.model.Message;
@@ -9,6 +10,7 @@ import com.offerdeman.model.Prestador;
 import com.offerdeman.model.Review;
 import com.offerdeman.model.User;
 import com.offerdeman.repository.ConversationRepository;
+import com.offerdeman.repository.AgendamentoRepository;
 import com.offerdeman.repository.DisponibilidadePrestadorRepository;
 import com.offerdeman.repository.MessageRepository;
 import com.offerdeman.repository.NotificationRepository;
@@ -28,6 +30,8 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -58,6 +62,7 @@ public class DataSeeder implements CommandLineRunner {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final NotificationRepository notificationRepository;
+    private final AgendamentoRepository agendamentoRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -74,11 +79,6 @@ public class DataSeeder implements CommandLineRunner {
             .password(passwordEncoder.encode(senhaAdmin))
             .role(User.Role.ROLE_ADMIN)
             .active(true).build());
-        log.warn("\n==============================================================\n"
-            + " CONTA DE ADMIN DE TESTE (só desenvolvimento)\n"
-            + "   e-mail: admin@offerdeman.com\n"
-            + "   senha:  {}\n"
-            + "==============================================================", senhaAdmin);
 
         User u1 = userRepository.save(User.builder()
             .name("Carlos Silva")
@@ -132,7 +132,7 @@ public class DataSeeder implements CommandLineRunner {
             .regioesInteiras(setDeChaves("TAGUATINGA"))
             .locais(setDeLocais(Prestador.RegiaoAtendimento.SAMAMBAIA_SUL, Prestador.RegiaoAtendimento.AGUAS_CLARAS))
             .cep("72000-100").logradouro("QNB 12, Casa 5")
-            .descricao("Diarista dedicada e eficiente. Realizo limpeza pesada, organização e faxina geral. Atendo com material incluso.")
+            .descricao("Diarista dedicada e eficiente. Realizo limpeza pesada, organização e faxina geral com muito capricho.")
             .precoBase(new BigDecimal("180.00")).unidadePreco(Prestador.UnidadePreco.DIARIA)
             .observacaoPreco("Material de limpeza por conta do cliente.")
             .ativo(true).build());
@@ -271,14 +271,7 @@ public class DataSeeder implements CommandLineRunner {
 
         // Disponibilidade padrão (2ª a sábado, das 08:00 às 18:00)
         for (Prestador p : new Prestador[]{p1, p2, p3, p4, p5}) {
-            for (int dia = 1; dia <= 6; dia++) {
-                disponibilidadeRepository.save(DisponibilidadePrestador.builder()
-                    .prestador(p)
-                    .diaSemana(dia)
-                    .horaInicio(LocalTime.of(8, 0))
-                    .horaFim(LocalTime.of(18, 0))
-                    .build());
-            }
+            salvarDisponibilidadePadrao(p);
         }
 
         // Conversas com mensagens para calcular o tempo médio de resposta
@@ -325,6 +318,90 @@ public class DataSeeder implements CommandLineRunner {
         notificationRepository.save(Notification.builder().usuario(u3).tipo("MENSAGEM")
             .mensagem("Rafael Lima enviou uma nova mensagem")
             .link("/pages/chat.html?conversa=" + conv4.getId()).lida(true).build());
+
+        criarDavi();
+
+        // Por último: antes disso, o SQL dos dados de teste empurrava o quadro para fora do terminal
+        log.warn("\n==============================================================\n"
+            + " CONTA DE ADMIN DE TESTE (só desenvolvimento)\n"
+            + "   e-mail: admin@offerdeman.com\n"
+            + "   senha:  {}\n"
+            + "==============================================================", senhaAdmin);
+    }
+
+    /**
+     * Davi: profissional com muito histórico, para ver o painel cheio. São 60 serviços concluídos no último ano
+     * (um a cada 6 dias, sem domingos), somando R$ 52.876,00. Os clientes são só dele, para não encher a agenda
+     * das outras contas de teste.
+     */
+    private void criarDavi() {
+        String senha = passwordEncoder.encode(SENHA_DEMO);
+        User usuario = userRepository.save(User.builder()
+            .name("Davi").email("davi@email.com").password(senha)
+            .role(User.Role.PRESTADOR).active(true).build());
+        Prestador davi = prestadorRepository.save(Prestador.builder()
+            .usuario(usuario).categoria(Prestador.Categoria.PEDREIRO)
+            .atendeTodoDf(true)
+            .cep("70000-010").logradouro("CLS 101, Bloco B")
+            .descricao("Pedreiro para reformas, pisos, muros, reboco e pequenos reparos. Trabalho organizado, com prazo combinado e obra limpa no final.")
+            .precoBase(new BigDecimal("350.00")).unidadePreco(Prestador.UnidadePreco.DIARIA)
+            .observacaoPreco("Material por conta do cliente.")
+            .ativo(true).build());
+        salvarDisponibilidadePadrao(davi);
+
+        String[] nomes = {"Beatriz Nunes", "Marcos Vieira", "Camila Duarte", "Roberto Farias", "Patrícia Gomes", "Gustavo Reis",
+            "Larissa Pinto", "Eduardo Moraes", "Renata Lopes", "Felipe Cardoso", "Sônia Batista", "André Tavares"};
+        User[] clientes = new User[nomes.length];
+        for (int i = 0; i < nomes.length; i++) {
+            clientes[i] = userRepository.save(User.builder()
+                .name(nomes[i]).email("cliente" + (i + 1) + "@email.com").regiao(Prestador.RegiaoAtendimento.ASA_SUL)
+                .password(senha).role(User.Role.CONSUMIDOR).active(true).build());
+        }
+
+        String[] comentarios = {
+            "Refez o piso da cozinha em dois dias e deixou tudo limpo.",
+            "Muito caprichoso, o muro ficou reto e bem acabado.",
+            "Cumpriu o prazo e o valor combinado.",
+            "Bom trabalho no reboco, só atrasou um pouco no primeiro dia.",
+            "Reformou nosso banheiro inteiro. Ficou excelente!",
+            "Explicou cada etapa da obra e ajudou a escolher o material.",
+            "Educado, pontual e organizado.",
+            "Já é a segunda reforma que faço com ele.",
+            "Resolveu uma infiltração que outros não conseguiram.",
+            "Assentou o porcelanato da sala com perfeição.",
+            "Serviço bem feito, recomendo.",
+            "Fez a calçada e a rampa da garagem. Muito bom!"};
+
+        // somam 13.219; repetidos 4 vezes dão os 60 serviços e os R$ 52.876
+        int[] valores = {350, 480, 1200, 620, 890, 1500, 750, 430, 980, 1350, 560, 1100, 820, 690, 1499};
+        LocalDate hoje = com.offerdeman.service.AntiFuroRegras.agora().toLocalDate();
+        for (int i = 0; i < valores.length * 4; i++) {
+            LocalDate dia = hoje.minusDays(2 + i * 6L);
+            if (dia.getDayOfWeek() == DayOfWeek.SUNDAY) dia = dia.minusDays(1);
+            LocalTime inicio = LocalTime.of(8 + i % 8, 0);
+            Agendamento servico = agendamentoRepository.save(Agendamento.builder()
+                .prestador(davi).cliente(clientes[i % clientes.length])
+                .data(dia).horaInicio(inicio).horaFim(inicio.plusHours(1))
+                .status(Agendamento.Status.CONCLUIDO)
+                .prestadorCompareceu(true).clienteCompareceu(true)
+                .valorCombinado(BigDecimal.valueOf(valores[i % valores.length])).build());
+            if (i < comentarios.length) {
+                reviewRepository.save(Review.builder().prestador(davi).cliente(servico.getCliente()).agendamento(servico)
+                    .rating(i == 3 ? 4 : 5).comment(comentarios[i]).build());
+            }
+        }
+    }
+
+    // 2ª a sábado, das 08:00 às 18:00
+    private void salvarDisponibilidadePadrao(Prestador p) {
+        for (int dia = 1; dia <= 6; dia++) {
+            disponibilidadeRepository.save(DisponibilidadePrestador.builder()
+                .prestador(p)
+                .diaSemana(dia)
+                .horaInicio(LocalTime.of(8, 0))
+                .horaFim(LocalTime.of(18, 0))
+                .build());
+        }
     }
 
     // 16 caracteres sem símbolos nem letras confundíveis (0/O, 1/l/I), fáceis de copiar do log
@@ -349,7 +426,7 @@ public class DataSeeder implements CommandLineRunner {
             .conversation(conversa)
             .sender(sender)
             .content(conteudo)
-            .timestamp(LocalDateTime.now().minusMinutes(minutosAtras))
+            .timestamp(com.offerdeman.service.AntiFuroRegras.agora().minusMinutes(minutosAtras))
             .build());
     }
 

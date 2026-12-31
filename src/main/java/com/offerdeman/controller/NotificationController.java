@@ -28,6 +28,18 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.naoLidas(authenticatedUser));
     }
 
+    @GetMapping("/conversas-novas")
+    public ResponseEntity<Long> conversasNovas(@AuthenticationPrincipal User authenticatedUser) {
+        return ResponseEntity.ok(notificationService.conversasNovas(authenticatedUser));
+    }
+
+    @PutMapping("/conversas/{conversaId}/lidas")
+    public ResponseEntity<Void> marcarConversaLida(@PathVariable UUID conversaId,
+                                                   @AuthenticationPrincipal User authenticatedUser) {
+        notificationService.marcarConversaLida(conversaId, authenticatedUser);
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/{id}/lida")
     public ResponseEntity<Void> marcarLida(@PathVariable UUID id,
                                            @AuthenticationPrincipal User authenticatedUser) {

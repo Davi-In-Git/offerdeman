@@ -25,6 +25,7 @@ public class UserService {
     private final PrestadorRepository prestadorRepository;
     private final PasswordEncoder passwordEncoder;
     private final CadastroService cadastroService;
+    private final SessaoService sessaoService;
 
     @Transactional(readOnly = true)
     public List<UserResponseDTO> findAll() {
@@ -150,6 +151,7 @@ public class UserService {
     @Transactional
     public void delete(UUID id) {
         User user = findUserById(id);
+        sessaoService.apagarDoUsuario(user);
         userRepository.delete(user);
     }
 

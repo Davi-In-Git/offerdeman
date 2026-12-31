@@ -46,4 +46,10 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, UUID> 
 
     // agendamentos em aberto de um cliente com um profissional (limite contra lotar a agenda dele)
     long countByClienteAndPrestadorAndStatusIn(User cliente, Prestador prestador, Collection<Agendamento.Status> status);
+
+    List<Agendamento> findByPrestadorAndStatusOrderByDataDescHoraInicioDesc(Prestador prestador, Agendamento.Status status);
+
+    List<Agendamento> findByCliente(User cliente);
+
+    List<Agendamento> findByPrestador(Prestador prestador);
 }

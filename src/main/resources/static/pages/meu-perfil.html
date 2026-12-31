@@ -183,7 +183,7 @@
                 });
                 document.getElementById('descricao').value = r.descricao;
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '✨ Gerar descrição com IA';
@@ -235,7 +235,7 @@
                 preview.innerHTML = '<img src="' + escapeHtml(data.url) + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
                 preview.style.border = 'none';
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             }
         });
 

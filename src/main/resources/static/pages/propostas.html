@@ -141,7 +141,7 @@
         }
 
         async function aceitarProposta(id) {
-            if (!confirm('Aceitar esta proposta? O pedido será marcado como em andamento e as demais propostas serão recusadas.')) return;
+            if (!await confirmar('O pedido será marcado como em andamento e as demais propostas serão recusadas.', { titulo: 'Aceitar esta proposta?', sim: 'Aceitar' })) return;
             try {
                 await apiRequest('/propostas/' + id + '/aceitar', { method: 'PUT' });
                 carregar();
@@ -203,8 +203,10 @@
                     } else {
                         sem.style.display = 'none';
                         const enviadas = propostas.filter(p => p.status === 'ENVIADA');
-                        const menorValor = enviadas.length ? Math.min(...enviadas.map(p => p.valor)) : null;
-                        const menorPrazo = enviadas.length ? Math.min(...enviadas.map(p => p.prazoHoras)) : null;
+                        const valores = enviadas.map(p => p.valor).filter(v => v != null);
+                        const prazos = enviadas.map(p => p.prazoHoras).filter(v => v != null);
+                        const menorValor = valores.length ? Math.min(...valores) : null;
+                        const menorPrazo = prazos.length ? Math.min(...prazos) : null;
                         document.querySelector('#clienteArea h3').textContent = 'Propostas recebidas (' + propostas.length + ')';
                         grid.innerHTML = propostas.map(p => cardProposta(p, menorValor, menorPrazo, pedido.status === 'ABERTO')).join('');
                     }

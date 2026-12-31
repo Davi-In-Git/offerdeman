@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +33,7 @@ public class PedidoService {
     private final PedidoRepository pedidoRepository;
     private final PrestadorRepository prestadorRepository;
     private final CadastroService cadastroService;
+    private final FiltroOfensasService filtroOfensasService;
 
     @Transactional
     public PedidoResponseDTO criar(PedidoRequestDTO dto, User cliente) {
@@ -40,6 +42,7 @@ public class PedidoService {
         }
         // O pedido nasce no local informado no cadastro do cliente (ele não escolhe a região de novo).
         cadastroService.exigirCompleto(cliente);
+        filtroOfensasService.validarTextoPublico(dto.getDescricao());
 
         Pedido pedido = Pedido.builder()
             .cliente(cliente)
@@ -74,6 +77,7 @@ public class PedidoService {
             if (!isCliente || pedido.getStatus() != Pedido.Status.ABERTO) {
                 throw new BusinessException("Só o cliente pode mudar a descrição, e só enquanto o pedido está aberto");
             }
+            filtroOfensasService.validarTextoPublico(dto.getDescricao());
             pedido.setDescricao(dto.getDescricao());
         }
 
@@ -130,15 +134,15 @@ public class PedidoService {
 
     @Transactional(readOnly = true)
     public List<PedidoResponseDTO> listarMeus(User user) {
+        List<Pedido> meus = new ArrayList<>(pedidoRepository.findByClienteOrderByCreatedAtDesc(user));
         if (user.getRole() == User.Role.PRESTADOR) {
-            return prestadorRepository.findByUsuario(user)
-                .map(p -> pedidoRepository.findByPrestadorOrderByCreatedAtDesc(p))
-                .orElse(List.of())
-                .stream()
-                .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+            prestadorRepository.findByUsuario(user)
+                .map(pedidoRepository::findByPrestadorOrderByCreatedAtDesc)
+                .ifPresent(meus::addAll);
         }
-        return pedidoRepository.findByClienteOrderByCreatedAtDesc(user).stream()
+        return meus.stream()
+            .distinct()
+            .sorted(Comparator.comparing(Pedido::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
             .map(this::toResponseDTO)
             .collect(Collectors.toList());
     }
@@ -175,37 +179,36 @@ public class PedidoService {
 
         if (regiao != null && !regiao.isBlank()) {
             Prestador.RegiaoAtendimento reg = parseRegiao(regiao);
-            List<Pedido> regionais = pedidoRepository.findByStatusAndCategoriaAndRegiao(
-                Pedido.Status.CONCLUIDO, cat, reg);
-            if (regionais.size() >= MINIMO_SERVICOS_REGIONAL) {
-                EstimativaPrecoDTO estimativa = calcularEstimativa(regionais, "REGIONAL");
-                if (estimativa != null) return estimativa;
+            List<BigDecimal> valoresRegionais = extrairValoresValidos(
+                pedidoRepository.findByStatusAndCategoriaAndRegiao(Pedido.Status.CONCLUIDO, cat, reg));
+            if (valoresRegionais.size() >= MINIMO_SERVICOS_REGIONAL) {
+                return montarEstimativa(valoresRegionais, "REGIONAL");
             }
         }
 
-        List<Pedido> nacionais = pedidoRepository.findByStatusAndCategoria(Pedido.Status.CONCLUIDO, cat);
-        if (nacionais.size() >= MINIMO_SERVICOS_NACIONAL) {
-            EstimativaPrecoDTO estimativa = calcularEstimativa(nacionais, "NACIONAL");
-            if (estimativa != null) return estimativa;
+        List<BigDecimal> valoresNacionais = extrairValoresValidos(
+            pedidoRepository.findByStatusAndCategoria(Pedido.Status.CONCLUIDO, cat));
+        if (valoresNacionais.size() >= MINIMO_SERVICOS_NACIONAL) {
+            return montarEstimativa(valoresNacionais, "NACIONAL");
         }
 
         return EstimativaPrecoDTO.builder()
-            .baseadoEm(nacionais.size())
+            .baseadoEm(valoresNacionais.size())
             .escopo("SEM_DADOS")
             .build();
     }
 
-    private EstimativaPrecoDTO calcularEstimativa(List<Pedido> pedidos, String escopo) {
+    private List<BigDecimal> extrairValoresValidos(List<Pedido> pedidos) {
         // Só entram serviços com um profissional de verdade (proposta aceita), e nunca um "pedido consigo mesmo"
-        List<BigDecimal> valores = pedidos.stream()
+        return pedidos.stream()
             .filter(p -> p.getPrestador() != null
                 && !p.getPrestador().getUsuario().getId().equals(p.getCliente().getId()))
             .map(Pedido::getValor)
             .filter(Objects::nonNull)
             .collect(Collectors.toList());
+    }
 
-        if (valores.isEmpty()) return null;
-
+    private EstimativaPrecoDTO montarEstimativa(List<BigDecimal> valores, String escopo) {
         BigDecimal min = valores.stream().min(BigDecimal::compareTo).get();
         BigDecimal max = valores.stream().max(BigDecimal::compareTo).get();
         BigDecimal soma = valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);

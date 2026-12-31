@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meus dispositivos - OfferDeman DF</title>
+    <link rel="stylesheet" href="/css/style.css">
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <div class="nav-dropdown">
+                <a href="/pages/explorar.html">Explorar</a>
+                <div class="dropdown-menu">
+                    <div class="dropdown-header"><span class="dd-name">Categorias</span></div>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ELETRICISTA">⚡ Elétrica</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=ENCANADOR">🔧 Encanamento</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=PINTOR">🎨 Pintura</a>
+                    <a class="dropdown-item" href="/pages/explorar.html?categoria=DIARISTA">🧹 Limpeza</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <a href="/pages/configuracoes.html" style="color:var(--primary);font-weight:600;text-decoration:none">‹ Configurações</a>
+            <h2 style="margin:10px 0 6px">Meus dispositivos</h2>
+            <p style="color:var(--gray-500);margin:0">Aparelhos que entraram na sua conta nos últimos 90 dias. Se não reconhecer algum, remova-o da sua conta.</p>
+            <div id="listaDispositivos" aria-live="polite">
+                <p style="color:var(--gray-500);padding:24px 0">Carregando...</p>
+            </div>
+            <p class="dispositivos-fonte">A região vem da localização do aparelho no momento do login. Guardamos só o nome da região, nunca a posição exata. Limites das regiões: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        const ATUALIZAR_A_CADA_MS = 15000;
+        const ICONES = { COMPUTADOR: '💻', CELULAR: '📱', TABLET: '📱', DESCONHECIDO: '🖥️' };
+        const lista = document.getElementById('listaDispositivos');
+        let dispositivos = [];
+
+        function quando(iso) {
+            const d = new Date(iso);
+            const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const ontem = new Date();
+            ontem.setDate(ontem.getDate() - 1);
+            if (d.toDateString() === new Date().toDateString()) return 'Hoje, ' + hora;
+            if (d.toDateString() === ontem.toDateString()) return 'Ontem, ' + hora;
+            return d.toLocaleDateString('pt-BR') + ', ' + hora;
+        }
+
+        const nomeDe = d => d.sistema + ' — ' + d.navegador;
+        const localDe = d => d.regiao || d.localizacao || 'Localização não disponível';
+
+        function acoes(d) {
+            if (d.atual) return d.regiao ? '' : '<button type="button" class="btn btn-outline" data-regiao>Mostrar minha região</button>';
+            const id = escapeHtml(d.id);
+            return `<button type="button" class="btn btn-primary" data-reconhece="${id}">Reconhece esse dispositivo?</button>
+                ${d.ativa ? `<button type="button" class="btn btn-outline" data-encerrar="${id}">Encerrar sessão</button>` : ''}`;
+        }
+
+        function linha(d) {
+            const botoes = acoes(d);
+            return `
+                <li class="dispositivo${d.ativa ? '' : ' encerrada'}">
+                    <span class="linha-icone" aria-hidden="true">${ICONES[d.tipo] || ICONES.DESCONHECIDO}</span>
+                    <div class="linha-textos">
+                        <strong>${escapeHtml(nomeDe(d))}${d.atual ? ' <span class="dispositivo-selo">Este dispositivo</span>' : ''}</strong>
+                        <small>${escapeHtml(localDe(d))}</small>
+                        <small>Último acesso: ${quando(d.ultimoAcesso)}</small>
+                    </div>
+                    ${botoes && `<div class="dispositivo-acoes">${botoes}</div>`}
+                </li>`;
+        }
+
+        function grupo(titulo, itens) {
+            return itens.length ? `<h3 class="dispositivos-titulo">${titulo}</h3><ul class="dispositivos">${itens.map(linha).join('')}</ul>` : '';
+        }
+
+        function desenhar() {
+            // Login feito antes desta tela existir: vale até vencer, mas não tem sessão para mostrar
+            const semAtual = dispositivos.some(d => d.atual) ? '' :
+                '<p style="color:var(--gray-500);padding:20px 0 0">Este dispositivo aparece aqui depois que você sair e entrar de novo na conta.</p>';
+            const html = semAtual + grupo('Sessões ativas', dispositivos.filter(d => d.ativa)) + grupo('Sessões encerradas', dispositivos.filter(d => !d.ativa));
+            // Só mexe na tela quando algo mudou, para não tirar o foco de um botão a cada atualização
+            if (html !== lista.dataset.html) { lista.innerHTML = html; lista.dataset.html = html; }
+        }
+
+        async function carregar(silencioso) {
+            try {
+                dispositivos = await apiRequest('/dispositivos', { skipAuthRedirect: true });
+                desenhar();
+            } catch (err) {
+                if (err.message === 'Sessão expirada') sairSeSessaoCaiu();
+                else if (!silencioso) lista.innerHTML = '<p style="color:var(--danger);padding:24px 0">Não foi possível carregar. Verifique a conexão e recarregue a página.</p>';
+            }
+        }
+
+        const detalhes = d => [['Aparelho', nomeDe(d)], ['Localização', localDe(d)], ['Último acesso', quando(d.ultimoAcesso)]];
+
+        async function apagar(caminho, titulo, mensagem) {
+            try {
+                await apiRequest('/dispositivos/' + caminho, { method: 'DELETE' });
+                mostrarPopup(titulo, mensagem);
+            } catch (err) {
+                avisar(err.message);
+            }
+            carregar(true);
+        }
+
+        async function perguntarSeReconhece(d) {
+            const naoReconhece = await confirmar('Confira os dados abaixo antes de responder.', {
+                titulo: 'Você reconhece esse dispositivo?', nao: 'Sim, reconheço', sim: 'Não reconheço esse dispositivo',
+                perigo: true, empilhar: true, detalhes: detalhes(d)
+            });
+            if (naoReconhece && await confirmar(
+                d.ativa ? 'Ele será desconectado na hora e só poderá entrar de novo com seu e-mail e sua senha.'
+                    : 'Ele já está desconectado e também vai sair desta lista. Para entrar de novo, precisará do seu e-mail e da sua senha.', {
+                titulo: 'Quer remover esse dispositivo da sua conta?', nao: 'Não', sim: 'Sim', perigo: true
+            })) await apagar(encodeURIComponent(d.id) + '/registro', 'Dispositivo removido', nomeDe(d) + ' não faz mais parte da sua conta.');
+        }
+
+        async function encerrarSessao(d) {
+            if (await confirmar('Esse aparelho sai da sua conta na hora e só volta com seu e-mail e senha.', {
+                titulo: 'Encerrar esta sessão?', sim: 'Encerrar', perigo: true, detalhes: detalhes(d)
+            })) await apagar(encodeURIComponent(d.id), 'Sessão encerrada', nomeDe(d) + ' saiu da sua conta.');
+        }
+
+        async function mostrarMinhaRegiao(botao) {
+            botao.disabled = true;
+            try {
+                mostrarPopup('Região atualizada', 'Este aparelho está em ' + await informarRegiao() + '.');
+            } catch (err) {
+                avisar(err.message);
+            }
+            botao.disabled = false;
+            carregar(true);
+        }
+
+        lista.addEventListener('click', e => {
+            const botao = e.target.closest('button');
+            if (!botao) return;
+            if ('regiao' in botao.dataset) return mostrarMinhaRegiao(botao);
+            const { reconhece, encerrar } = botao.dataset;
+            const d = dispositivos.find(x => x.id === (reconhece || encerrar));
+            if (d) (reconhece ? perguntarSeReconhece : encerrarSessao)(d);
+        });
+
+        // O login pode ter sido feito antes de o navegador liberar a localização: completa sem precisar entrar de novo
+        async function completarRegiao() {
+            if (!dispositivos.some(d => d.atual && !d.regiao)) return;
+            try {
+                if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return;
+                await informarRegiao();
+                carregar(true);
+            } catch (err) { /* o botão "Mostrar minha região" continua na tela e explica o motivo */ }
+        }
+
+        carregar().then(completarRegiao);
+        setInterval(() => { if (!document.hidden) carregar(true); }, ATUALIZAR_A_CADA_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(true); });
+    </script>
+</body>
+</html>

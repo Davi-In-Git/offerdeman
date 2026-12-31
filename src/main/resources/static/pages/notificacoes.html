@@ -52,6 +52,9 @@
                 case 'PROPOSTA': return '📋';
                 case 'AGENDAMENTO': return '🗓️';
                 case 'EQUIPE': return '❤️';
+                case 'DENUNCIA': return '🚩';
+                case 'SUPORTE': return '🛡️';
+                case 'SUSPENSAO': return '🚫';
                 default: return '🔔';
             }
         }
@@ -75,13 +78,13 @@
                     return;
                 }
                 list.innerHTML = notifs.map(n => `
-                    <div class="notif-item" style="padding:16px 0;border-bottom:1px solid var(--gray-100);display:flex;align-items:center;gap:12px;cursor:${n.link ? 'pointer' : 'default'};background:${n.lida ? 'transparent' : 'var(--primary-light)'};border-radius:var(--radius-sm);padding-left:${n.lida ? '0' : '12px'};padding-right:${n.lida ? '0' : '12px'}" ${n.link ? `onclick="abrir('${n.id}','${n.link}')"` : ''} title="${n.link ? 'Clique para abrir' : ''}">
+                    <div class="notif-item" data-id="${escapeHtml(n.id)}" data-link="${escapeHtml(n.link || '')}" style="padding:16px 0;border-bottom:1px solid var(--gray-100);display:flex;align-items:center;gap:12px;cursor:${n.link ? 'pointer' : 'default'};background:${n.lida ? 'transparent' : 'var(--primary-light)'};border-radius:var(--radius-sm);padding-left:${n.lida ? '0' : '12px'};padding-right:${n.lida ? '0' : '12px'}" title="${n.link ? 'Clique para abrir' : ''}">
                         <span style="font-size:1.4rem;flex-shrink:0">${iconeTipo(n.tipo)}</span>
                         <div style="flex:1;min-width:0">
                             <div style="font-size:0.95rem;font-weight:${n.lida ? '500' : '700'};color:var(--black)">${escapeHtml(n.mensagem)}</div>
                             <div style="font-size:0.8rem;color:var(--gray-400);margin-top:2px">${tempoRelativo(n.createdAt)}${n.lida ? '' : ' · nova'}</div>
                         </div>
-                        <span style="cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px;flex-shrink:0" onclick="event.stopPropagation();excluir('${n.id}')" title="Remover">×</span>
+                        <button type="button" class="notif-remover" data-excluir="${escapeHtml(n.id)}" style="background:none;border:none;cursor:pointer;color:var(--gray-300);font-size:1.2rem;padding:4px 8px;flex-shrink:0" title="Remover" aria-label="Remover notificação">×</button>
                     </div>
                 `).join('');
             } catch (err) {
@@ -89,19 +92,44 @@
             }
         }
 
+        function linkSeguro(link) {
+            if (!link) return '';
+            try {
+                const u = new URL(link, window.location.origin);
+                if (u.origin !== window.location.origin) return '';
+                if (!u.pathname.startsWith('/') || /^\/[\/\\]/.test(u.pathname)) return '';
+                return u.pathname + u.search + u.hash;
+            } catch (e) { return ''; }
+        }
+
         async function abrir(id, link) {
             try {
-                await apiRequest('/notificacoes/' + id + '/lida', { method: 'PUT' });
+                await apiRequest('/notificacoes/' + encodeURIComponent(id) + '/lida', { method: 'PUT' });
             } catch (e) {}
-            window.location.href = link;
+            const destino = linkSeguro(link);
+            if (destino) window.location.href = destino;
+            else carregar();
         }
+
+        document.getElementById('notifList').addEventListener('click', function(e) {
+            const btnRemover = e.target.closest('[data-excluir]');
+            if (btnRemover) {
+                e.stopPropagation();
+                excluir(btnRemover.dataset.excluir);
+                return;
+            }
+            const item = e.target.closest('.notif-item');
+            if (item && item.dataset.link) {
+                abrir(item.dataset.id, item.dataset.link);
+            }
+        });
 
         async function excluir(id) {
             try {
                 await apiRequest('/notificacoes/' + id, { method: 'DELETE' });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             }
         }
 
@@ -110,17 +138,17 @@
                 await apiRequest('/notificacoes/lidas', { method: 'PUT' });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             }
         });
 
         document.getElementById('btnLimpar').addEventListener('click', async function() {
-            if (!confirm('Apagar todas as notificações?')) return;
+            if (!await confirmar('A lista inteira é apagada.', { titulo: 'Apagar todas as notificações?', sim: 'Apagar', perigo: true })) return;
             try {
                 await apiRequest('/notificacoes', { method: 'DELETE' });
                 carregar();
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
             }
         });
 

@@ -33,6 +33,7 @@ public class PrestadorService {
     private final RespostaService respostaService;
     private final DisponibilidadeService disponibilidadeService;
     private final CadastroService cadastroService;
+    private final PrestadorDashboardService prestadorDashboardService;
 
     @Transactional
     public PrestadorResponseDTO criar(PrestadorRequestDTO dto, User usuario) {
@@ -127,7 +128,7 @@ public class PrestadorService {
 
     private List<Prestador> buscarAtivos(String categoria, User solicitante) {
         // Anúncio ligado não basta: quem não terminou o cadastro ainda não aparece para os clientes
-        List<Prestador> ativos = (categoria != null
+        List<Prestador> ativos = (categoria != null && !categoria.isBlank()
             ? prestadorRepository.findByAtivoTrueAndCategoria(parseCategoria(categoria))
             : prestadorRepository.findByAtivoTrue()).stream()
             .filter(cadastroService::estaAtendendo)
@@ -221,6 +222,11 @@ public class PrestadorService {
         List<Review> reviews = reviewRepository.findByPrestadorOrderByCreatedAtDesc(prestador);
         double media = reviews.stream().mapToInt(Review::getRating).average().orElse(0.0);
         media = Math.round(media * 10.0) / 10.0;
+        RespostaService.MetricasResposta resposta = respostaService.calcularMetricas(prestador);
+        long comparecidos = agendamentoRepository.countByPrestadorAndPrestadorCompareceuTrue(prestador);
+        long registrados = agendamentoRepository.countByPrestadorAndPrestadorCompareceuNotNull(prestador);
+        PrestadorNivelRegras.ResultadoNivel nivel = prestadorDashboardService.calcularNivel(
+            prestador, media, comparecidos, registrados, resposta.taxaRespostaPercentual());
 
         return PrestadorResponseDTO.builder()
             .id(prestador.getId())
@@ -247,9 +253,15 @@ public class PrestadorService {
             .cadastroCompleto(cadastroService.pendencias(prestador).isEmpty())
             .mediaAvaliacoes(media)
             .totalAvaliacoes(reviews.size())
-            .tempoMedioRespostaMinutos(respostaService.calcularTempoMedioMinutos(prestador))
-            .servicosComparecidos(agendamentoRepository.countByPrestadorAndPrestadorCompareceuTrue(prestador))
-            .servicosRegistrados(agendamentoRepository.countByPrestadorAndPrestadorCompareceuNotNull(prestador))
+            .tempoMedioRespostaMinutos(resposta.tempoMedianoMinutos())
+            .taxaRespostaPercentual(resposta.taxaRespostaPercentual())
+            .totalRespostasAvaliadas(resposta.totalRespostasAvaliadas())
+            .nivelResposta(resposta.nivelResposta())
+            .servicosComparecidos(comparecidos)
+            .servicosRegistrados(registrados)
+            .nivel(nivel.codigo())
+            .nivelLabel(nivel.label())
+            .nivelIcone(nivel.icone())
             .build();
     }
 }

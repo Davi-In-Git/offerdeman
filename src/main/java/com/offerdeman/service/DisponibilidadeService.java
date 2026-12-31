@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -189,8 +190,20 @@ public class DisponibilidadeService {
             }
         }
 
+        List<DisponibilidadeRequestDTO> ordenadas = new ArrayList<>(disponibilidades);
+        ordenadas.sort(Comparator.comparing(DisponibilidadeRequestDTO::getDiaSemana)
+            .thenComparing(DisponibilidadeRequestDTO::getHoraInicio));
+        for (int i = 1; i < ordenadas.size(); i++) {
+            DisponibilidadeRequestDTO anterior = ordenadas.get(i - 1);
+            DisponibilidadeRequestDTO atual = ordenadas.get(i);
+            if (anterior.getDiaSemana().equals(atual.getDiaSemana())
+                    && anterior.getHoraFim().isAfter(atual.getHoraInicio())) {
+                throw new BusinessException("Os horários de um mesmo dia não podem se sobrepor");
+            }
+        }
+
         disponibilidadeRepository.deleteByPrestador(prestador);
-        for (DisponibilidadeRequestDTO d : disponibilidades) {
+        for (DisponibilidadeRequestDTO d : ordenadas) {
             disponibilidadeRepository.save(DisponibilidadePrestador.builder()
                 .prestador(prestador)
                 .diaSemana(d.getDiaSemana())
@@ -199,6 +212,6 @@ public class DisponibilidadeService {
                 .build());
         }
 
-        return disponibilidades;
+        return ordenadas;
     }
 }

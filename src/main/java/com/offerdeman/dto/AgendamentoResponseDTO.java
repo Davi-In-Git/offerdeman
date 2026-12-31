@@ -19,8 +19,12 @@ public class AgendamentoResponseDTO {
     private String prestadorNome;
     // serviço do profissional (DIARISTA...), para o "procurar outros profissionais"
     private String categoria;
+    // o mesmo serviço, escrito para a tela ("Diarista")
+    private String servico;
     private UUID clienteId;
     private String clienteNome;
+    // região onde o cliente mora (a mesma que já vai no lembrete da véspera); nunca o endereço
+    private String clienteRegiao;
     private LocalDate data;
     private LocalTime horaInicio;
     private LocalTime horaFim;

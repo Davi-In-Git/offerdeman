@@ -22,4 +22,8 @@ public interface PropostaRepository extends JpaRepository<Proposta, UUID> {
     boolean existsByPedidoAndPrestador(Pedido pedido, Prestador prestador);
 
     Optional<Proposta> findByPedidoAndPrestador(Pedido pedido, Prestador prestador);
+
+    void deleteByPedido(Pedido pedido);
+
+    void deleteByPrestador(Prestador prestador);
 }

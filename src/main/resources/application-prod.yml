@@ -27,6 +27,12 @@ server:
   # O limitador de tentativas de login usa esse IP; sem isso, todos pareceriam vir do mesmo endereço.
   forward-headers-strategy: native
 
+app:
+  localizacao:
+    # País do visitante em "Meus dispositivos". O proxy do Render escreve este cabeçalho por cima do que o
+    # visitante mandar; não acrescente cabeçalhos de cidade (o Render não os preenche, então dá para forjar).
+    cabecalho-pais: CF-IPCountry
+
 logging:
   level:
     com.offerdeman: INFO

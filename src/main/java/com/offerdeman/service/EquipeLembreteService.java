@@ -42,6 +42,7 @@ public class EquipeLembreteService {
     private final CadastroService cadastroService;
 
     @Scheduled(initialDelay = 120_000, fixedDelay = 60 * 60_000)
+    @Transactional
     public void rodar() {
         try {
             int avisos = processar(AntiFuroRegras.agora());

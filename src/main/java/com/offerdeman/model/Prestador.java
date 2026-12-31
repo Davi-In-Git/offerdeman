@@ -162,6 +162,8 @@ public class Prestador extends BaseEntity {
     public enum Categoria {
         // O último número (quando existe) é de quantos em quantos dias o serviço costuma se repetir:
         // "Minha equipe" lembra o cliente de agendar de novo com o profissional salvo depois desse tempo.
+        // Os 9 primeiros são "destaque" (menu Explorar e chips principais); todos os 33 aparecem na esteira
+        // animada da página inicial, em "Mostrar todos os serviços" e nos seletores de cadastro/busca.
         DIARISTA("Diarista", "🧹", true, 30),
         ELETRICISTA("Eletricista", "⚡", true),
         ENCANADOR("Encanador", "🔧", true),
@@ -170,7 +172,39 @@ public class Prestador extends BaseEntity {
         MARIDO_DE_ALUGUEL("Marido de aluguel", "🛠️", true),
         DEDETIZADOR("Dedetizador", "🐜", true, 180),
         PISCINEIRO("Piscineiro", "🏊", true, 30),
-        TECNICO_ELETRODOMESTICOS("Técnico de eletrodomésticos", "🧊", true);
+        TECNICO_ELETRODOMESTICOS("Técnico de eletrodomésticos", "🧊", true),
+
+        // Urgências & Manutenção
+        CHAVEIRO("Chaveiro", "🔑", false),
+        DESENTUPIDOR("Desentupidor", "🪠", false),
+        TECNICO_AR_CONDICIONADO("Técnico de ar-condicionado", "❄️", false, 180),
+        TELHADISTA_CALHEIRO("Telhadista e calheiro", "🏠", false),
+        IMPERMEABILIZADOR("Impermeabilizador", "💧", false),
+        TECNICO_PORTAO_INTERFONE("Técnico de portão e interfone", "🚪", false),
+        TECNICO_CAMERAS_ALARMES("Técnico de câmeras e alarmes", "📹", false),
+
+        // Instalação & Reparos em Casa
+        MONTADOR_MOVEIS("Montador de móveis", "🪛", false),
+        MARCENEIRO("Marceneiro", "🪚", false),
+        SERRALHEIRO("Serralheiro", "🔥", false),
+        VIDRACEIRO("Vidraceiro", "🪟", false),
+        GESSEIRO_DRYWALL("Gesseiro / Drywall", "🧱", false),
+        AZULEJISTA("Azulejista", "🔲", false),
+        REDES_PROTECAO_PERSIANAS("Redes de proteção e persianas", "🕸️", false),
+
+        // Limpeza Pesada & Quintal
+        HIGIENIZACAO_ESTOFADOS("Higienização de estofados", "🧼", false, 180),
+        LIMPEZA_CAIXA_DAGUA("Limpeza de caixa d'água", "🚰", false, 180),
+        LIMPEZA_POS_OBRA("Limpeza pós-obra", "✨", false),
+        JARDINEIRO_PODADOR("Jardineiro e podador", "🌿", false, 30),
+
+        // Tecnologia, Frete, Carro & Práticos
+        TECNICO_INFORMATICA_WIFI("Técnico de informática e Wi-Fi", "💻", false),
+        TECNICO_CELULAR("Técnico de celular", "📱", false),
+        FRETE_MUDANCAS("Frete e mudanças", "🚚", false),
+        MECANICO_SOCORRO("Mecânico / Socorro automotivo", "🚗", false),
+        COSTUREIRA("Costureira", "🧵", false),
+        CHURRASQUEIRO("Churrasqueiro", "🥩", false);
 
         private final String label;
         private final String icone;

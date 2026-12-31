@@ -5,6 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ajuda e Suporte - OfferDeman DF</title>
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .chamado-item {
+            display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;
+            padding:14px 16px;border-radius:14px;background:var(--g-forte, var(--gray-50));
+            border:1px solid var(--g-contorno, var(--gray-200));margin-bottom:10px;
+        }
+        .chamado-pill {
+            display:inline-block;padding:2px 9px;border-radius:99px;font-size:0.74rem;font-weight:700;margin-right:6px;
+        }
+        .st-ABERTO { background:#fee2e2;color:#991b1b }
+        .st-EM_ATENDIMENTO { background:#fef3c7;color:#92400e }
+        .st-RESPONDIDO { background:#dbeafe;color:#1e40af }
+        .st-RESOLVIDO { background:#ecfdf5;color:#065f46 }
+        .st-DESCARTADO { background:var(--gray-200);color:var(--gray-700) }
+        .sup-modal-overlay {
+            position:fixed;inset:0;z-index:3500;background:rgba(15,23,42,0.72);
+            display:flex;align-items:center;justify-content:center;padding:16px;
+        }
+        .sup-modal-card {
+            background:var(--g-forte, var(--white));color:var(--gray-900);border-radius:20px;
+            border:1px solid var(--gb, var(--gray-200));box-shadow:var(--gs-hover, var(--shadow-xl));
+            width:100%;max-width:540px;max-height:90dvh;overflow-y:auto;padding:22px;
+            -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+        }
+        [data-theme="dark"] .sup-modal-card { background:rgba(17,24,39,0.97) }
+        .sup-chat-box { display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;padding:10px 0 }
+        .sup-msg { padding:10px 12px;border-radius:12px;font-size:0.88rem;line-height:1.45;max-width:86% }
+        .sup-msg.admin { align-self:flex-start;background:rgba(37,99,235,0.12);border-left:3px solid var(--primary);color:var(--black) }
+        .sup-msg.user { align-self:flex-end;background:var(--primary);color:#fff }
+    </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
 <body>
@@ -38,21 +68,65 @@
                     </div>
                     <div style="padding:16px;border-bottom:1px solid var(--gray-200)">
                         <strong style="font-size:0.95rem">Como mudar de Cliente para Prestador?</strong>
-                        <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Vá em "Minha Conta" e altere o tipo de conta no seletor de perfil.</p>
+                        <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Vá em "Configurações" e altere o tipo de conta para profissional.</p>
                     </div>
                     <div style="padding:16px;border-bottom:1px solid var(--gray-200)">
                         <strong style="font-size:0.95rem">Como adicionar uma foto de perfil?</strong>
                         <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Acesse "Minha Conta" e clique na imagem de perfil para fazer upload de uma foto.</p>
                     </div>
                     <div style="padding:16px">
-                        <strong style="font-size:0.95rem">Como deletar minha conta?</strong>
-                        <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">Entre em contato com o suporte para solicitar a exclusão da sua conta.</p>
+                        <strong style="font-size:0.95rem">Como denunciar uma conversa ou pedir exclusão de conta?</strong>
+                        <p style="font-size:0.85rem;color:var(--gray-500);margin-top:4px">No chat você pode clicar em "🚩 Denunciar", ou enviar um relatório abaixo — ele chega direto na nossa equipe e você recebe a resposta no chat.</p>
                     </div>
                 </div>
             </div>
 
             <div style="margin-bottom:32px">
-                <h3 style="color:var(--black);margin-bottom:16px;font-size:1.1rem">Contato</h3>
+                <h3 style="color:var(--black);margin-bottom:16px;font-size:1.1rem">Reportar um Problema ao Suporte</h3>
+                <p style="font-size:0.88rem;color:var(--gray-500);margin-bottom:14px">
+                    Seu relatório chega imediatamente ao painel da administração. Quando respondermos, você recebe notificação e pode conversar conosco direto no Chat.
+                </p>
+                <div id="suporteIdentidade" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:12px;background:var(--primary-light);font-size:0.86rem;color:var(--black)"></div>
+                <form id="reportForm">
+                    <div id="camposVisitante">
+                        <div class="form-group">
+                            <label for="supNome">Seu nome</label>
+                            <input type="text" id="supNome" placeholder="Nome completo" maxlength="150">
+                        </div>
+                        <div class="form-group">
+                            <label for="supEmail">Seu e-mail para retorno</label>
+                            <input type="email" id="supEmail" placeholder="seu@email.com" maxlength="120">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="supTipo">Tipo de problema</label>
+                        <select id="supTipo" required>
+                            <option value="PROFISSIONAL_NAO_COMPARECEU">Profissional não compareceu</option>
+                            <option value="SERVICO_NAO_ENTREGUE">Serviço não entregue</option>
+                            <option value="COMPORTAMENTO_INADEQUADO">Comportamento inadequado</option>
+                            <option value="COBRANCA_INDEVIDA">Cobrança indevida</option>
+                            <option value="CONTESTACAO_SUSPENSAO">Contestação de suspensão</option>
+                            <option value="EXCLUSAO_CONTA">Exclusão ou dados da conta</option>
+                            <option value="ERRO_TECNICO">Erro técnico no site</option>
+                            <option value="OUTRO">Outro</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="supDescricao">Descreva o problema</label>
+                        <textarea id="supDescricao" rows="4" required minlength="10" maxlength="1500" placeholder="Conte com detalhes o que aconteceu (mínimo 10 caracteres)..."></textarea>
+                    </div>
+                    <div id="supErro" style="display:none;color:var(--danger);font-size:0.88rem;font-weight:600;margin-bottom:12px"></div>
+                    <button type="submit" class="btn btn-primary" id="btnEnviarRelatorio">📩 Enviar Relatório ao Suporte</button>
+                </form>
+            </div>
+
+            <div id="meusChamadosSection" style="display:none;margin-bottom:32px">
+                <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Meus Relatórios e Atendimentos</h3>
+                <div id="listaMeusChamados"></div>
+            </div>
+
+            <div>
+                <h3 style="color:var(--black);margin-bottom:16px;font-size:1.1rem">Outros Canais</h3>
                 <div style="display:flex;flex-direction:column;gap:12px">
                     <div style="display:flex;align-items:center;gap:12px;padding:16px;background:var(--gray-50);border-radius:var(--radius-sm)">
                         <span style="font-size:1.5rem">📞</span>
@@ -70,34 +144,164 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div style="margin-bottom:24px">
-                <h3 style="color:var(--black);margin-bottom:16px;font-size:1.1rem">Reportar um Problema</h3>
-                <form id="reportForm">
-                    <div class="form-group">
-                        <label>Tipo de problema</label>
-                        <select style="padding:12px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;width:100%">
-                            <option>Profissional não compareceu</option>
-                            <option>Serviço não entregue</option>
-                            <option>Comportamento inadequado</option>
-                            <option>Cobrança indevida</option>
-                            <option>Outro</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Descreva o problema</label>
-                        <textarea rows="4" placeholder="Conte o que aconteceu..." style="width:100%;padding:12px 16px;border:2px solid var(--gray-200);border-radius:var(--radius-sm);font-size:1rem;resize:vertical"></textarea>
-                    </div>
-                    <button type="button" class="btn btn-primary" onclick="alert('Relatório enviado! Em breve entraremos em contato.')">Enviar Relatório</button>
-                </form>
+    <!-- Modal rápido para ver/responder atendimento mesmo se o cadastro estiver incompleto -->
+    <div class="sup-modal-overlay" id="supChatModal" style="display:none" role="dialog" aria-modal="true">
+        <div class="sup-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+                <h3 id="supChatTitulo" style="margin:0;font-size:1.1rem">🛡️ Atendimento do Suporte</h3>
+                <button type="button" class="btn btn-outline" id="btnFecharSupModal" style="padding:6px 12px;font-size:0.82rem">Fechar</button>
             </div>
+            <div class="sup-chat-box" id="supChatMsgs"></div>
+            <form id="formRespSupLocal" style="display:flex;gap:8px;margin-top:12px">
+                <input type="text" id="supChatInput" placeholder="Responder ao suporte..." maxlength="1500" style="flex:1" required>
+                <button type="submit" class="btn btn-primary" style="padding:10px 16px">Enviar</button>
+            </form>
         </div>
     </div>
 
     <script src="/js/api.js"></script>
     <script>
-        // Ajuda é pública: o visitante (menu "Ajuda e Suporte" sem login) também precisa ler
         renderDotsMenu();
+        let contaAtual = null;
+        let chamadoAbertoModal = null;
+
+        async function iniciarAjuda() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                try {
+                    contaAtual = await contaPronta;
+                } catch (e) { contaAtual = contaLocal(); }
+            }
+            if (contaAtual && localStorage.getItem('token')) {
+                document.getElementById('camposVisitante').style.display = 'none';
+                const idEl = document.getElementById('suporteIdentidade');
+                idEl.textContent = `Enviando como ${contaAtual.name} (${contaAtual.email})`;
+                idEl.style.display = 'block';
+                document.getElementById('meusChamadosSection').style.display = 'block';
+                carregarMeusChamados();
+            } else {
+                document.getElementById('supNome').required = true;
+                document.getElementById('supEmail').required = true;
+            }
+        }
+
+        async function carregarMeusChamados() {
+            const box = document.getElementById('listaMeusChamados');
+            try {
+                const lista = await apiRequest('/suporte/meus');
+                if (!lista.length) {
+                    box.innerHTML = '<p style="color:var(--gray-400);font-size:0.88rem">Você ainda não enviou nenhum relatório.</p>';
+                    return;
+                }
+                const podeChat = contaAtual && contaAtual.cadastroCompleto !== false;
+                box.innerHTML = lista.map(c => `
+                    <div class="chamado-item">
+                        <div style="flex:1;min-width:220px">
+                            <div>
+                                <span class="chamado-pill st-${escapeHtml(c.status)}">${escapeHtml(c.statusLabel)}</span>
+                                <strong>${escapeHtml(c.tipoLabel)}</strong>
+                            </div>
+                            <div style="font-size:0.85rem;color:var(--gray-600);margin-top:4px">${escapeHtml(c.ultimaMensagem || c.descricao)}</div>
+                            <div style="font-size:0.76rem;color:var(--gray-400);margin-top:3px">Atualizado em ${new Date(c.ultimaAtualizacao || c.createdAt).toLocaleString('pt-BR')} · ${c.totalMensagens} msg(s)</div>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap">
+                            ${podeChat
+                                ? `<a class="btn btn-primary" style="padding:8px 14px;font-size:0.84rem" href="/pages/chat.html?suporte=${encodeURIComponent(c.id)}">💬 Abrir no Chat</a>`
+                                : `<button type="button" class="btn btn-primary" style="padding:8px 14px;font-size:0.84rem" data-abrir-sup="${escapeHtml(c.id)}" data-sup-titulo="${escapeHtml(c.tipoLabel)}">💬 Ver / Responder</button>`}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                box.innerHTML = '<p style="color:var(--danger);font-size:0.88rem">' + escapeHtml(err.message) + '</p>';
+            }
+        }
+
+        async function abrirModalSup(id, titulo) {
+            chamadoAbertoModal = id;
+            document.getElementById('supChatTitulo').textContent = '🛡️ ' + titulo;
+            const box = document.getElementById('supChatMsgs');
+            box.innerHTML = '<p style="color:var(--gray-400);text-align:center">Carregando...</p>';
+            document.getElementById('supChatModal').style.display = 'flex';
+            try {
+                const msgs = await apiRequest('/suporte/chamados/' + encodeURIComponent(id) + '/mensagens');
+                box.innerHTML = msgs.map(m => `
+                    <div class="sup-msg ${m.deAdmin ? 'admin' : 'user'}">
+                        <div style="font-size:0.74rem;opacity:0.8;margin-bottom:3px"><strong>${escapeHtml(m.autorNome)}</strong> · ${new Date(m.enviadaEm).toLocaleString('pt-BR')}</div>
+                        <div>${escapeHtml(m.conteudo)}</div>
+                    </div>
+                `).join('');
+                box.scrollTop = box.scrollHeight;
+            } catch (err) {
+                box.innerHTML = '<p style="color:var(--danger)">' + escapeHtml(err.message) + '</p>';
+            }
+        }
+
+        document.getElementById('listaMeusChamados').addEventListener('click', e => {
+            const btn = e.target.closest('[data-abrir-sup]');
+            if (btn) abrirModalSup(btn.dataset.abrirSup, btn.dataset.supTitulo);
+        });
+        document.getElementById('btnFecharSupModal').onclick = () => { document.getElementById('supChatModal').style.display = 'none'; };
+        document.getElementById('supChatModal').addEventListener('click', e => {
+            if (e.target.id === 'supChatModal') document.getElementById('supChatModal').style.display = 'none';
+        });
+        document.getElementById('formRespSupLocal').addEventListener('submit', async e => {
+            e.preventDefault();
+            if (!chamadoAbertoModal) return;
+            const inp = document.getElementById('supChatInput');
+            const conteudo = inp.value.trim();
+            if (!conteudo) return;
+            try {
+                await apiRequest('/suporte/chamados/' + encodeURIComponent(chamadoAbertoModal) + '/mensagens', {
+                    method: 'POST',
+                    body: JSON.stringify({ conteudo })
+                });
+                inp.value = '';
+                await abrirModalSup(chamadoAbertoModal, document.getElementById('supChatTitulo').textContent.replace('🛡️ ', ''));
+                carregarMeusChamados();
+            } catch (err) {
+                mostrarErroDeAcao(err);
+            }
+        });
+
+        document.getElementById('reportForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const errEl = document.getElementById('supErro');
+            const btn = document.getElementById('btnEnviarRelatorio');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+
+            const payload = {
+                tipo: document.getElementById('supTipo').value,
+                descricao: document.getElementById('supDescricao').value.trim()
+            };
+            if (!contaAtual || !localStorage.getItem('token')) {
+                payload.nome = document.getElementById('supNome').value.trim();
+                payload.email = document.getElementById('supEmail').value.trim();
+            }
+
+            try {
+                await apiRequest('/suporte/chamados', {
+                    method: 'POST',
+                    skipAuthRedirect: true,
+                    body: JSON.stringify(payload)
+                });
+                document.getElementById('supDescricao').value = '';
+                mostrarPopup('📩 Relatório enviado!', 'Sua solicitação já chegou aos administradores. Assim que respondermos você será notificado.');
+                if (contaAtual && localStorage.getItem('token')) carregarMeusChamados();
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '📩 Enviar Relatório ao Suporte';
+            }
+        });
+
+        iniciarAjuda();
     </script>
 </body>
 </html>

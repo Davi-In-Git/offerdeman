@@ -31,6 +31,7 @@ public class PropostaService {
     private final ReviewRepository reviewRepository;
     private final NotificationService notificationService;
     private final CadastroService cadastroService;
+    private final FiltroOfensasService filtroOfensasService;
 
     @Transactional
     public PropostaResponseDTO criar(UUID pedidoId, PropostaRequestDTO dto, User prestadorUser) {
@@ -61,6 +62,7 @@ public class PropostaService {
         if (propostaRepository.existsByPedidoAndPrestador(pedido, prestador)) {
             throw new BusinessException("Você já enviou uma proposta para este pedido");
         }
+        filtroOfensasService.validarTextoPublico(dto.getMensagem());
 
         Proposta proposta = Proposta.builder()
             .pedido(pedido)
@@ -101,7 +103,8 @@ public class PropostaService {
     public PropostaResponseDTO aceitar(UUID propostaId, User user) {
         Proposta proposta = propostaRepository.findById(propostaId)
             .orElseThrow(() -> new ResourceNotFoundException("Proposta", "id", propostaId));
-        Pedido pedido = proposta.getPedido();
+        Pedido pedido = pedidoRepository.findByIdWithLock(proposta.getPedido().getId())
+            .orElseThrow(() -> new ResourceNotFoundException("Pedido", "id", proposta.getPedido().getId()));
 
         if (!pedido.getCliente().getId().equals(user.getId())) {
             throw new BusinessException("Apenas o cliente que abriu o pedido pode aceitar uma proposta");

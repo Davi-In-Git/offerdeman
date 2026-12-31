@@ -4,10 +4,12 @@ import com.offerdeman.dto.ConversationResponseDTO;
 import com.offerdeman.exception.BusinessException;
 import com.offerdeman.exception.ResourceNotFoundException;
 import com.offerdeman.model.Conversation;
+import com.offerdeman.model.DenunciaConversa;
 import com.offerdeman.model.Message;
 import com.offerdeman.model.Prestador;
 import com.offerdeman.model.User;
 import com.offerdeman.repository.ConversationRepository;
+import com.offerdeman.repository.DenunciaConversaRepository;
 import com.offerdeman.repository.MessageRepository;
 import com.offerdeman.repository.PrestadorRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class ConversationService {
     private final ConversationRepository conversationRepository;
     private final PrestadorRepository prestadorRepository;
     private final MessageRepository messageRepository;
+    private final DenunciaConversaRepository denunciaRepository;
     private final CadastroService cadastroService;
 
     @Transactional
@@ -79,6 +82,18 @@ public class ConversationService {
             c.getPrestador().getUsuario().getId().equals(user.getId());
         if (!isParticipante) {
             throw new BusinessException("Você não pode deletar esta conversa");
+        }
+
+        // Anti-trapaça: impede apagar as provas de uma conversa que está sob denúncia em aberto
+        List<DenunciaConversa> denuncias = denunciaRepository.findByConversation(c);
+        boolean temAberta = denuncias.stream().anyMatch(d ->
+            d.getStatus() == DenunciaConversa.Status.ABERTA || d.getStatus() == DenunciaConversa.Status.EM_ANALISE);
+        if (temAberta) {
+            throw new BusinessException("Esta conversa está em análise pela moderação e não pode ser excluída no momento");
+        }
+        for (DenunciaConversa d : denuncias) {
+            d.setConversation(null);
+            denunciaRepository.save(d);
         }
 
         messageRepository.deleteByConversation(c);

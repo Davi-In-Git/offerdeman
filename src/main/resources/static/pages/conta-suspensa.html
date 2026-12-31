@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conta Suspensa - OfferDeman</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .susp-card {
+            max-width: 560px; margin: 36px auto; text-align: center;
+            border: 2px solid rgba(220, 38, 38, 0.48) !important;
+            box-shadow: 0 20px 50px rgba(220, 38, 38, 0.16) !important;
+        }
+        .susp-badge {
+            display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px;
+            border-radius: 99px; background: rgba(220, 38, 38, 0.14); color: var(--danger);
+            font-weight: 800; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em;
+            margin-bottom: 14px;
+        }
+        .susp-box {
+            text-align: left; padding: 16px 18px; border-radius: 16px; margin: 16px 0;
+            background: var(--g-forte, var(--gray-50)); border: 1px solid var(--g-contorno, var(--gray-200));
+            line-height: 1.55; font-size: 0.94rem;
+        }
+        .susp-box-row { margin-bottom: 10px }
+        .susp-box-row:last-child { margin-bottom: 0 }
+        .susp-lbl { display: block; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-500); margin-bottom: 2px }
+        .susp-val { color: var(--black); font-weight: 700 }
+        .susp-tempo {
+            display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 99px;
+            background: rgba(245, 158, 11, 0.18); color: #92400e; font-size: 0.84rem; font-weight: 700;
+        }
+        [data-theme="dark"] .susp-tempo { color: #fde68a; background: rgba(245, 158, 11, 0.22); }
+        .susp-acoes { display: flex; flex-direction: column; gap: 10px; margin-top: 20px }
+    </style>
+<script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
+</head>
+<body>
+    <header>
+        <a href="/" class="home-btn" title="Início">🏠</a>
+        <a href="/" class="logo"><span>Offer</span>deman</a>
+        <nav>
+            <a href="/pages/ajuda.html">Suporte</a>
+            <a href="/pages/login.html">Entrar</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card susp-card">
+            <div class="susp-badge">🚫 Acesso Bloqueado Temporariamente</div>
+            <h1 style="margin:0 0 8px;font-size:1.55rem;color:var(--danger)">Você foi suspenso da plataforma</h1>
+            <p style="margin:0 0 14px;color:var(--gray-600);font-size:0.93rem;line-height:1.5">
+                Enquanto durar a suspensão, sua conta permanece bloqueada e não pode enviar mensagens, fazer agendamentos, receber propostas ou acessar o painel.
+            </p>
+
+            <div class="susp-box">
+                <div class="susp-box-row">
+                    <span class="susp-lbl">Motivo informado pela moderação</span>
+                    <div class="susp-val" id="suspMotivo">Violação das regras de segurança e convivência da plataforma.</div>
+                </div>
+                <div class="susp-box-row">
+                    <span class="susp-lbl">Quando sua conta será liberada</span>
+                    <div class="susp-val" id="suspLiberacao">Consulte a equipe de suporte</div>
+                    <div class="susp-tempo" id="suspRestante" style="display:none"></div>
+                </div>
+            </div>
+
+            <p style="font-size:0.86rem;color:var(--gray-500);line-height:1.5;margin:12px 0 14px">
+                Acredita que houve um engano ou deseja contestar a suspensão? Envie sua contestação diretamente para a equipe de administração abaixo:
+            </p>
+
+            <form id="formContestacao" style="text-align:left;margin-top:8px">
+                <div class="form-group">
+                    <label for="contNome">Seu nome</label>
+                    <input type="text" id="contNome" required maxlength="150" placeholder="Seu nome completo">
+                </div>
+                <div class="form-group">
+                    <label for="contEmail">E-mail da conta suspensa</label>
+                    <input type="email" id="contEmail" required maxlength="120" placeholder="seu@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="contTexto">Explique sua contestação</label>
+                    <textarea id="contTexto" rows="3" required minlength="10" maxlength="1500" placeholder="Conte por que solicita a revisão da suspensão..."></textarea>
+                </div>
+                <div id="contErro" style="display:none;color:var(--danger);font-size:0.85rem;font-weight:600;margin-bottom:10px"></div>
+                <button type="submit" class="btn btn-primary" id="btnEnviarContestacao" style="width:100%">📩 Enviar contestação ao Suporte</button>
+            </form>
+
+            <div class="susp-acoes">
+                <a class="btn btn-outline" id="btnContatoSuporte" href="mailto:suporte@offerdeman.com.br?subject=Revis%C3%A3o%20de%20Suspens%C3%A3o%20de%20Conta%20-%20OfferDeman">✉️ Enviar por e-mail (suporte@offerdeman.com.br)</a>
+                <a class="btn btn-outline" href="/">Voltar para a página inicial</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script>
+        renderDotsMenu();
+        (function carregarInfoSuspensao() {
+            let info = null;
+            try { info = JSON.parse(sessionStorage.getItem('contaSuspensaInfo') || 'null'); } catch (e) {}
+            if (!info) return;
+
+            if (info.motivo) {
+                document.getElementById('suspMotivo').textContent = info.motivo;
+            }
+            if (info.suspensoAteFormatado) {
+                document.getElementById('suspLiberacao').textContent = 'Liberação automática em ' + info.suspensoAteFormatado + ' (horário de Brasília)';
+            }
+            if (info.tempoRestante) {
+                const el = document.getElementById('suspRestante');
+                el.textContent = '⏳ Tempo restante: ' + info.tempoRestante;
+                el.style.display = 'inline-block';
+            }
+            if (info.suporteEmail) {
+                const email = String(info.suporteEmail).trim();
+                const link = document.getElementById('btnContatoSuporte');
+                link.href = 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent('Revisão de Suspensão de Conta - OfferDeman');
+                link.textContent = '✉️ Enviar por e-mail (' + email + ')';
+            }
+        })();
+
+        document.getElementById('formContestacao').addEventListener('submit', async e => {
+            e.preventDefault();
+            const errEl = document.getElementById('contErro');
+            const btn = document.getElementById('btnEnviarContestacao');
+            errEl.style.display = 'none';
+            btn.disabled = true;
+            btn.textContent = 'Enviando...';
+            try {
+                await apiRequest('/suporte/chamados', {
+                    method: 'POST',
+                    skipAuthRedirect: true,
+                    body: JSON.stringify({
+                        tipo: 'CONTESTACAO_SUSPENSAO',
+                        nome: document.getElementById('contNome').value.trim(),
+                        email: document.getElementById('contEmail').value.trim(),
+                        descricao: document.getElementById('contTexto').value.trim()
+                    })
+                });
+                document.getElementById('contTexto').value = '';
+                mostrarPopup('📩 Contestação enviada!', 'Os administradores receberam sua solicitação e irão analisar sua conta.');
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '📩 Enviar contestação ao Suporte';
+            }
+        });
+    </script>
+</body>
+</html>

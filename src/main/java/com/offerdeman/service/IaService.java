@@ -206,6 +206,78 @@ public class IaService {
             case "técnico de eletrodomésticos":
                 return "Conserto e manutenção de geladeiras, máquinas de lavar, micro-ondas e outros eletrodomésticos, "
                     + "com diagnóstico claro antes do serviço.";
+            case "chaveiro":
+                return "Abertura de portas e veículos, troca e instalação de fechaduras comuns e digitais e cópias de chaves, "
+                    + "com atendimento ágil e seguro.";
+            case "desentupidor":
+                return "Desentupimento de pias, ralos, vasos sanitários, caixas de gordura e tubulações de esgoto "
+                    + "sem quebra-quebra desnecessário.";
+            case "técnico de ar-condicionado":
+                return "Instalação, limpeza completa, recarga de gás e manutenção de aparelhos split e janela, "
+                    + "preservando a garantia e a eficiência do equipamento.";
+            case "telhadista e calheiro":
+                return "Reparo de goteiras, troca de telhas quebradas, instalação e limpeza de calhas e rufos "
+                    + "para proteger o imóvel contra chuvas.";
+            case "impermeabilizador":
+                return "Tratamento de infiltrações, umidade e vazamentos em lajes, telhados, banheiros e paredes "
+                    + "com produtos de alta durabilidade.";
+            case "técnico de portão e interfone":
+                return "Instalação e conserto de motores de portão eletrônico, controles, travas elétricas e interfones "
+                    + "residenciais e de condomínios.";
+            case "técnico de câmeras e alarmes":
+                return "Instalação e manutenção de câmeras CFTV, alarmes, sensores e cercas elétricas, "
+                    + "com acesso configurado no celular.";
+            case "montador de móveis":
+                return "Montagem e desmontagem de guarda-roupas, armários, camas, racks e móveis planejados "
+                    + "com nivelamento preciso e cuidado no acabamento.";
+            case "marceneiro":
+                return "Conserto e ajuste de portas, gavetas, dobradiças, armários e móveis sob medida "
+                    + "com acabamento limpo e resistente.";
+            case "serralheiro":
+                return "Soldas, reparos e fabricação de portões, grades, corrimãos e estruturas metálicas "
+                    + "com foco em resistência e segurança.";
+            case "vidraceiro":
+                return "Instalação e manutenção de box de banheiro, janelas, portas de vidro temperado e espelhos "
+                    + "com vedação segura e acabamento fino.";
+            case "gesseiro / drywall":
+                return "Instalação e reparo de forros, paredes em drywall, sancas e molduras de gesso "
+                    + "com nivelamento limpo e pronto para pintura.";
+            case "azulejista":
+                return "Assentamento e reparo de pisos, porcelanatos, azulejos e rejuntes em cozinhas, banheiros e áreas externas "
+                    + "com alinhamento preciso.";
+            case "redes de proteção e persianas":
+                return "Instalação de redes de proteção para janelas e sacadas, além de cortinas e persianas "
+                    + "com fixação reforçada para crianças e pets.";
+            case "higienização de estofados":
+                return "Limpeza profunda e impermeabilização de sofás, colchões, poltronas e tapetes "
+                    + "para remover manchas, odores e ácaros.";
+            case "limpeza de caixa d'água":
+                return "Lavagem, esgotamento e desinfecção de caixas d'água e reservatórios "
+                    + "seguindo boas práticas de higiene para água limpa e segura.";
+            case "limpeza pós-obra":
+                return "Limpeza pesada após reformas e construções, removendo respingos de tinta, cimento, rejunte e poeira fina "
+                    + "para deixar o imóvel pronto para uso.";
+            case "jardineiro e podador":
+                return "Corte de grama, poda de árvores e arbustos, limpeza de quintal e manutenção de jardins "
+                    + "com recolhimento dos resíduos.";
+            case "técnico de informática e wi-fi":
+                return "Formatação, manutenção de computadores e notebooks, melhoria de sinal Wi-Fi e configuração de roteadores "
+                    + "com explicação clara do serviço.";
+            case "técnico de celular":
+                return "Troca de tela, bateria, conector de carga e diagnóstico de smartphones e tablets "
+                    + "com peças de qualidade e transparência.";
+            case "frete e mudanças":
+                return "Transporte de móveis, eletrodomésticos, carretos rápidos e mudanças completas "
+                    + "com cuidado na carga, proteção e pontualidade.";
+            case "mecânico / socorro automotivo":
+                return "Atendimento rápido para panes elétricas, bateria descarregada, revisões e pequenos reparos automotivos "
+                    + "com diagnóstico honesto.";
+            case "costureira":
+                return "Bainhas, ajustes de roupas, troca de zíperes, reparos em peças delicadas e costura sob medida "
+                    + "com acabamento caprichado.";
+            case "churrasqueiro":
+                return "Preparo completo de churrascos para confraternizações e eventos em casa, "
+                    + "cuidando do ponto das carnes, organização e limpeza da churrasqueira.";
             default:
                 return "Serviço realizado com qualidade, pontualidade e preço justo, sempre priorizando a satisfação do cliente.";
         }

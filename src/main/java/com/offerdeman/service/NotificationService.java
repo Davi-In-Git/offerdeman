@@ -5,6 +5,8 @@ import com.offerdeman.exception.BusinessException;
 import com.offerdeman.exception.ResourceNotFoundException;
 import com.offerdeman.model.Notification;
 import com.offerdeman.model.User;
+import com.offerdeman.repository.ChamadoSuporteRepository;
+import com.offerdeman.repository.ConversationRepository;
 import com.offerdeman.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,7 +20,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NotificationService {
 
+    // Mesmos começos de link usados por MessageService e SuporteService ao criar o aviso
+    private static final String LINK_CONVERSA = "/pages/chat.html?conversa=";
+    private static final String LINK_SUPORTE = "/pages/chat.html?suporte=";
+
     private final NotificationRepository notificationRepository;
+    private final ConversationRepository conversationRepository;
+    private final ChamadoSuporteRepository chamadoSuporteRepository;
 
     @Transactional
     public void criar(User usuario, String tipo, String mensagem, String link) {
@@ -41,6 +49,29 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public long naoLidas(User usuario) {
         return notificationRepository.countByUsuarioAndLidaFalse(usuario);
+    }
+
+    /**
+     * Número no ícone do Chat: quantas conversas (não mensagens) têm aviso não lido, contando as do suporte.
+     * Conversa excluída não conta: não haveria como abri-la para o número sumir.
+     */
+    @Transactional(readOnly = true)
+    public long conversasNovas(User usuario) {
+        return idsNaoLidos(usuario, LINK_CONVERSA).stream().filter(conversationRepository::existsById).count()
+            + idsNaoLidos(usuario, LINK_SUPORTE).stream().filter(chamadoSuporteRepository::existsById).count();
+    }
+
+    private List<UUID> idsNaoLidos(User usuario, String inicioDoLink) {
+        return notificationRepository.linksNaoLidosQueComecamCom(usuario, inicioDoLink + "%").stream()
+            .map(link -> UUID.fromString(link.substring(inicioDoLink.length())))
+            .toList();
+    }
+
+    /** A pessoa abriu a conversa (ou o atendimento do suporte): todos os avisos dela ficam lidos. */
+    @Transactional
+    public void marcarConversaLida(UUID conversaId, User usuario) {
+        notificationRepository.findByUsuarioAndLidaFalseAndLinkIn(usuario,
+            List.of(LINK_CONVERSA + conversaId, LINK_SUPORTE + conversaId)).forEach(n -> n.setLida(true));
     }
 
     @Transactional

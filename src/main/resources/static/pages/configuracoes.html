@@ -79,6 +79,15 @@
                 </div>
             </div>
 
+            <div id="segurancaSection" style="margin-bottom:32px">
+                <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Segurança</h3>
+                <a href="/pages/meus-dispositivos.html" class="linha-opcao">
+                    <span class="linha-icone" aria-hidden="true">💻</span>
+                    <span class="linha-textos"><strong>Meus dispositivos</strong><small>Veja os dispositivos conectados à sua conta.</small></span>
+                    <span class="linha-seta" aria-hidden="true">›</span>
+                </a>
+            </div>
+
             <div style="margin-bottom:32px">
                 <h3 style="color:var(--black);margin-bottom:12px;font-size:1.1rem">Aparência</h3>
                 <div class="form-group">
@@ -120,7 +129,7 @@
         // Visitante (sem login): só a aparência; as partes da conta ficam escondidas
         if (!user) {
             document.getElementById('visitanteAviso').style.display = 'block';
-            ['notifSection', 'privacySection', 'salvarBtn'].forEach(id => document.getElementById(id).style.display = 'none');
+            ['notifSection', 'privacySection', 'segurancaSection', 'salvarBtn'].forEach(id => document.getElementById(id).style.display = 'none');
         } else if (user.role === 'Cliente') {
             document.getElementById('becomePrestadorSection').style.display = 'block';
             document.getElementById('privacySection').style.display = 'none';
@@ -157,7 +166,7 @@
                     window.location.href = '/pages/completar-perfil.html';
                 }
             } catch (err) {
-                alert(err.message);
+                avisar(err.message);
                 btn.textContent = 'Começar';
                 btn.disabled = false;
             }

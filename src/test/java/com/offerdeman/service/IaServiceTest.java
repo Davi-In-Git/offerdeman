@@ -79,4 +79,18 @@ class IaServiceTest {
         assertThat(gerarPrestador("DIARISTA", "Taguatinga (toda a região), Águas Claras", ""))
             .contains("Taguatinga (toda a região), Águas Claras");
     }
+
+    @Test
+    void todosOsServicosTemTextoEspecificoENaoRepetem() {
+        for (com.offerdeman.model.Prestador.Categoria cat : com.offerdeman.model.Prestador.Categoria.values()) {
+            String primeira = gerarPrestador(cat.name(), "Todo o Distrito Federal", "");
+            String segunda = gerarPrestador(cat.name(), "Todo o Distrito Federal", primeira);
+            assertThat(primeira)
+                .as("Serviço %s deve ter texto específico (não genérico)", cat.name())
+                .doesNotContain("sempre priorizando a satisfação do cliente");
+            assertThat(segunda)
+                .as("Serviço %s não deve duplicar texto ao gerar novamente", cat.name())
+                .isEqualTo(primeira);
+        }
+    }
 }

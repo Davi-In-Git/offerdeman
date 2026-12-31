@@ -27,6 +27,7 @@ public class ReviewService {
     private final PrestadorRepository prestadorRepository;
     private final AgendamentoRepository agendamentoRepository;
     private final NotificationService notificationService;
+    private final FiltroOfensasService filtroOfensasService;
 
     @Transactional(readOnly = true)
     public List<ReviewResponseDTO> listarPorPrestador(UUID prestadorId) {
@@ -73,6 +74,7 @@ public class ReviewService {
 
         String comentario = dto.getComment() == null ? null : dto.getComment().trim();
         if (comentario != null && comentario.isEmpty()) comentario = null;
+        if (comentario != null) filtroOfensasService.validarTextoPublico(comentario);
 
         Review review = reviewRepository.save(Review.builder()
             .prestador(agendamento.getPrestador())

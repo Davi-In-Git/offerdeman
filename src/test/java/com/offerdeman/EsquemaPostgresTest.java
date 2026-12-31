@@ -1,15 +1,21 @@
 package com.offerdeman;
 
+import com.offerdeman.model.AdminAuditLog;
 import com.offerdeman.model.Agendamento;
+import com.offerdeman.model.ChamadoSuporte;
 import com.offerdeman.model.Conversation;
 import com.offerdeman.model.ConversoresDeEnum;
+import com.offerdeman.model.DenunciaConversa;
 import com.offerdeman.model.DisponibilidadePrestador;
+import com.offerdeman.model.Favorito;
+import com.offerdeman.model.MensagemSuporte;
 import com.offerdeman.model.Message;
 import com.offerdeman.model.Notification;
 import com.offerdeman.model.Pedido;
 import com.offerdeman.model.Prestador;
 import com.offerdeman.model.Proposta;
 import com.offerdeman.model.Review;
+import com.offerdeman.model.SessaoDispositivo;
 import com.offerdeman.model.User;
 import com.offerdeman.model.VideoCall;
 import jakarta.persistence.Converter;
@@ -43,9 +49,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class EsquemaPostgresTest {
 
-    static final List<Class<?>> ENTIDADES = List.of(Agendamento.class, Conversation.class,
-        DisponibilidadePrestador.class, Message.class, Notification.class, Pedido.class, Prestador.class,
-        Proposta.class, Review.class, User.class, VideoCall.class);
+    static final List<Class<?>> ENTIDADES = List.of(AdminAuditLog.class, Agendamento.class, ChamadoSuporte.class,
+        Conversation.class, DenunciaConversa.class, DisponibilidadePrestador.class, Favorito.class,
+        MensagemSuporte.class, Message.class, Notification.class, Pedido.class, Prestador.class, Proposta.class,
+        Review.class, SessaoDispositivo.class, User.class, VideoCall.class);
 
     static StandardServiceRegistry registro;
     static String ddl;
@@ -90,6 +97,11 @@ class EsquemaPostgresTest {
         // "BINARY(16)" (usado no Spring Boot 2) nem existe no Postgres: o perfil prod não criava as tabelas
         assertFalse(ddl.contains("binary"), ddl);
         assertTrue(Pattern.compile("create table users \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
+        assertTrue(Pattern.compile("create table favoritos \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
+        assertTrue(Pattern.compile("create table admin_audit_logs \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
+        assertTrue(Pattern.compile("create table denuncias_conversa \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
+        assertTrue(Pattern.compile("create table chamados_suporte \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
+        assertTrue(Pattern.compile("create table mensagens_suporte \\(\\s*id uuid not null").matcher(ddl).find(), ddl);
         assertTrue(Pattern.compile("prestador_id uuid not null").matcher(ddl).find(), ddl);
     }
 

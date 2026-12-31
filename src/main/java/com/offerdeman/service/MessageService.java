@@ -27,6 +27,7 @@ public class MessageService {
     private final NotificationService notificationService;
     private final CadastroService cadastroService;
     private final ChatSafetyService chatSafetyService;
+    private final FiltroOfensasService filtroOfensasService;
 
     @Transactional
     public MessageResponseDTO enviar(UUID conversationId, MessageRequestDTO dto, User sender) {
@@ -42,16 +43,20 @@ public class MessageService {
         // Vale para a conta, não para o "lado": um profissional incompleto também não escreve nas conversas
         // de quando era cliente.
         cadastroService.exigirCompleto(sender);
+        filtroOfensasService.validarMensagemChat(dto.getContent());
 
+        LocalDateTime agora = AntiFuroRegras.agora();
         Message message = Message.builder()
             .conversation(conversation)
             .sender(sender)
             .content(dto.getContent())
-            .timestamp(LocalDateTime.now())
+            .timestamp(agora)
             .alerta(chatSafetyService.analisar(dto.getContent()))
             .build();
 
         MessageResponseDTO responseDTO = toResponseDTO(messageRepository.save(message));
+        conversation.setUpdatedAt(agora);
+        conversationRepository.save(conversation);
 
         User destinatario = sender.getId().equals(conversation.getCliente().getId())
             ? conversation.getPrestador().getUsuario()

@@ -1,5 +1,53 @@
 const API_BASE = '/api';
 
+/* ===== Voltar a página para o ponto exato onde a pessoa estava =====
+   O conteúdo chega depois (fetch), então o navegador tentava voltar com a página ainda curta e parava no topo.
+   Aqui a posição de cada visita fica no sessionStorage e é reaplicada enquanto a página cresce, até assentar
+   ou até a pessoa mexer na rolagem. Páginas com filtros também guardam o que estava escolhido:
+     aoSairGuardar(() => ({ mes: 5 }))   e, ao abrir,   estadoAoVoltar()?.mes   (null se não veio do "voltar"). */
+const VISITA_CHAVE = 'od-visita:' + (window.navigation?.currentEntry?.key || location.pathname + location.search);
+const TIPO_NAVEGACAO = performance.getEntriesByType('navigation')[0]?.type;
+let visitaGuardada = null;
+if (TIPO_NAVEGACAO === 'back_forward' || TIPO_NAVEGACAO === 'reload') {
+    try { visitaGuardada = JSON.parse(sessionStorage.getItem(VISITA_CHAVE)); } catch (e) { /* começa do topo */ }
+}
+let rolagemAlvo = visitaGuardada ? visitaGuardada.y : null; // não nulo = ainda voltando para o lugar
+let coletarEstado = () => null;
+
+function aoSairGuardar(fn) { coletarEstado = fn; }
+function estadoAoVoltar() { return TIPO_NAVEGACAO === 'back_forward' && visitaGuardada ? visitaGuardada.estado : null; }
+
+window.addEventListener('pagehide', () => {
+    try {
+        sessionStorage.setItem(VISITA_CHAVE, JSON.stringify({ y: rolagemAlvo ?? window.scrollY, estado: coletarEstado() }));
+    } catch (e) { /* sem espaço: só não volta para o lugar */ }
+});
+
+if (rolagemAlvo !== null) {
+    history.scrollRestoration = 'manual';
+    const PRAZO_MS = 15000, ASSENTOU_MS = 2500; // prazo folgado: a primeira resposta do servidor pode demorar
+    const gestos = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    let quieto = null;
+    const aplicar = () => {
+        if (rolagemAlvo === null) return;
+        window.scrollTo({ top: rolagemAlvo, behavior: 'instant' });
+        clearTimeout(quieto);
+        if (Math.abs(window.scrollY - rolagemAlvo) <= 1) quieto = setTimeout(terminar, ASSENTOU_MS);
+    };
+    const observador = new ResizeObserver(aplicar);
+    const terminar = () => {
+        rolagemAlvo = null;
+        history.scrollRestoration = 'auto';
+        observador.disconnect();
+        clearTimeout(quieto);
+        gestos.forEach(g => window.removeEventListener(g, terminar, true));
+    };
+    gestos.forEach(g => window.addEventListener(g, terminar, { capture: true, passive: true }));
+    observador.observe(document.body);
+    aplicar();
+    setTimeout(terminar, PRAZO_MS);
+}
+
 function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('theme', theme);
@@ -10,7 +58,31 @@ function initTheme() {
     applyTheme(saved);
 }
 
+// ── Detecção automática de dispositivo (mobile / tablet / desktop + touch) ──
+// Permite adaptar animações, blur, espaçamentos e interação para celular com fluidez real.
+function atualizarDispositivo() {
+    const w = window.innerWidth || document.documentElement.clientWidth || 1024;
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const touch = coarse || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    const device = (w <= 768 || (coarse && w <= 900)) ? 'mobile' : (w <= 1024 ? 'tablet' : 'desktop');
+    document.documentElement.dataset.device = device;
+    document.documentElement.dataset.touch = touch ? 'true' : 'false';
+    return device;
+}
+function ehMobile() {
+    return document.documentElement.dataset.device === 'mobile';
+}
+function sistemaDispositivo() {
+    return {
+        device: document.documentElement.dataset.device || atualizarDispositivo(),
+        touch: document.documentElement.dataset.touch === 'true'
+    };
+}
+
 initTheme();
+atualizarDispositivo();
+window.addEventListener('resize', atualizarDispositivo, { passive: true });
+window.addEventListener('orientationchange', () => setTimeout(atualizarDispositivo, 120), { passive: true });
 
 async function apiRequest(endpoint, options = {}) {
     const token = localStorage.getItem('token');
@@ -20,12 +92,26 @@ async function apiRequest(endpoint, options = {}) {
     const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
 
     if (res.status === 401 || res.status === 403) {
+        const body = await res.json().catch(() => null);
+        if (body && body.codigo === 'CONTA_SUSPENSA') {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            sessionStorage.removeItem('adminCienciaOk');
+            try { sessionStorage.setItem('contaSuspensaInfo', JSON.stringify(body)); } catch (e) {}
+            if (!location.pathname.endsWith('/conta-suspensa.html') && !options.skipAuthRedirect) {
+                window.location.href = '/pages/conta-suspensa.html';
+            }
+            const falhaSusp = new Error(body.message || 'Sua conta foi suspensa da plataforma');
+            falhaSusp.codigo = 'CONTA_SUSPENSA';
+            falhaSusp.suspensao = body;
+            throw falhaSusp;
+        }
         if (!options.skipAuthRedirect) {
             localStorage.removeItem('token');
             localStorage.removeItem('user');
             window.location.href = '/pages/login.html';
         }
-        throw new Error('Sessão expirada');
+        throw new Error((body && body.message) || 'Sessão expirada');
     }
 
     if (!res.ok) {
@@ -113,24 +199,56 @@ async function preencherMenuExplorar() {
     } catch (err) { /* mantém a lista fixa do HTML */ }
 }
 
-// Atalhos de serviço da página inicial e do painel (elementos com data-atalhos-servicos): troca os
-// botões fixos do HTML pelos serviços em destaque atuais. Se o pedido falhar, ficam os botões fixos.
+// Atalhos de serviço da página inicial e do painel (elementos com data-atalhos-servicos): monta a esteira
+// horizontal em linha única rolando devagar para a direita com todos os serviços (sem poluir a tela).
+// Se o pedido falhar, ficam os botões fixos do HTML.
 document.addEventListener('DOMContentLoaded', async () => {
     const caixas = document.querySelectorAll('[data-atalhos-servicos]');
     if (!caixas.length) return;
     try {
-        const categorias = (await carregarCategorias()).filter(c => c.destaque);
+        const categorias = await carregarCategorias();
+        if (!categorias.length) return;
         caixas.forEach(caixa => {
-            const modelo = caixa.querySelector('a');
+            const montarGrupo = (clone) => {
+                const grupo = document.createElement('div');
+                grupo.className = 'servicos-grupo';
+                if (clone) grupo.setAttribute('aria-hidden', 'true');
+                categorias.forEach(c => {
+                    const a = document.createElement('a');
+                    a.href = '/pages/explorar.html?categoria=' + encodeURIComponent(c.value);
+                    a.className = 'categoria-btn';
+                    if (clone) a.tabIndex = -1;
+                    const ic = document.createElement('span');
+                    ic.className = 'cat-icone';
+                    ic.setAttribute('aria-hidden', 'true');
+                    ic.textContent = c.icone;
+                    const lb = document.createElement('span');
+                    lb.textContent = c.label;
+                    a.append(ic, lb);
+                    grupo.appendChild(a);
+                });
+                return grupo;
+            };
+
             caixa.innerHTML = '';
-            categorias.forEach(c => {
-                const a = document.createElement('a');
-                a.href = '/pages/prestadores.html?categoria=' + encodeURIComponent(c.value);
-                a.className = 'categoria-btn';
-                if (modelo && modelo.getAttribute('style')) a.setAttribute('style', modelo.getAttribute('style'));
-                a.textContent = (caixa.hasAttribute('data-com-icone') ? c.icone + ' ' : '') + c.label;
-                caixa.appendChild(a);
-            });
+            caixa.classList.add('servicos-marquee');
+            const pista = document.createElement('div');
+            pista.className = 'servicos-track';
+            pista.append(montarGrupo(false), montarGrupo(true));
+            caixa.appendChild(pista);
+
+            // No celular, tocar pausa brevemente para facilitar o clique em qualquer chip
+            let pausaTimer = null;
+            caixa.addEventListener('touchstart', () => {
+                clearTimeout(pausaTimer);
+                caixa.classList.add('pausado');
+            }, { passive: true });
+            const soltar = () => {
+                clearTimeout(pausaTimer);
+                pausaTimer = setTimeout(() => caixa.classList.remove('pausado'), 1200);
+            };
+            caixa.addEventListener('touchend', soltar, { passive: true });
+            caixa.addEventListener('touchcancel', soltar, { passive: true });
         });
     } catch (err) { /* mantém os botões fixos do HTML */ }
 });
@@ -313,7 +431,7 @@ function renderAvisoLocal(elementId) {
     if (!token || !user) {
         html = '👋 Você está vendo todos os profissionais. <a href="/pages/register.html">Crie sua conta</a> para ver quem atende na sua região.';
     } else if (user.role === 'Cliente' && user.regiaoLabel) {
-        html = '📍 Mostrando só os profissionais que atendem <strong>' + user.regiaoLabel + '</strong>. <a href="/pages/meu-perfil.html">Alterar meu local</a>';
+        html = '📍 Mostrando só os profissionais que atendem <strong>' + escapeHtml(user.regiaoLabel) + '</strong>. <a href="/pages/meu-perfil.html">Alterar meu local</a>';
     } else if (user.role === 'Cliente') {
         html = '📍 Informe onde você mora para ver só os profissionais que atendem o seu local. <a href="/pages/meu-perfil.html">Informar agora</a>';
     }
@@ -323,8 +441,13 @@ function renderAvisoLocal(elementId) {
 }
 
 function logout() {
+    // Encerra a sessão também no servidor. keepalive: o pedido termina mesmo com a página já saindo
+    const token = localStorage.getItem('token');
+    if (token) fetch(API_BASE + '/auth/logout', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + token } })
+        .catch(() => { /* sem rede: sai daqui do mesmo jeito, e a sessão vence sozinha */ });
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    sessionStorage.removeItem('adminCienciaOk');
     window.location.href = '/';
 }
 
@@ -345,6 +468,9 @@ function renderDotsMenu() {
                     <div class="dd-email">${escapeHtml(user.email || '')}</div>
                 </div>
                 <a href="/pages/meu-perfil.html" class="dropdown-item">👤 Minha Conta</a>
+                ${user.role === 'ROLE_ADMIN'
+                    ? '<a href="/pages/admin.html" class="dropdown-item">🛡️ Painel Master Admin</a>'
+                    : '<a href="/pages/dashboard.html" class="dropdown-item">📊 Meu Painel</a>'}
                 ${user.role === 'Cliente' ? '<a href="/pages/minha-equipe.html" class="dropdown-item">❤️ Minha equipe</a>' : ''}
                 <a href="/pages/configuracoes.html" class="dropdown-item">⚙️ Configurações</a>
                 <a href="/pages/notificacoes.html" class="dropdown-item">🔔 Notificações</a>
@@ -414,18 +540,57 @@ function renderNotifBell() {
     bell.appendChild(badge);
     nav.insertBefore(bell, nav.firstChild);
 
-    async function atualizarContador() {
+    let ultimoTotal = 0;
+    atualizarContador = async () => {
+        let total;
         try {
-            const total = await apiRequest('/notificacoes/nao-lidas', { skipAuthRedirect: true });
+            total = await apiRequest('/notificacoes/nao-lidas', { skipAuthRedirect: true });
             badge.textContent = total > 9 ? '9+' : total;
             badge.style.display = total > 0 ? 'inline-flex' : 'none';
         } catch (e) {
             bell.remove();
+            if (e.message === 'Sessão expirada') sairSeSessaoCaiu();
+            return;
         }
-    }
+        try {
+            conversasNovas = total > 0 ? await apiRequest('/notificacoes/conversas-novas', { skipAuthRedirect: true }) : 0;
+            pintarNumeroDoChat();
+        } catch (e) { /* fica o número anterior até a próxima consulta */ }
+        if (total !== ultimoTotal && total > 0) mostrarAvisosDaAgenda().catch(() => { /* tenta de novo no próximo aviso */ });
+        ultimoTotal = total;
+    };
 
     atualizarContador();
     setInterval(atualizarContador, 30000);
+}
+
+// Sininho e número do Chat são consultados juntos; só existe para quem está logado (renderNotifBell)
+let atualizarContador = async () => {};
+// Voltar do navegador pode trazer a página da memória, com os números de antes
+window.addEventListener('pageshow', e => { if (e.persisted) atualizarContador(); });
+
+// Número no ícone do Chat (dock): conversas com mensagem nova, não o total de mensagens
+let conversasNovas = 0;
+function pintarNumeroDoChat() {
+    const icone = document.querySelector('.dock a[href="/pages/chat.html"] i');
+    if (!icone) return; // a dock ainda não foi montada: ela chama esta função quando ficar pronta
+    let numero = icone.querySelector('.chat-numero');
+    if (!conversasNovas) { numero?.remove(); return; }
+    if (!numero) {
+        numero = document.createElement('span');
+        numero.className = 'notif-badge chat-numero';
+        icone.appendChild(numero);
+    }
+    numero.textContent = conversasNovas > 99 ? '99+' : conversasNovas;
+    numero.title = conversasNovas + (conversasNovas > 1 ? ' conversas novas' : ' conversa nova');
+}
+
+// Chamada pelo chat.html quando a conversa está aberta na tela: os avisos dela ficam lidos e o número diminui
+async function marcarConversaLida(id) {
+    try {
+        await apiRequest('/notificacoes/conversas/' + encodeURIComponent(id) + '/lidas', { method: 'PUT', skipAuthRedirect: true });
+        atualizarContador();
+    } catch (e) { /* o número continua e a próxima abertura tenta de novo */ }
 }
 
 function showRoleModal() {
@@ -434,20 +599,20 @@ function showRoleModal() {
     modal.id = 'roleModal';
     modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:3000;display:flex;align-items:center;justify-content:center';
     modal.innerHTML = `
-        <div style="background:white;border-radius:16px;padding:32px;max-width:380px;width:90%;box-shadow:0 12px 40px rgba(0,0,0,0.2);text-align:center">
-            <h3 style="color:#2c3e50;margin-bottom:6px">Criar Conta</h3>
-            <p style="color:#888;margin-bottom:24px;font-size:0.9rem">Como você quer usar o Offerdeman?</p>
-            <a href="/pages/register.html" style="display:block;padding:16px;border:2px solid #e0e0e0;border-radius:10px;text-decoration:none;color:#333;margin-bottom:12px;transition:border-color 0.2s" onmouseover="this.style.borderColor='#3498db'" onmouseout="this.style.borderColor='#e0e0e0'">
+        <div class="avaliar-card" style="max-width:380px;width:90%;text-align:center">
+            <h3 style="color:var(--black);margin-bottom:6px">Criar Conta</h3>
+            <p style="color:var(--gray-500);margin-bottom:24px;font-size:0.9rem">Como você quer usar o Offerdeman?</p>
+            <a href="/pages/register.html" style="display:block;padding:16px;border:2px solid var(--gray-200);border-radius:14px;text-decoration:none;color:var(--black);margin-bottom:12px;transition:border-color 0.2s" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--gray-200)'">
                 <div style="font-size:1.5rem;margin-bottom:4px">🛒</div>
                 <strong>Quero Contratar</strong>
-                <div style="font-size:0.8rem;color:#888;margin-top:2px">Encontre profissionais para seus serviços</div>
+                <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">Encontre profissionais para seus serviços</div>
             </a>
-            <a href="/pages/register.html?role=prestador" style="display:block;padding:16px;border:2px solid #e0e0e0;border-radius:10px;text-decoration:none;color:#333;transition:border-color 0.2s" onmouseover="this.style.borderColor='#27ae60'" onmouseout="this.style.borderColor='#e0e0e0'">
+            <a href="/pages/register.html?role=prestador" style="display:block;padding:16px;border:2px solid var(--gray-200);border-radius:14px;text-decoration:none;color:var(--black);transition:border-color 0.2s" onmouseover="this.style.borderColor='var(--success)'" onmouseout="this.style.borderColor='var(--gray-200)'">
                 <div style="font-size:1.5rem;margin-bottom:4px">🛠️</div>
                 <strong>Sou Profissional</strong>
-                <div style="font-size:0.8rem;color:#888;margin-top:2px">Divulgue seus serviços para clientes no DF</div>
+                <div style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">Divulgue seus serviços para clientes no DF</div>
             </a>
-            <button onclick="this.closest('#roleModal').remove()" style="margin-top:16px;background:none;border:none;color:#999;cursor:pointer;font-size:0.9rem">Cancelar</button>
+            <button onclick="this.closest('#roleModal').remove()" style="margin-top:16px;background:none;border:none;color:var(--gray-500);cursor:pointer;font-size:0.9rem">Cancelar</button>
         </div>
     `;
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
@@ -619,6 +784,73 @@ function comparecimentoTexto(comparecidos, registrados) {
     return 'Compareceu a ' + comparecidos + ' de ' + registrados + (registrados === 1 ? ' serviço' : ' serviços');
 }
 
+// ── Avaliação justa de tempo de resposta (mesma metodologia do backend: RespostaService) ──
+// Usa mediana em horário comercial (08h–20h), janela de 90 dias, taxa de resposta e amostra mínima.
+function formatarTempoRespostaJusto(min) {
+    if (min == null) return '';
+    if (min <= 1) return '1 min';
+    if (min < 60) return min + ' min';
+    const h = Math.round(min / 60);
+    return h + 'h';
+}
+
+function respostaBadgeHtml(p, detalhado = false) {
+    if (!p) return '';
+    const min = p.tempoMedioRespostaMinutos;
+    const taxa = p.taxaRespostaPercentual;
+    const total = p.totalRespostasAvaliadas || 0;
+    const nivel = p.nivelResposta;
+
+    if (!nivel && min == null) return '';
+
+    const tempoTxt = formatarTempoRespostaJusto(min);
+    const dicaPartes = [];
+    if (tempoTxt) dicaPartes.push('Mediana de ~' + tempoTxt + ' em horário comercial (8h–20h)');
+    if (taxa != null) dicaPartes.push(taxa + '% das mensagens respondidas');
+    if (total > 0) dicaPartes.push('baseado em ' + total + (total === 1 ? ' resposta' : ' respostas') + ' nos últimos 90 dias');
+    const dica = escapeHtml(dicaPartes.join(' · '));
+
+    let badge = '';
+    if (nivel === 'MUITO_RAPIDO') {
+        badge = '<span class="selo-rapido" title="' + dica + '">⚡ Responde rápido' + (tempoTxt ? ' · ~' + escapeHtml(tempoTxt) : '') + '</span>';
+    } else if (nivel === 'RAPIDO') {
+        badge = '<span class="selo-rapido selo-rapido-bom" title="' + dica + '">⚡ Responde em ~' + escapeHtml(tempoTxt) + '</span>';
+    } else if (nivel === 'LENTO') {
+        const label = tempoTxt ? '⏱️ ~' + escapeHtml(tempoTxt) + ' para responder'
+            : (taxa != null ? '⏱️ Responde ' + taxa + '% das mensagens' : '');
+        if (label) badge = '<span class="selo-resposta-lento" title="' + dica + '">' + label + '</span>';
+    } else if (tempoTxt) {
+        badge = '<span class="selo-resposta-neutro" title="' + dica + '">💬 Costuma responder em ~' + escapeHtml(tempoTxt) + '</span>';
+    }
+
+    if (!badge) return '';
+    let html = '<div class="resposta-wrap">' + badge + '</div>';
+    if (detalhado && (taxa != null || total > 0)) {
+        const resumo = [];
+        if (taxa != null) resumo.push('Taxa de resposta: <strong>' + taxa + '%</strong>');
+        if (total > 0) resumo.push(total + (total === 1 ? ' resposta avaliada' : ' respostas avaliadas') + ' (últimos 90 dias, 8h–20h)');
+        html += '<div class="resposta-detalhe">' + resumo.join(' · ') + '</div>';
+    }
+    return html;
+}
+
+// ── Nível do prestador (Bronze / Prata / Ouro / Diamante exclusivo da plataforma com Verificado) ──
+function nivelBadgeHtml(p) {
+    if (!p || !p.nivel) return '';
+    const codigo = String(p.nivel).toUpperCase();
+    const icone = p.nivelIcone || ({ DIAMANTE: '💎', OURO: '🥇', PRATA: '🥈', BRONZE: '🥉' }[codigo] || '🥉');
+    const label = p.nivelLabel || codigo;
+    return '<span class="nivel-badge nivel-' + escapeHtml(codigo.toLowerCase()) + '" title="Nível ' + escapeHtml(label) + '">'
+        + escapeHtml(icone) + ' Nível ' + escapeHtml(label) + '</span>';
+}
+
+function saudacaoLocal() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 12) return 'Bom dia';
+    if (h >= 12 && h < 18) return 'Boa tarde';
+    return 'Boa noite';
+}
+
 // Monta no container os campos do preço (valor, como cobra e observação). As unidades vêm de GET /api/unidades-preco.
 // "prestador" traz o preço já salvo (ou null). Use lerCampoPreco(container) para pegar o que foi digitado.
 async function montarCampoPreco(container, prestador) {
@@ -664,13 +896,24 @@ document.addEventListener('DOMContentLoaded', () => {
     const pagina = location.pathname.split('/').pop() || 'index.html';
     const logado = !!localStorage.getItem('token');
     if (pagina !== 'video.html') {
-        const itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/explorar.html', 'explorar.html', '🔎', 'Buscar']];
-        if (logado) itens.push(['/pages/agendamentos.html', 'agendamentos.html', '📅', 'Agenda'], ['/pages/chat.html', 'chat.html', '💬', 'Chat'], ['/pages/meu-perfil.html', 'meu-perfil.html', '👤', 'Conta']);
-        else itens.push(['/pages/login.html', 'login.html', '👤', 'Entrar']);
+        const u = usuarioAtual();
+        const ehAdmin = logado && u.role === 'ROLE_ADMIN';
+        const ehPro = logado && u.role === 'Prestador de Serviço';
+        let itens;
+        if (!logado) {
+            itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/explorar.html', 'explorar.html', '🔎', 'Buscar'], ['/pages/login.html', 'login.html', '👤', 'Entrar']];
+        } else if (ehAdmin) {
+            itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/admin.html', 'admin.html', '🛡️', 'Master'], ['/pages/explorar.html', 'explorar.html', '🔎', 'Buscar'], ['/pages/meu-perfil.html', 'meu-perfil.html', '👤', 'Conta']];
+        } else if (ehPro) {
+            itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/dashboard.html', 'dashboard.html', '📊', 'Painel'], ['/pages/agendamentos.html', 'agendamentos.html', '📅', 'Agenda'], ['/pages/disponibilidade.html', 'disponibilidade.html', '🕒', 'Horários'], ['/pages/chat.html', 'chat.html', '💬', 'Chat'], ['/pages/meu-perfil.html', 'meu-perfil.html', '👤', 'Conta']];
+        } else {
+            itens = [['/', 'index.html', '🏠', 'Início'], ['/pages/dashboard.html', 'dashboard.html', '📊', 'Painel'], ['/pages/explorar.html', 'explorar.html', '🔎', 'Buscar'], ['/pages/agendamentos.html', 'agendamentos.html', '📅', 'Agenda'], ['/pages/chat.html', 'chat.html', '💬', 'Chat'], ['/pages/meu-perfil.html', 'meu-perfil.html', '👤', 'Conta']];
+        }
         const nav = document.createElement('nav');
         nav.className = 'dock';
         nav.innerHTML = itens.map(([h, p, i, t]) => `<a href="${h}"${p === pagina ? ' aria-current="page"' : ''}><i>${i}</i>${t}</a>`).join('');
         document.body.appendChild(nav);
+        pintarNumeroDoChat();
     }
     const senha = document.getElementById('password');
     if (senha) {
@@ -700,15 +943,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-/* v4: avatares no chat, agenda rápida e atalho do prestador */
+/* v4: avatares no chat e agenda rápida */
 document.addEventListener('DOMContentLoaded', () => {
     const pro = (JSON.parse(localStorage.getItem('user') || 'null') || {}).role === 'Prestador de Serviço';
-    if (pro && localStorage.getItem('token')) {
-        // mesma marcação dos outros itens da barra: na página de horários ele fica com a bolinha azul
-        const aqui = location.pathname.endsWith('/disponibilidade.html') ? ' aria-current="page"' : '';
-        document.querySelector('.dock a[href$="chat.html"]')?.insertAdjacentHTML('beforebegin',
-            '<a href="/pages/disponibilidade.html"' + aqui + '><i>🕒</i>Horários</a>');
-    }
 
     const lista = document.getElementById('conversasList');
     if (lista) {
@@ -719,7 +956,8 @@ document.addEventListener('DOMContentLoaded', () => {
             av.className = 'chat-avatar';
             av.textContent = (item.querySelector('strong')?.textContent || '?').split(' ').map(n => n[0]).slice(0, 2).join('');
             item.prepend(av);
-            const c = !pro && conversas.find(x => String(x.id) === item.dataset.conversaId);
+            const eu = usuarioAtual();
+            const c = typeof conversas !== 'undefined' && conversas.find(x => String(x.id) === item.dataset.conversaId && x.clienteId === eu.id);
             if (!c) return;
             fotos[c.prestadorId] ||= apiRequest('/prestadores/' + c.prestadorId).catch(() => null);
             fotos[c.prestadorId].then(p => {
@@ -764,22 +1002,30 @@ async function montarAgendaRapida(cardAntigo) {
             if (ult && ult.diaSemana === dia && ult.horaFim === t[1] + ':00') ult.horaFim = t[2] + ':00';
             else faixas.push({ diaSemana: dia, horaInicio: t[1] + ':00', horaFim: t[2] + ':00' });
         });
-        if (!faixas.length && !confirm(AVISO_SEM_HORARIOS)) return;
-        if (!exato && !confirm('Você tem horários personalizados. Substituir pelos turnos marcados?')) return;
+        if (!faixas.length && !await confirmar(AVISO_SEM_HORARIOS, { titulo: 'Salvar sem horários?', sim: 'Salvar mesmo assim', perigo: true })) return;
+        if (!exato && !await confirmar('Você tem horários personalizados. Eles serão trocados pelos turnos marcados.', { titulo: 'Substituir seus horários?', sim: 'Substituir' })) return;
         b.disabled = true;
         try { await apiRequest('/prestadores/me/disponibilidade', { method: 'PUT', body: JSON.stringify(faixas) }); location.reload(); }
-        catch (err) { alert(err.message); b.disabled = false; }
+        catch (err) { avisar(err.message); b.disabled = false; }
     });
 }
 
 /* Auditoria: páginas privadas exigem login e voltam ao destino depois */
-(() => {
-    // configuracoes fica aberta: o visitante pode trocar o tema (a página esconde as partes da conta)
-    const privadas = ['agendamentos', 'chat', 'dashboard', 'minha-equipe', 'meu-perfil', 'disponibilidade', 'completar-perfil', 'notificacoes', 'propostas', 'video'];
-    const pagina = location.pathname.split('/').pop().replace('.html', '');
-    if (privadas.includes(pagina) && !(localStorage.getItem('token') && localStorage.getItem('user')))
-        location.replace('/pages/login.html?redirect=' + encodeURIComponent(location.pathname + location.search));
-})();
+// configuracoes fica aberta: o visitante pode trocar o tema (a página esconde as partes da conta)
+const PAGINA_PRIVADA = ['admin', 'agendamentos', 'chat', 'dashboard', 'minha-equipe', 'meu-perfil', 'meus-dispositivos', 'disponibilidade', 'completar-perfil', 'notificacoes', 'propostas', 'video']
+    .includes(location.pathname.split('/').pop().replace('.html', ''));
+
+function irParaLogin() {
+    location.replace('/pages/login.html?redirect=' + encodeURIComponent(location.pathname + location.search));
+}
+if (PAGINA_PRIVADA && !(localStorage.getItem('token') && localStorage.getItem('user'))) irParaLogin();
+
+// A sessão foi encerrada em outro aparelho (ou venceu) com a página aberta: não deixa os dados da conta na tela
+async function sairSeSessaoCaiu() {
+    if (await sincronizarConta() || !PAGINA_PRIVADA) return;
+    popupNaProximaPagina('Você saiu da conta', 'Sua sessão neste aparelho foi encerrada. Entre de novo para continuar.', { tipo: 'erro' });
+    irParaLogin();
+}
 
 /* Auditoria: encerrar chamada de vídeo (a rota existia no backend, sem botão) */
 document.addEventListener('DOMContentLoaded', () => {
@@ -789,20 +1035,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('button');
     b.className = 'btn btn-danger'; b.textContent = 'Encerrar chamada';
     b.onclick = async () => {
-        if (!confirm('Encerrar a chamada para os dois?')) return;
+        if (!await confirmar('A chamada termina para os dois.', { titulo: 'Encerrar a chamada?', sim: 'Encerrar', perigo: true })) return;
         try { await apiRequest('/video-calls/' + encodeURIComponent(sala) + '/encerrar', { method: 'PUT' }); history.back(); }
-        catch (e) { alert(e.message); }
+        catch (e) { avisar(e.message); }
     };
     topo.appendChild(b);
 });
 
-/* ===== V5: marca, seletor de horário e bloco de notas ===== */
+/* ===== V5: marca, seletor de horário e agenda automática ===== */
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.logo').forEach(l => l.innerHTML = '<img src="/css/logo.png" alt=""><b><span>Offer</span>Deman</b>');
     document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="/css/logo.png">');
-    montarBloco();
-    verificarAvisos();
-    setInterval(verificarAvisos, 30000);
 });
 
 /* Seletor de horário: o campo inteiro abre; roda do mouse, arrastar, setas ou clique */
@@ -845,88 +1088,57 @@ function abrirRelogio(campo) {
     if (tipo === 'click' || tipo === 'keydown') abrirRelogio(c);
 }, true));
 
-/* Bloco de notas do prestador (guardado neste navegador) */
 function usuarioAtual() { return JSON.parse(localStorage.getItem('user') || 'null') || {}; }
-function chaveNotas() { const u = usuarioAtual(); return 'od-notas-' + (u.email || u.userId || u.id); }
-function lerNotas() { try { return JSON.parse(localStorage.getItem(chaveNotas())) || []; } catch (e) { return []; } }
-function gravarNotas(n) { localStorage.setItem(chaveNotas(), JSON.stringify(n)); }
+/* Agenda automática do profissional (substituiu o bloco de notas manual).
+   O servidor cria os avisos: serviço agendado, lembrete da véspera e "Hora de sair" 1 h antes
+   (AgendamentoLembreteService). Aqui eles só aparecem na tela, uma vez cada um neste navegador. */
+const POPUP_AVISO_MS = 10000;
 
-function montarBloco() {
-    const alvo = document.querySelector('.container');
-    if (!location.pathname.endsWith('agendamentos.html') || usuarioAtual().role !== 'Prestador de Serviço' || !alvo) return;
-    const card = document.createElement('div');
-    card.className = 'card bloco';
-    card.innerHTML = `<h2>Bloco de serviços</h2><p>Anote o serviço e o app avisa a hora de sair.</p>
-    <form><input name="nome" placeholder="Nome do cliente" required><input name="fone" type="tel" placeholder="WhatsApp com DDD">
-    <input name="servico" placeholder="Serviço" required><input name="local" placeholder="Endereço">
-    <label>Dia<input name="dia" type="date" required></label><label>Horário<input name="hora" type="time" value="08:00" required></label>
-    <label>Avisar para sair<select name="antes"><option value="15">15 min antes</option><option value="30">30 min antes</option><option value="60" selected>1 hora antes</option><option value="120">2 horas antes</option></select></label>
-    <button class="btn btn-primary">Anotar serviço</button></form><div></div>`;
-    alvo.prepend(card);
-    const form = card.querySelector('form'), lista = card.lastElementChild;
-    const pintar = () => {
-        const notas = lerNotas().sort((a, b) => (a.dia + a.hora).localeCompare(b.dia + b.hora));
-        lista.innerHTML = notas.map(n => {
-            const fone = (n.fone || '').replace(/\D/g, '');
-            return `<div class="nota" data-id="${n.id}"><b>${n.dia.split('-').reverse().join('/')} às ${n.hora}</b><br>${escapeHtml(n.nome)}: ${escapeHtml(n.servico)}<br><small>${escapeHtml(n.local || '')} ${escapeHtml(n.fone || '')}</small><br>
-            ${fone ? `<a class="btn btn-success" target="_blank" rel="noopener" href="https://wa.me/${fone.length > 11 ? fone : '55' + fone}">WhatsApp</a>` : ''}
-            <button type="button" class="btn btn-outline" data-a="ics">Alarme no celular</button> <button type="button" class="btn btn-outline" data-a="fim">Concluir</button></div>`;
-        }).join('') || '<p>Nenhum serviço anotado.</p>';
-    };
-    form.onsubmit = e => {
-        e.preventDefault();
-        window.Notification?.requestPermission();
-        gravarNotas([...lerNotas(), { ...Object.fromEntries(new FormData(form)), id: String(Date.now()) }]);
-        form.reset(); pintar(); verificarAvisos();
-    };
-    lista.onclick = e => {
-        const acao = e.target.dataset.a, id = e.target.closest('.nota')?.dataset.id;
-        if (!acao) return;
-        const n = lerNotas().find(x => x.id === id);
-        if (acao === 'ics') baixarAlarme(n);
-        else if (confirm('Concluir e remover esta anotação?')) { gravarNotas(lerNotas().filter(x => x.id !== id)); pintar(); }
-    };
-    pintar();
-}
+function chaveAvisosVistos() { return 'od-avisos-vistos-' + usuarioAtual().id; }
 
-function baixarAlarme(n) {
-    const limpo = s => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ');
-    const quando = n.dia.replace(/-/g, '') + 'T' + n.hora.replace(':', '') + '00';
-    const alarme = (t, texto) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + t, 'DESCRIPTION:' + texto, 'END:VALARM'];
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OfferDeman//PT', 'BEGIN:VEVENT', 'UID:' + n.id + '@offerdeman',
-        'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + quando, 'DURATION:PT1H',
-        'SUMMARY:' + limpo(n.servico + ' - ' + n.nome), 'LOCATION:' + limpo(n.local), 'DESCRIPTION:' + limpo(n.fone),
-        ...alarme('-P1D', 'Serviço amanhã'), ...alarme('-PT' + n.antes + 'M', 'Hora de sair'), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-    a.download = 'servico.ics';
-    a.click();
-}
+async function mostrarAvisosDaAgenda() {
+    const naoLidos = (await apiRequest('/notificacoes', { skipAuthRedirect: true }))
+        .filter(n => !n.lida && n.tipo === 'AGENDAMENTO'); // o mais novo vem primeiro
+    let vistos = [];
+    try { vistos = JSON.parse(localStorage.getItem(chaveAvisosVistos())) || []; } catch (e) { /* recomeça a lista */ }
+    const novos = naoLidos.filter(n => !vistos.includes(n.id));
+    if (!novos.length) return;
+    localStorage.setItem(chaveAvisosVistos(), JSON.stringify(naoLidos.map(n => n.id)));
+    document.dispatchEvent(new Event('agenda-mudou'));
+    if (location.pathname.endsWith('notificacoes.html')) return; // a pessoa já está lendo a lista
 
-function verificarAvisos() {
-    if (!localStorage.getItem('token')) return;
-    const notas = lerNotas(), agora = Date.now();
-    let mudou = false;
-    notas.forEach(n => {
-        const quando = new Date(n.dia + 'T' + n.hora).getTime();
-        if (agora > quando) return;
-        const sair = agora >= quando - n.antes * 60000;
-        const vespera = !sair && agora >= quando - 86400000;
-        if (!(sair && !n.avisoSair) && !(vespera && !n.avisoDia)) return;
-        if (sair) n.avisoSair = true; else n.avisoDia = true;
-        mudou = true;
-        const texto = `${sair ? 'Hora de sair' : 'Serviço nas próximas 24 h'}: ${n.servico} com ${n.nome}, ${n.dia.split('-').reverse().join('/')} às ${n.hora}`;
-        const t = document.createElement('button');
-        t.className = 'aviso-toast'; t.textContent = '🔔 ' + texto; t.onclick = () => t.remove();
-        document.body.appendChild(t);
-        try { if (window.Notification?.permission === 'granted') new Notification('OfferDeman', { body: texto, icon: '/css/logo.png' }); } catch (e) {}
-        navigator.vibrate?.(300);
+    // "Hora de sair" passa na frente e fica na tela até a pessoa fechar
+    const sair = novos.find(n => n.mensagem.startsWith('Hora de sair: '));
+    const aviso = sair || novos[0];
+    const [, prefixo] = aviso.mensagem.match(/^(Hora de sair: |Novo serviço agendado: |Serviço agendado! )/) || [];
+    const titulo = prefixo ? prefixo.replace(/: $/, '').trim() : 'Aviso da sua agenda';
+    const texto = aviso.mensagem.slice((prefixo || '').length)
+        + (novos.length > 1 ? ' (e mais ' + (novos.length - 1) + (novos.length > 2 ? ' avisos' : ' aviso') + ' no sininho)' : '');
+    mostrarPopupQuandoLivre(titulo, texto, {
+        icone: '🔔', duracao: sair ? Infinity : POPUP_AVISO_MS,
+        link: location.pathname.endsWith('agendamentos.html') ? null : '/pages/agendamentos.html', linkTexto: 'Ver na agenda'
     });
-    if (mudou) gravarNotas(notas);
+    if (sair) navigator.vibrate?.(300);
+    try { if (window.Notification?.permission === 'granted') new Notification('OfferDeman', { body: aviso.mensagem, icon: '/css/logo.png' }); } catch (e) { /* o Android só aceita por service worker */ }
+}
+
+// Arquivo de calendário (.ics) de um serviço de /agendamentos/me, com alarme na véspera e 1 h antes
+function baixarAlarme(a) {
+    const limpo = s => String(s || '').replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ');
+    const quando = hora => a.data.replace(/-/g, '') + 'T' + hora.slice(0, 5).replace(':', '') + '00';
+    const alarme = (t, texto) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + t, 'DESCRIPTION:' + texto, 'END:VALARM'];
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OfferDeman//PT', 'BEGIN:VEVENT', 'UID:' + a.id + '@offerdeman',
+        'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + quando(a.horaInicio), 'DURATION:PT1H',
+        'SUMMARY:' + limpo((a.servico || 'Serviço') + ' - ' + a.clienteNome), 'LOCATION:' + limpo(a.clienteRegiao),
+        ...alarme('-P1D', 'Serviço amanhã'), ...alarme('-PT60M', 'Hora de sair'), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    link.download = 'servico.ics';
+    link.click();
 }
 
 /* Configurações: versão e data da última atualização (mude só aqui a cada versão) */
-const VERSAO_SITE = { numero: '0.03', modificadoEm: '23/12/2026 às 02:48' };
+const VERSAO_SITE = { numero: '0.13', modificadoEm: '31/12/2026 às 14:06' };
 document.addEventListener('DOMContentLoaded', () => {
     if (!location.pathname.endsWith('configuracoes.html')) return;
     document.querySelector('.container')?.insertAdjacentHTML('beforeend',
@@ -1002,7 +1214,7 @@ document.addEventListener('click', async (e) => {
     const salvar = btn.getAttribute('aria-pressed') !== 'true';
     btn.disabled = true;
     try { await alternarEquipe(btn.dataset.equipe, salvar); }
-    catch (err) { alert(err.message); }
+    catch (err) { avisar(err.message); }
     finally { btn.disabled = false; }
 }, true);
 
@@ -1015,6 +1227,7 @@ const POPUP_DURACAO_MS = 5000;
 function mostrarPopup(titulo, mensagem, opcoes = {}) {
     const tipo = opcoes.tipo === 'erro' ? 'erro' : 'sucesso';
     const duracao = opcoes.duracao || POPUP_DURACAO_MS;
+    const temTempo = isFinite(duracao); // Infinity = fica até a pessoa fechar
     document.querySelector('.popup-aviso')?.remove(); // um de cada vez
 
     const caixa = document.createElement('div');
@@ -1026,7 +1239,7 @@ function mostrarPopup(titulo, mensagem, opcoes = {}) {
     const icone = document.createElement('span');
     icone.className = 'popup-icone';
     icone.setAttribute('aria-hidden', 'true');
-    icone.textContent = tipo === 'erro' ? '!' : '✓';
+    icone.textContent = opcoes.icone || (tipo === 'erro' ? '!' : '✓');
 
     const textos = document.createElement('div');
     textos.className = 'popup-textos';
@@ -1037,6 +1250,13 @@ function mostrarPopup(titulo, mensagem, opcoes = {}) {
         const m = document.createElement('p');
         m.textContent = mensagem;
         textos.appendChild(m);
+    }
+    if (opcoes.link) {
+        const l = document.createElement('a');
+        l.className = 'popup-link';
+        l.href = opcoes.link;
+        l.textContent = opcoes.linkTexto || 'Abrir';
+        textos.appendChild(l);
     }
 
     const fechar = document.createElement('button');
@@ -1049,23 +1269,75 @@ function mostrarPopup(titulo, mensagem, opcoes = {}) {
     barra.className = 'popup-barra';
     barra.setAttribute('aria-hidden', 'true');
 
-    caixa.append(icone, textos, fechar, barra);
+    caixa.append(icone, textos, fechar);
+    if (temTempo) caixa.append(barra);
     document.body.appendChild(caixa);
 
-    // Conta o tempo só enquanto ninguém está com o mouse/dedo em cima (dá tempo de ler)
-    let restante = duracao, inicio = Date.now(), timer = null;
+    // O tempo corre sempre: passar o mouse ou o dedo em cima não pausa
     const sair = () => {
-        clearTimeout(timer);
         caixa.classList.add('saindo');
         setTimeout(() => caixa.remove(), 250);
     };
-    const contar = () => { inicio = Date.now(); timer = setTimeout(sair, restante); caixa.classList.remove('pausado'); };
-    const pausar = () => { clearTimeout(timer); restante -= Date.now() - inicio; caixa.classList.add('pausado'); };
-    caixa.addEventListener('mouseenter', pausar);
-    caixa.addEventListener('mouseleave', contar);
-    fechar.addEventListener('click', sair);
-    contar();
+    const timer = temTempo ? setTimeout(sair, duracao) : null;
+    fechar.addEventListener('click', () => { clearTimeout(timer); sair(); });
     return caixa;
+}
+
+// Para avisos que chegam sozinhos: espera o popup atual ("Conta criada!"...) terminar em vez de tomar o lugar dele
+function mostrarPopupQuandoLivre(...args) {
+    if (document.querySelector('.popup-aviso')) setTimeout(() => mostrarPopupQuandoLivre(...args), 500);
+    else mostrarPopup(...args);
+}
+
+// No lugar do alert() do navegador: textos longos ficam mais tempo na tela
+function avisar(mensagem) {
+    mostrarPopup('Atenção', mensagem, { tipo: 'erro', duracao: Math.max(POPUP_DURACAO_MS, String(mensagem).length * 70) });
+}
+
+/* ===== Pergunta de confirmação dentro do site (no lugar do confirm() do navegador) =====
+   if (!await confirmar('Excluir esta conversa?', { sim: 'Excluir', perigo: true })) return;
+   opcoes: titulo, detalhes ([['Dia', '24/12'], ...]), sim, nao, perigo. Devolve true só se a pessoa tocar no "sim";
+   Esc, tocar fora e o outro botão devolvem false. Texto sempre via textContent. */
+function confirmar(mensagem, opcoes = {}) {
+    return new Promise(resolver => {
+        const antes = document.activeElement;
+        const fundo = document.createElement('div');
+        fundo.className = 'avaliar-overlay confirmar-overlay';
+        fundo.innerHTML = '<div class="avaliar-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmarTitulo" aria-describedby="confirmarTexto">'
+            + '<h3 id="confirmarTitulo"></h3><p class="avaliar-sub" id="confirmarTexto"></p><dl class="confirmar-detalhes"></dl>'
+            + '<div class="confirmar-acoes"><button type="button" class="btn btn-outline" data-nao></button><button type="button" class="btn" data-sim></button></div></div>';
+        fundo.querySelector('h3').textContent = opcoes.titulo || 'Confirmar';
+        fundo.querySelector('p').textContent = mensagem;
+        const dl = fundo.querySelector('dl');
+        (opcoes.detalhes || []).forEach(([nome, valor]) => {
+            const dt = document.createElement('dt'), dd = document.createElement('dd');
+            dt.textContent = nome; dd.textContent = valor;
+            dl.append(dt, dd);
+        });
+        if (!dl.children.length) dl.remove();
+        const sim = fundo.querySelector('[data-sim]'), nao = fundo.querySelector('[data-nao]');
+        sim.textContent = opcoes.sim || 'Confirmar';
+        sim.classList.add(opcoes.perigo ? 'btn-danger' : 'btn-primary');
+        nao.textContent = opcoes.nao || 'Voltar';
+        if (opcoes.empilhar) fundo.querySelector('.confirmar-acoes').classList.add('empilhadas');
+
+        const responder = valor => {
+            document.removeEventListener('keydown', teclas, true);
+            fundo.remove();
+            antes?.focus?.({ preventScroll: true });
+            resolver(valor);
+        };
+        const teclas = e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); responder(false); }
+            if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === sim ? nao : sim).focus(); }
+        };
+        document.addEventListener('keydown', teclas, true);
+        sim.addEventListener('click', () => responder(true));
+        nao.addEventListener('click', () => responder(false));
+        fundo.addEventListener('click', e => { if (e.target === fundo) responder(false); });
+        document.body.appendChild(fundo);
+        (opcoes.perigo ? nao : sim).focus({ preventScroll: true });
+    });
 }
 
 function popupNaProximaPagina(titulo, mensagem, opcoes = {}) {
@@ -1086,7 +1358,7 @@ document.addEventListener('DOMContentLoaded', () => {
    Quem decide é o servidor (CadastroService): ele recusa a ação com 409 + codigo CADASTRO_INCOMPLETO.
    Aqui as telas de serviço (TELAS_BLOQUEADAS) nem abrem até concluir. O que está no localStorage é uma cópia,
    refeita a cada página com GET /auth/me: mexer nela não libera nada, porque a resposta do servidor corrige. */
-const AVISO_SEM_HORARIOS = 'Sem nenhum horário, seu cadastro fica incompleto: você sai das buscas e a agenda, o chat e os serviços já marcados ficam bloqueados até você marcar um horário. Para só parar de receber clientes, desligue o anúncio no Painel. Salvar sem horários mesmo assim?';
+const AVISO_SEM_HORARIOS = 'Sem nenhum horário, seu cadastro fica incompleto: você sai das buscas e a agenda, o chat e os serviços já marcados ficam bloqueados até você marcar um horário. Para só parar de receber clientes, desligue o anúncio no Painel.';
 
 function contaLocal() {
     if (!localStorage.getItem('token')) return null;
@@ -1192,10 +1464,12 @@ function cadastroLiberado() {
     return false;
 }
 
-// Erro de uma ação: cadastro incompleto ganha a janela com o atalho; o resto continua como alerta.
+// Erro de uma ação: cadastro incompleto ganha a janela com o atalho; conteúdo ofensivo exibe popup amigável.
 function mostrarErroDeAcao(err) {
     if (err.codigo === 'CADASTRO_INCOMPLETO') abrirAvisoCadastro(err.pendencias);
-    else alert(err.message);
+    else if (err.codigo === 'CONTEUDO_OFENSIVO') mostrarPopup('🚫 Mensagem não enviada', err.message, { tipo: 'aviso' });
+    else if (err.codigo === 'CONTA_SUSPENSA') window.location.href = '/pages/conta-suspensa.html';
+    else avisar(err.message);
 }
 
 // Telas que só abrem com o cadastro completo. Ficam livres: início, busca, conta, configurações, notificações e ajuda.
@@ -1247,7 +1521,11 @@ window.addEventListener('pageshow', e => { if (e.persisted) conferirAcessoDaPagi
 // Páginas que só existem para um dos papéis
 function conferirPapelDaPagina(conta) {
     const pagina = location.pathname.split('/').pop();
-    if (conta?.role === 'Cliente' && ['completar-perfil.html', 'disponibilidade.html'].includes(pagina)) {
+    if (pagina === 'admin.html' && conta && conta.role !== 'ROLE_ADMIN') {
+        location.replace('/pages/dashboard.html');
+    } else if (conta?.role === 'ROLE_ADMIN' && pagina === 'dashboard.html') {
+        location.replace('/pages/admin.html');
+    } else if (conta?.role === 'Cliente' && ['completar-perfil.html', 'disponibilidade.html'].includes(pagina)) {
         location.replace('/pages/configuracoes.html'); // é lá que o cliente pede para virar profissional
     } else if (conta?.role === 'Prestador de Serviço' && pagina === 'minha-equipe.html') {
         location.replace('/pages/meu-perfil.html');
@@ -1256,5 +1534,35 @@ function conferirPapelDaPagina(conta) {
 conferirPapelDaPagina(contaLocal());
 conferirAcessoDaPagina(contaLocal());
 
+/* ── Região do aparelho em "Meus dispositivos" (ex.: Taguatinga) ──
+   O site não pergunta nada: quem pede a autorização é o navegador, e nenhum site consegue pular esse aviso.
+   O servidor usa a posição para achar a região e não guarda a posição. */
+
+// Devolve o nome da região; se não der, lança um erro com a explicação pronta para mostrar
+async function informarRegiao() {
+    if (!navigator.geolocation) throw new Error('Este navegador não informa a localização.');
+    const posicao = await new Promise((ok, falhou) => navigator.geolocation.getCurrentPosition(ok, e => falhou(new Error(
+        e.code === 1 ? 'A localização está bloqueada. Toque no ícone ao lado do endereço do site, libere a localização e tente de novo.'
+            : 'Não foi possível descobrir sua localização agora. Confira se ela está ligada no aparelho e tente de novo.'
+    )), { timeout: 15000, maximumAge: 600000 }));
+    const { latitude, longitude, accuracy } = posicao.coords;
+    const { regiao } = await apiRequest('/dispositivos/atual/localizacao', {
+        method: 'PUT', skipAuthRedirect: true, body: JSON.stringify({ latitude, longitude, precisaoMetros: accuracy })
+    });
+    if (!regiao) throw new Error('Este aparelho parece estar fora do Distrito Federal, ou não conseguiu informar onde está.');
+    return regiao;
+}
+
+// Uma vez a cada login, em silêncio
+async function informarRegiaoDepoisDoLogin() {
+    if (!sessionStorage.getItem('informarRegiao') || !contaLocal()) return;
+    try {
+        await informarRegiao();
+    } catch (e) { /* a tela Meus dispositivos deixa tentar de novo e explica o motivo */ }
+    // Só depois da resposta: se a pessoa trocar de página antes, a próxima página continua
+    sessionStorage.removeItem('informarRegiao');
+}
+
 // Uma consulta por página; as telas que dependem do estado real esperam por ela (contaPronta.then(...)).
 const contaPronta = sincronizarConta();
+contaPronta.then(informarRegiaoDepoisDoLogin);

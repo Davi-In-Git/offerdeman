@@ -77,6 +77,18 @@
         .slot-chip:hover { background:var(--primary);color:var(--white);box-shadow:0 2px 8px rgba(37,99,235,0.3) }
         .slot-chip .slot-hora { font-size:1rem }
         .slot-chip .slot-periodo { font-size:0.75rem;opacity:0.7;font-weight:500 }
+        @media (max-width: 768px) {
+            .profile-header { flex-direction:column; text-align:center; gap:14px; padding:20px 16px; }
+            .profile-header .tags { justify-content:center; }
+            .profile-header h1 { font-size:1.35rem; }
+            .profile-detail { padding:20px 16px; }
+            .detail-row { flex-direction:column; gap:4px; }
+            .detail-label { width:auto; }
+            .review-comment, .review-verificada { margin-left:0; }
+            .chat-btn { width:100%; justify-content:center; padding:13px 20px; font-size:0.98rem; }
+            .cal-dia { padding:8px 2px; font-size:0.84rem; }
+            .slot-chip { padding:9px 14px; font-size:0.86rem; }
+        }
     </style>
 <script>var t=localStorage.getItem("theme")||"light";document.documentElement.setAttribute("data-theme",t)</script>
 </head>
@@ -246,10 +258,12 @@
 
         function initCalendario() {
             const hoje = new Date();
-            calMes = hoje.getMonth() + 1;
-            calAno = hoje.getFullYear();
+            const antes = estadoAoVoltar(); // voltou para esta página: mesmo mês e mesmo dia abertos
+            calMes = antes?.mes || hoje.getMonth() + 1;
+            calAno = antes?.ano || hoje.getFullYear();
             renderCalendario();
-            carregarDiasDisponiveis();
+            carregarDiasDisponiveis().then(() => { if (antes?.dia) selecionarDia(antes.dia); });
+            aoSairGuardar(() => ({ mes: calMes, ano: calAno, dia: diaSelecionado?.dia }));
         }
 
         function renderCalendario() {
@@ -375,22 +389,25 @@
         async function agendar(horaInicio) {
             if (!cadastroLiberado()) return;
             const dataStr = calAno + '-' + String(calMes).padStart(2, '0') + '-' + String(diaSelecionado.dia).padStart(2, '0');
-            const msg = document.getElementById('agendarMsg');
             const nomeDia = DIAS_SEM_FULL[new Date(calAno, calMes - 1, diaSelecionado.dia).getDay()];
-            if (!confirm('Agendar para ' + nomeDia + ', ' + dataStr + ' às ' + fmtHora(horaInicio) + '?')) return;
+            const diaBonito = nomeDia + ', ' + dataStr.split('-').reverse().join('/');
+            const profissional = document.getElementById('agendarNome').textContent;
+            if (!await confirmar('Confira os dados do serviço.', {
+                titulo: 'Confirmar agendamento?',
+                detalhes: [['Profissional', profissional], ['Dia', diaBonito], ['Horário', fmtHora(horaInicio)]],
+                sim: 'Agendar'
+            })) return;
             try {
                 await apiRequest('/agendamentos', {
                     method: 'POST',
                     body: JSON.stringify({ prestadorId, data: dataStr, horaInicio: fmtHora(horaInicio) + ':00' })
                 });
-                msg.style.color = 'var(--success)';
-                msg.textContent = 'Agendamento criado! Veja em "Meus Agendamentos".';
-                selecionarDia(diaSelecionado.dia);
+                mostrarPopup('Serviço agendado!', diaBonito + ' às ' + fmtHora(horaInicio) + '. ' + profissional + ' já recebeu o aviso e você fica sabendo aqui quando confirmar.',
+                    { link: '/pages/agendamentos.html', linkTexto: 'Ver meus agendamentos' });
             } catch (err) {
-                msg.style.color = 'var(--danger)';
-                msg.textContent = err.message;
-                selecionarDia(diaSelecionado.dia);
+                mostrarErroDeAcao(err);
             }
+            selecionarDia(diaSelecionado.dia); // atualiza os horários livres
         }
 
         async function carregarPerfil() {
@@ -410,9 +427,10 @@
                 document.getElementById('avatar').innerHTML = p.fotoPerfil ? '<img src="' + escapeHtml(p.fotoPerfil) + '" style="width:100%;height:100%;border-radius:50%;object-fit:cover">' : escapeHtml(p.usuarioNome.charAt(0).toUpperCase());
                 document.getElementById('nome').innerHTML = escapeHtml(p.usuarioNome) + (p.verificado ? '<span class="verified-badge" title="Verificado">✓</span>' : '');
                 document.getElementById('tags').innerHTML = `
-                    <span class="tag categoria">${p.categoriaLabel || formatarCategoria(p.categoria)}</span>
+                    <span class="tag categoria">${escapeHtml(p.categoriaLabel || formatarCategoria(p.categoria))}</span>
                     <span class="tag regiao">${escapeHtml(p.areasResumo || 'Local não informado')}</span>
-                    ${respostaBadge(p.tempoMedioRespostaMinutos)}
+                    ${nivelBadgeHtml(p)}
+                    ${respostaBadgeHtml(p, true)}
                     ${comparecimentoBadge(p)}
                 `;
                 // Preço de referência (o valor final é combinado entre cliente e profissional)
@@ -461,7 +479,7 @@
                     marcarCoracoesEquipe();
                 }
                 // Veio de "Agendar de novo" (Minha equipe) ou do lembrete: rola até a agenda
-                if (location.hash === '#agendarSection' && document.getElementById('agendarSection').style.display === 'block') {
+                if (location.hash === '#agendarSection' && rolagemAlvo === null && document.getElementById('agendarSection').style.display === 'block') {
                     const agenda = document.getElementById('agendarSection');
                     agenda.style.scrollMarginTop = '96px'; // não esconder o título atrás do topo fixo
                     setTimeout(() => agenda.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);

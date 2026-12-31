@@ -1,5 +1,6 @@
 package com.offerdeman.controller;
 
+import com.offerdeman.exception.BusinessException;
 import com.offerdeman.model.User;
 import com.offerdeman.security.LimitadorDeTentativas;
 import com.offerdeman.service.FileUploadService;
@@ -26,10 +27,10 @@ public class FileUploadController {
     @PostMapping
     public ResponseEntity<Map<String, String>> upload(@RequestParam("file") MultipartFile file,
                                                       @AuthenticationPrincipal User authenticatedUser) {
-        if (file.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Nenhum arquivo enviado"));
-        }
         limitador.consumir("upload", authenticatedUser.getId().toString(), MAXIMO_UPLOADS_POR_HORA, Duration.ofHours(1));
+        if (file.isEmpty()) {
+            throw new BusinessException("Nenhum arquivo enviado");
+        }
         String url = fileUploadService.saveFile(file);
         return ResponseEntity.ok(Map.of("url", url));
     }

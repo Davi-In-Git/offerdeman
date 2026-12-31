@@ -8,7 +8,7 @@ import com.offerdeman.model.Prestador;
 import com.offerdeman.model.User;
 import com.offerdeman.repository.PrestadorRepository;
 import com.offerdeman.repository.UserRepository;
-import com.offerdeman.security.JwtService;
+import com.offerdeman.security.DadosDoAcesso;
 import com.offerdeman.security.LimitadorDeTentativas;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,17 +25,22 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PrestadorRepository prestadorRepository;
-    private final JwtService jwtService;
+    private final SessaoService sessaoService;
     private final PasswordEncoder passwordEncoder;
     private final LimitadorDeTentativas limitador;
     private final CadastroService cadastroService;
+    private final AdminAuditService adminAuditService;
 
     // Hash de uma senha qualquer, usado quando o e-mail não existe: assim o login demora o mesmo tempo com
     // ou sem conta, e ninguém descobre quais e-mails estão cadastrados medindo a resposta.
     private String hashFalso;
 
-    @Transactional
     public AuthResponseDTO register(RegisterRequestDTO dto) {
+        return register(dto, DadosDoAcesso.desconhecido());
+    }
+
+    @Transactional
+    public AuthResponseDTO register(RegisterRequestDTO dto, DadosDoAcesso acesso) {
         String email = normalizarEmail(dto.getEmail());
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new BusinessException("Email já cadastrado");
@@ -77,7 +82,7 @@ public class AuthService {
             prestadorRepository.save(prestador);
         }
 
-        String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
+        String token = sessaoService.abrir(user, acesso);
 
         return toAuthResponse(token, user);
     }
@@ -87,6 +92,10 @@ public class AuthService {
      * cada senha errada conta (5 erros no mesmo e-mail = bloqueio de 15 min, que dobra se repetir).
      */
     public AuthResponseDTO login(LoginRequestDTO dto, String ip) {
+        return login(dto, ip, DadosDoAcesso.desconhecido());
+    }
+
+    public AuthResponseDTO login(LoginRequestDTO dto, String ip, DadosDoAcesso acesso) {
         String email = normalizarEmail(dto.getEmail());
         limitador.verificarLogin(email, ip);
 
@@ -107,12 +116,19 @@ public class AuthService {
         }
 
         User user = userOpt.get();
+        if (user.estaSuspenso(AntiFuroRegras.agora())) {
+            throw SuspensaoRegras.criarExcecao(user, AntiFuroRegras.agora());
+        }
         if (!user.isActive()) {
             throw new BusinessException("Usuário inativo");
         }
 
         limitador.registrarSucessoLogin(email);
-        String token = jwtService.generateToken(user.getId().toString(), user.getRole().name());
+        if (user.getRole() == User.Role.ROLE_ADMIN) {
+            adminAuditService.registrar(user, "LOGIN_ADMIN", "SISTEMA", user.getId().toString(),
+                "Login administrativo realizado com sucesso", ip, acesso.userAgent());
+        }
+        String token = sessaoService.abrir(user, acesso);
 
         return toAuthResponse(token, user);
     }

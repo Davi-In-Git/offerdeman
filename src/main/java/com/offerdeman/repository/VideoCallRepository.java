@@ -20,4 +20,8 @@ public interface VideoCallRepository extends JpaRepository<VideoCall, UUID> {
     List<VideoCall> findByAgendamentoOrderByCreatedAtDesc(Agendamento agendamento);
 
     List<VideoCall> findByCreatedByOrderByCreatedAtDesc(User createdBy);
+
+    void deleteByCreatedBy(User createdBy);
+
+    void deleteByAgendamento(Agendamento agendamento);
 }

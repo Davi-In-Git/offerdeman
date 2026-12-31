@@ -82,4 +82,29 @@ public final class ConversoresDeEnum {
     public static class AlertaConverter extends EnumComoTexto<Message.Alerta> {
         public AlertaConverter() { super(Message.Alerta.class); }
     }
+
+    @Converter(autoApply = true)
+    public static class MotivoDenunciaConverter extends EnumComoTexto<DenunciaConversa.Motivo> {
+        public MotivoDenunciaConverter() { super(DenunciaConversa.Motivo.class); }
+    }
+
+    @Converter(autoApply = true)
+    public static class StatusDenunciaConverter extends EnumComoTexto<DenunciaConversa.Status> {
+        public StatusDenunciaConverter() { super(DenunciaConversa.Status.class); }
+    }
+
+    @Converter(autoApply = true)
+    public static class TipoChamadoSuporteConverter extends EnumComoTexto<ChamadoSuporte.Tipo> {
+        public TipoChamadoSuporteConverter() { super(ChamadoSuporte.Tipo.class); }
+    }
+
+    @Converter(autoApply = true)
+    public static class StatusChamadoSuporteConverter extends EnumComoTexto<ChamadoSuporte.Status> {
+        public StatusChamadoSuporteConverter() { super(ChamadoSuporte.Status.class); }
+    }
+
+    @Converter(autoApply = true)
+    public static class TipoDispositivoConverter extends EnumComoTexto<SessaoDispositivo.Tipo> {
+        public TipoDispositivoConverter() { super(SessaoDispositivo.Tipo.class); }
+    }
 }

@@ -45,6 +45,27 @@ public class GlobalExceptionHandler {
         return resposta(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /** Mensagem/texto bloqueado pelo filtro anti-palavrão e anti-ofensas. */
+    @ExceptionHandler(ConteudoOfensivoException.class)
+    public ResponseEntity<Map<String, Object>> handleConteudoOfensivo(ConteudoOfensivoException ex) {
+        Map<String, Object> body = corpo(HttpStatus.BAD_REQUEST, ex.getMessage());
+        body.put("codigo", ConteudoOfensivoException.CODIGO);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    /** Conta temporariamente suspensa pela moderação: 403 + motivo + previsão de liberação + suporte. */
+    @ExceptionHandler(ContaSuspensaException.class)
+    public ResponseEntity<Map<String, Object>> handleContaSuspensa(ContaSuspensaException ex) {
+        Map<String, Object> body = corpo(HttpStatus.FORBIDDEN, ex.getMessage());
+        body.put("codigo", ContaSuspensaException.CODIGO);
+        body.put("motivo", ex.getMotivo());
+        body.put("suspensoAte", ex.getSuspensoAte());
+        body.put("suspensoAteFormatado", ex.getSuspensoAteFormatado());
+        body.put("tempoRestante", ex.getTempoRestante());
+        body.put("suporteEmail", ContaSuspensaException.SUPORTE_EMAIL);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
     /** Falta dado obrigatório no cadastro: 409 + codigo, para a tela mostrar o atalho de concluir. */
     @ExceptionHandler(CadastroIncompletoException.class)
     public ResponseEntity<Map<String, Object>> handleCadastroIncompleto(CadastroIncompletoException ex) {

@@ -78,6 +78,7 @@ public class LimitadorDeTentativas {
         Registro r = obter(chave(acao, quem), agora);
         if (r == null) return;
         synchronized (r) {
+            r.janela = janela;
             r.renovarJanela(agora, janela);
             if (r.contagem >= maximo) {
                 long segundos = Math.max(1, Duration.between(agora, r.inicioJanela.plus(janela)).getSeconds());
@@ -151,7 +152,8 @@ public class LimitadorDeTentativas {
                 boolean bloqueado = r.bloqueadoAte != null && r.bloqueadoAte.isAfter(agora);
                 Instant ultimo = r.bloqueadoAte != null && r.bloqueadoAte.isAfter(r.inicioJanela)
                     ? r.bloqueadoAte : r.inicioJanela;
-                Duration guardar = r.bloqueios > 0 ? BLOQUEIO_MAXIMO : Duration.ofHours(1);
+                Duration guardar = r.bloqueios > 0 ? BLOQUEIO_MAXIMO
+                    : (r.janela != null && r.janela.compareTo(Duration.ofHours(1)) > 0 ? r.janela : Duration.ofHours(1));
                 return !bloqueado && ultimo.plus(guardar).isBefore(agora);
             }
         });
@@ -178,7 +180,7 @@ public class LimitadorDeTentativas {
     }
 
     private static String textoTempo(long segundos) {
-        if (segundos < 60) return segundos + " segundos";
+        if (segundos < 60) return segundos + (segundos == 1 ? " segundo" : " segundos");
         long minutos = (segundos + 59) / 60;
         if (minutos < 60) return minutos + (minutos == 1 ? " minuto" : " minutos");
         long horas = (minutos + 59) / 60;
@@ -187,6 +189,7 @@ public class LimitadorDeTentativas {
 
     private static final class Registro {
         Instant inicioJanela;
+        Duration janela;
         int contagem;
         Instant bloqueadoAte;
         int bloqueios;

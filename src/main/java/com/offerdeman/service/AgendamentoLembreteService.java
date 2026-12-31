@@ -14,9 +14,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Anti-furo, parte automática: a cada 15 minutos olha os serviços de hoje e de amanhã e
+ * Anti-furo, parte automática: a cada 5 minutos olha os serviços de hoje e de amanhã e
  *  - às 18 h da véspera manda o lembrete aos dois ("Confirmo" / "Preciso remarcar");
- *  - às 21 h da véspera, se o profissional não confirmou, avisa o cliente para ele poder buscar outro profissional.
+ *  - às 21 h da véspera, se o profissional não confirmou, avisa o cliente para ele poder buscar outro profissional;
+ *  - 1 hora antes de um serviço confirmado, avisa o profissional que está na hora de sair.
  * Cada aviso grava a hora em que saiu no próprio agendamento, então nunca é enviado duas vezes.
  */
 @Slf4j
@@ -31,7 +32,8 @@ public class AgendamentoLembreteService {
     private final NotificationService notificationService;
 
     // initialDelay: dá tempo de o banco e o seed ficarem prontos antes da primeira rodada
-    @Scheduled(initialDelay = 60_000, fixedDelay = 15 * 60_000)
+    @Scheduled(initialDelay = 60_000, fixedDelay = 5 * 60_000)
+    @Transactional
     public void rodar() {
         try {
             int avisos = processar(AntiFuroRegras.agora());
@@ -48,6 +50,13 @@ public class AgendamentoLembreteService {
         int enviados = 0;
         for (Agendamento a : agendamentoRepository.findByDataBetweenAndStatusIn(hoje, hoje.plusDays(1), ATIVOS)) {
             if (!AntiFuroRegras.inicio(a).isAfter(agora)) continue; // já passou da hora
+
+            if (AntiFuroRegras.horaDeSair(a, agora)) {
+                avisarHoraDeSair(a, agora);
+                a.setAvisoSairEm(agora);
+                agendamentoRepository.save(a);
+                enviados++;
+            }
 
             if (a.getLembreteEnviadoEm() == null) {
                 // marcado em cima da hora (menos de 1 h para começar): o lembrete não serve mais para nada
@@ -71,11 +80,11 @@ public class AgendamentoLembreteService {
     private void enviarLembrete(Agendamento a, LocalDateTime agora) {
         String dia = AntiFuroRegras.rotuloDia(a.getData(), agora.toLocalDate());
         String hora = AntiFuroRegras.formatarHora(a.getHoraInicio());
-        String servico = a.getPrestador().getCategoria() != null ? a.getPrestador().getCategoria().getLabel() : "Serviço";
+        String servico = servico(a);
         User prestador = a.getPrestador().getUsuario();
         User cliente = a.getCliente();
 
-        String local = cliente.getRegiao() != null ? " em " + cliente.getRegiao().getLabel() : "";
+        String local = local(a);
         notificationService.criar(cliente, "AGENDAMENTO",
             dia + ", " + hora + ": " + servico + " com " + prestador.getName() + local
                 + ". Confirme sua presença ou peça para remarcar.",
@@ -84,6 +93,21 @@ public class AgendamentoLembreteService {
             dia + ", " + hora + ": " + servico + " para " + cliente.getName() + local
                 + ". Confirme ou peça para remarcar.",
             "/pages/agendamentos.html");
+    }
+
+    private void avisarHoraDeSair(Agendamento a, LocalDateTime agora) {
+        notificationService.criar(a.getPrestador().getUsuario(), "AGENDAMENTO",
+            "Hora de sair: " + servico(a) + " para " + a.getCliente().getName() + local(a) + ", "
+                + AgendamentoService.quando(a, agora) + ". Toque em \"Estou a caminho\" para avisar o cliente.",
+            "/pages/agendamentos.html");
+    }
+
+    private static String servico(Agendamento a) {
+        return a.getPrestador().getCategoria() != null ? a.getPrestador().getCategoria().getLabel() : "Serviço";
+    }
+
+    private static String local(Agendamento a) {
+        return a.getCliente().getRegiao() != null ? " em " + a.getCliente().getRegiao().getLabel() : "";
     }
 
     private void avisarClienteSemConfirmacao(Agendamento a, LocalDateTime agora) {
